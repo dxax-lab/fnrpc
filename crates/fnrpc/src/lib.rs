@@ -1,10 +1,12 @@
 pub mod codec;
+pub mod codegen;
 pub mod error;
 pub mod gen_ts_client;
 pub mod handler;
 pub mod middleware;
 pub mod middlewares;
 pub mod output;
+pub mod plugin;
 pub mod router;
 pub mod serializer;
 

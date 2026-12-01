@@ -284,24 +284,27 @@ pub trait ErasedSubscribeHandler<Ctx>: Send + Sync {
 
 // ── HandlerFn trait (avoids Arc::clone by borrowing &self) ──
 
-/// Object-safe handler trait that returns futures borrowing `&self`.
-/// Replaces `Arc<dyn Fn>` to avoid atomic reference counting overhead.
+/// Object-safe dispatch trait produced by a [`CodecPlugin`](crate::codec::CodecPlugin).
+///
+/// It owns the whole wire protocol for one typed procedure: parsing the
+/// request bytes, decoding into the handler's input, calling the handler, and
+/// encoding the response. The codec is bound at `route_fn` time (when the
+/// concrete handler type is still known), so nothing is type-erased per call
+/// beyond the vtable dispatch that was already here.
 pub trait HandlerFn<Ctx>: Send + Sync {
     fn call<'a>(
         &'a self,
         ctx: &'a Ctx,
-        input: Value,
-    ) -> Pin<Box<dyn Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a>>;
+        input: &'a [u8],
+        is_get: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<crate::output::RpcOutput, RpcErr>> + Send + 'a>>;
 }
 
 // ── Handler enum (unified dispatch) ──────────────────────
 /// A unified handler that can be either a typed RPC function or a bytes handler.
 pub enum Handler<Ctx: Send + Sync + 'static> {
-    /// Typed RPC function — input/output via JSON Value.
-    Rpc {
-        f: Box<dyn HandlerFn<Ctx>>,
-        skip_query: bool,
-    },
+    /// Typed RPC function — codec owns request/response bytes.
+    Rpc { f: Box<dyn HandlerFn<Ctx>> },
     /// Bytes handler — raw input/output.
     Bytes(Box<dyn BytesHandlerFn<Ctx>>),
     /// Raw handler returning [`RpcOutput`](crate::output::RpcOutput) — may carry
@@ -321,84 +324,16 @@ impl<Ctx: Send + Sync + 'static> Handler<Ctx> {
         input: &[u8],
         is_get: bool,
     ) -> Result<crate::output::RpcOutput, RpcErr> {
-        use crate::output::{HttpInfo, RpcOutput};
-        use http::{HeaderMap, HeaderValue};
         match self {
-            Handler::Rpc { f, skip_query } => {
-                let input_val: Value = if *skip_query {
-                    Value::Null
-                } else if is_get {
-                    let query_str = std::str::from_utf8(input).unwrap_or("");
-                    query_str
-                        .split('&')
-                        .find_map(|pair| {
-                            let mut parts = pair.splitn(2, '=');
-                            let key = parts.next()?;
-                            let val = parts.next()?;
-                            if key == "input" {
-                                let decoded = percent_decode(val);
-                                serde_json::from_str(&decoded).ok()
-                            } else {
-                                None
-                            }
-                        })
-                        .unwrap_or(Value::Null)
-                } else {
-                    serde_json::from_slice(input).unwrap_or(Value::Null)
-                };
-                let bytes = f.call(ctx, input_val).await?;
-                // Typed handlers always produce JSON; pre-set the content-type so
-                // transports don't need to know the serialization format.
-                let mut headers = HeaderMap::new();
-                headers.insert(
-                    http::header::CONTENT_TYPE,
-                    HeaderValue::from_static("application/json"),
-                );
-                Ok(RpcOutput {
-                    data: bytes,
-                    http: Some(HttpInfo {
-                        status: None,
-                        headers: Some(headers),
-                    }),
-                })
-            }
+            Handler::Rpc { f } => f.call(ctx, input, is_get).await,
             Handler::Bytes(f) => {
                 let bytes = f.call(ctx, input).await?;
-                Ok(RpcOutput {
+                Ok(crate::output::RpcOutput {
                     data: bytes,
                     http: None,
                 })
             }
             Handler::RpcOutput(f) => f.call(ctx, input).await,
         }
-    }
-}
-
-fn percent_decode(s: &str) -> String {
-    let mut bytes: Vec<u8> = Vec::with_capacity(s.len());
-    let mut iter = s.bytes();
-    while let Some(b) = iter.next() {
-        match b {
-            b'+' => bytes.push(b' '),
-            b'%' => {
-                let hi = iter.next().and_then(|c| hex_val(c));
-                let lo = iter.next().and_then(|c| hex_val(c));
-                match (hi, lo) {
-                    (Some(h), Some(l)) => bytes.push(h << 4 | l),
-                    _ => bytes.push(b'%'),
-                }
-            }
-            _ => bytes.push(b),
-        }
-    }
-    String::from_utf8_lossy(&bytes).into_owned()
-}
-
-fn hex_val(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
     }
 }

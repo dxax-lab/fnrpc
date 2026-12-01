@@ -1,0 +1,120 @@
+# Plugin system design
+
+Build-time extensibility added 2026-12-01. Reference: oRPC's
+`HandlerPlugin.init(options)` / `LinkPlugin.init(options)` model
+(`packages/shared/src/plugin.ts`, `packages/server/src/adapters/standard/plugin.ts`).
+
+## Why plugins, not more middleware
+
+Middleware intercepts a call on every request and only sees bytes/Ctx. A plugin
+runs **once at router build time** and changes what a "call" means. oRPC makes
+this distinction explicit: its plugins transform `StandardHandlerOptions` /
+`StandardLinkOptions` in `init()`; the interceptors they prepend are a
+*consequence* of that transformation, not the plugin itself.
+
+fnrpc now has three distinct extension points:
+
+| Extension point | Runs | Object-safe | Registered with |
+|---|---|---|---|
+| `CodecPlugin<Ctx>` | once per procedure, at `route_fn` (monomorphized) | no (`bind<H>` is generic) | `.codec(...)` |
+| `CodegenPlugin` | once, on demand | yes | `.codegen(...)` |
+| `RpcPlugin<Ctx>` | once, before handlers | yes | `.plugin(...)` |
+
+`OrderablePlugin` (`name` / `before` / `after`) + `sort_plugins` mirror oRPC's
+`OrderablePlugin` and `sortPlugins` (topological, cycle panics). Only
+`RpcPlugin` instances are sorted today; codec selection is a type change rather
+than an ordering problem.
+
+## 1. Codec plugin — user-controlled serialization
+
+`crates/fnrpc/src/codec.rs`:
+
+```rust
+pub trait CodecPlugin<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
+    fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>
+    where H: RpcFn<Ctx> + 'static;
+    fn name(&self) -> &'static str { "json" }
+}
+```
+
+`bind` is called inside `route_fn<H>` while `H::Input` / `H::Output` are still
+concrete. The plugin returns an object-safe `HandlerFn<Ctx>` that owns the
+entire wire protocol: request bytes → `H::Input`, `H::exec`, `H::Output` →
+response bytes (plus headers). Because monomorphization happens at build time,
+the per-request cost is exactly what it was before — one vtable call, no new
+`Box::pin`, no allocation. The zero-`Box::pin` `HandlerSlot::Raw` fast path is
+unchanged.
+
+`JsonCodecPlugin` (default) reproduces the old behaviour: `application/json`
+requests, `{ json, meta }` BigInt-envelope responses. Replacing it with a
+prost/bincode/CBOR codec is a normal implementation of `bind` — see
+`crates/fnrpc/tests/plugins.rs::custom_codec_controls_serialization` for a
+minimal non-JSON protocol.
+
+`RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
+subscriptions; dispatch no longer goes through it, it goes through the codec.
+`RpcRouter::protocol` exposes the active codec's name to generators.
+
+## 2. Codegen plugin — generate clients in any language
+
+`crates/fnrpc/src/codegen.rs`:
+
+```rust
+pub trait CodegenPlugin: Send + Sync + 'static {
+    fn name(&self) -> &'static str;          // "ts", "rust", ...
+    fn output_path(&self) -> &'static str;   // "bindings.ts", ...
+    fn generate(&self, input: &CodegenInput<'_>) -> String;
+}
+```
+
+`CodegenInput` carries procedure metadata + the shared specta registry.
+`ProcedureMeta` gained `input_rust` / `output_rust` fully-qualified type names
+so non-TS backends can emit typed signatures.
+
+Built in: `TsCodegenPlugin` (the old `generate_ts_client`, unchanged output)
+and `RustCodegenPlugin` (generates a transport-agnostic `Client<T>` with one
+async method per procedure; uses `fnrpc_client::unpack_meta` for the BigInt
+envelope). `RpcRouter::generate_client(name)` selects one,
+`generate_all()` returns every registered backend as `(name, source)` pairs.
+`generate_ts_client()` is kept as a compatibility shortcut.
+
+## 3. Build-time plugin — configuration transforms
+
+`crates/fnrpc/src/plugin.rs`. `RpcPlugin::init(&mut PluginContext)` may add
+codegen backends and middleware layers. Plugin-contributed middleware is
+merged into the builder's normal LIFO layer list, so it behaves exactly like
+`.layer(...)` added at the same point.
+
+## API sketch
+
+```rust
+let router = RpcRouterBuilder::<Ctx>::new()
+    .codec(ProtobufCodec)                  // wire protocol (generic)
+    .plugin(AuthPlugin)                    // build-time init
+    .codegen(TsCodegenPlugin)              // client languages
+    .codegen(RustCodegenPlugin)
+    .route_fn(get_user)
+    .build();
+
+let ts = router.generate_client("ts").unwrap();
+let rs = router.generate_client("rust").unwrap();
+```
+
+## Known gaps
+
+- Subscribe procedures still hard-code the JSON/BigInt codec in
+  `SubscribeExt`. A `SubscribeCodecPlugin` is the natural follow-up if a
+  custom protocol needs streaming too.
+- `RustCodegenPlugin` emits fully-qualified Rust type names from
+  `std::any::type_name`. The generated file must live where those paths
+  resolve (same crate or a crate that depends on the type definitions).
+- The generated Rust client expects `fnrpc_client` and `serde_json` in the
+  consuming crate's `Cargo.toml`.
+- Plugin ordering is only exposed for `RpcPlugin`; `CodegenPlugin`s are
+  emitted in registration order.
+
+## Tests
+
+`cargo test -p fnrpc --test plugins` — 4 tests covering custom codec, multiple
+codegen backends, ordering, and plugin-contributed middleware.
+Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`.

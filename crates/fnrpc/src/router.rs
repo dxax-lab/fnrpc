@@ -3,7 +3,6 @@
 //! Use [`RpcRouterBuilder`] to register handlers, then
 //! [`build`](RpcRouterBuilder::build) to get a stored [`RpcRouter`].
 
-use std::any::TypeId;
 use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -11,16 +10,18 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use http::Extensions;
-use serde_json::Value;
 use specta::Type;
 use xitca_router::Router;
 
+use crate::codec::{CodecPlugin, JsonCodecPlugin};
+use crate::codegen::{CodegenInput, CodegenPlugin};
 use crate::error::RpcErr;
 use crate::gen_ts_client;
 use crate::handler::bytes_handler::BytesHandlerFn;
-use crate::handler::{Handler, HandlerFn, RpcFn, RpcFnExt, RpcOutputHandlerFn, TsTypeInfo};
+use crate::handler::{Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, TsTypeInfo};
 use crate::middleware::RpcLayer;
 use crate::output::RpcOutput;
+use crate::plugin::{PluginContext, RpcPlugin};
 
 /// Metadata for a single procedure, used by TypeScript codegen.
 #[derive(Debug, Clone)]
@@ -30,6 +31,10 @@ pub struct ProcedureMeta {
     pub method: &'static str,
     pub input: TsTypeInfo,
     pub output: TsTypeInfo,
+    /// Fully-qualified Rust type name, used by non-TS codegen backends
+    /// (e.g. the Rust client generator).
+    pub input_rust: &'static str,
+    pub output_rust: &'static str,
 }
 
 // ── ErasedHandler ─────────────────────────────────────
@@ -134,8 +139,12 @@ pub struct RpcRouter<Ctx: Send + Sync + 'static> {
         &'static str,
         Arc<dyn crate::handler::ErasedSubscribeHandler<Ctx>>,
     )>,
-    /// Shared specta type registry for TypeScript codegen.
+    /// Shared specta type registry for codegen.
     pub(crate) types: specta::Types,
+    /// Client code generators contributed by plugins.
+    pub(crate) codegen: Vec<Arc<dyn CodegenPlugin>>,
+    /// Wire protocol name from the codec plugin, exposed to generators.
+    pub protocol: &'static str,
 }
 
 impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
@@ -144,9 +153,43 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
         &self.procedures
     }
 
-    /// Generate TypeScript client code.
+    /// Generate TypeScript client code (the default generator, always available).
     pub fn generate_ts_client(&self) -> String {
         gen_ts_client::generate_ts_client(self)
+    }
+
+    /// Generate a registered client backend by name (e.g. `"ts"`, `"rust"`).
+    ///
+    /// Returns `None` if no plugin with that name was registered. The default
+    /// TypeScript generator is available via [`generate_ts_client`](Self::generate_ts_client)
+    /// and is also registered as `"ts"` when a plugin enables it.
+    pub fn generate_client(&self, name: &str) -> Option<String> {
+        self.codegen.iter().find(|p| p.name() == name).map(|p| {
+            p.generate(&CodegenInput {
+                procedures: &self.procedures,
+                types: &self.types,
+                protocol: self.protocol,
+            })
+        })
+    }
+
+    /// Generate clients for every registered backend.
+    ///
+    /// Returns `(plugin name, generated source)` pairs.
+    pub fn generate_all(&self) -> Vec<(&'static str, String)> {
+        self.codegen
+            .iter()
+            .map(|p| {
+                (
+                    p.name(),
+                    p.generate(&CodegenInput {
+                        procedures: &self.procedures,
+                        types: &self.types,
+                        protocol: self.protocol,
+                    }),
+                )
+            })
+            .collect()
     }
 
     /// Dispatch a call through the handler's middleware chain.
@@ -307,24 +350,28 @@ impl<Ctx: Send + Sync + 'static> crate::middleware::RpcService<Ctx> for RouterIn
 ///
 /// - Without middleware: stored as `HandlerSlot::Raw` → zero `Box::pin` on dispatch.
 /// - With middleware: stored as `HandlerSlot::Erased` → one `Box::pin` on dispatch.
-pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static> {
+pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = JsonCodecPlugin> {
     procedures: Vec<ProcedureMeta>,
     /// Mutable router — routes and their (handler + middleware) are inserted during build.
     router: Router<HandlerSlot<Ctx>>,
-    /// Shared specta type registry for TypeScript codegen.
+    /// Shared specta type registry for codegen.
     types: specta::Types,
     /// Pending middleware layers to apply to each handler.
     middlewares:
-        Vec<Box<dyn Fn(Box<dyn ErasedHandler<Ctx>>) -> Box<dyn ErasedHandler<Ctx>> + Send + Sync>>,
+        Vec<Arc<dyn Fn(Box<dyn ErasedHandler<Ctx>>) -> Box<dyn ErasedHandler<Ctx>> + Send + Sync>>,
     /// Subscribe handlers.
     subscribe_handlers: Vec<(
         &'static str,
         Arc<dyn crate::handler::ErasedSubscribeHandler<Ctx>>,
     )>,
+    /// Configuration contributed by build-time plugins.
+    plugin_context: PluginContext<Ctx>,
+    /// Wire-protocol plugin, monomorphized into handlers at `route_fn` time.
+    codec: C,
 }
 
-impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
-    /// Create an empty router builder.
+impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx, JsonCodecPlugin> {
+    /// Create an empty router builder with the default JSON codec.
     pub fn new() -> Self {
         let mut types = specta::Types::default();
         crate::error::RpcErr::definition(&mut types);
@@ -334,7 +381,47 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
             types,
             middlewares: Vec::new(),
             subscribe_handlers: Vec::new(),
+            plugin_context: PluginContext::default(),
+            codec: JsonCodecPlugin,
         }
+    }
+}
+
+impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
+    /// Replace the wire codec plugin.
+    ///
+    /// The new codec is monomorphized into every handler registered after this
+    /// call. Use a custom implementation to speak protobuf/gRPC, CBOR, or any
+    /// other protocol — the response encoding is entirely plugin-controlled.
+    pub fn codec<C2: CodecPlugin<Ctx>>(self, codec: C2) -> RpcRouterBuilder<Ctx, C2> {
+        RpcRouterBuilder {
+            procedures: self.procedures,
+            router: self.router,
+            types: self.types,
+            middlewares: self.middlewares,
+            subscribe_handlers: self.subscribe_handlers,
+            plugin_context: self.plugin_context,
+            codec,
+        }
+    }
+
+    /// Register a build-time plugin.
+    ///
+    /// The plugin's `init` runs once, immediately, and may register client code
+    /// generators or middleware layers. Unlike middleware, it never runs per
+    /// request.
+    pub fn plugin<P: RpcPlugin<Ctx>>(mut self, plugin: P) -> Self {
+        plugin.init(&mut self.plugin_context);
+        let contributed = std::mem::take(&mut self.plugin_context.middleware);
+        self.middlewares.extend(contributed);
+        self
+    }
+
+    /// Register a client code generator (e.g. `TsCodegenPlugin`,
+    /// `RustCodegenPlugin`). Multiple backends can be registered on one router.
+    pub fn codegen<P: CodegenPlugin>(mut self, plugin: P) -> Self {
+        self.plugin_context.codegen(plugin);
+        self
     }
 
     /// Register a type for TypeScript codegen without attaching it to a procedure.
@@ -382,26 +469,17 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
             output: TsTypeInfo {
                 ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
             },
+            input_rust: std::any::type_name::<H::Input>(),
+            output_rust: std::any::type_name::<H::Output>(),
         });
 
-        let skip_query = TypeId::of::<H::Input>() == TypeId::of::<()>();
-        struct RpcHandler<Ctx, H: RpcFn<Ctx>>(H, PhantomData<Ctx>);
-        impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx>> HandlerFn<Ctx> for RpcHandler<Ctx, H> {
-            fn call<'a>(
-                &'a self,
-                ctx: &'a Ctx,
-                input: Value,
-            ) -> Pin<Box<dyn Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a>>
-            {
-                Box::pin(async move {
-                    let result = self.0.call_value(ctx, input).await?;
-                    Ok(result)
-                })
-            }
-        }
-        impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx>> crate::middleware::RpcService<Ctx>
-            for RpcHandler<Ctx, H>
-        {
+        // The codec plugin binds the concrete handler into an object-safe
+        // HandlerFn once, here — while H's Input/Output types are still known.
+        // Request-time dispatch stays inside that monomorphized codec.
+        let codec_handler = self.codec.bind(handler);
+
+        struct CodecService<Ctx: Send + Sync + 'static>(Box<dyn HandlerFn<Ctx>>);
+        impl<Ctx: Send + Sync + 'static> crate::middleware::RpcService<Ctx> for CodecService<Ctx> {
             type Response = RpcOutput;
             type Error = RpcErr;
 
@@ -413,54 +491,18 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
                 is_get: bool,
                 _extensions: &mut Extensions,
             ) -> Result<RpcOutput, RpcErr> {
-                let input_val: Value = if is_get {
-                    let query_str = std::str::from_utf8(input).unwrap_or("");
-                    query_str
-                        .split('&')
-                        .find_map(|pair| {
-                            let mut parts = pair.splitn(2, '=');
-                            let key = parts.next()?;
-                            let val = parts.next()?;
-                            if key == "input" {
-                                let decoded = percent_decode(val);
-                                serde_json::from_str(&decoded).ok()
-                            } else {
-                                None
-                            }
-                        })
-                        .unwrap_or(Value::Null)
-                } else {
-                    serde_json::from_slice(input).unwrap_or(Value::Null)
-                };
-                let result = self.0.call_value(ctx, input_val).await?;
-                let mut headers = ::http::HeaderMap::new();
-                headers.insert(
-                    ::http::header::CONTENT_TYPE,
-                    ::http::HeaderValue::from_static("application/json"),
-                );
-                Ok(RpcOutput {
-                    data: result,
-                    http: Some(crate::output::HttpInfo {
-                        status: None,
-                        headers: Some(headers),
-                    }),
-                })
+                self.0.call(ctx, input, is_get).await
             }
         }
 
         if self.middlewares.is_empty() {
-            // No middleware — store raw handler for zero Box::pin dispatch
-            let raw_handler = Arc::new(Handler::Rpc {
-                f: Box::new(RpcHandler(handler, PhantomData)),
-                skip_query,
-            });
+            // No middleware — store raw handler for zero Box::pin dispatch.
+            let raw_handler = Arc::new(Handler::Rpc { f: codec_handler });
             self.router
                 .insert(H::KEY.to_string(), HandlerSlot::Raw(raw_handler))
                 .unwrap();
         } else {
-            // Wrap with middleware layers and erase
-            let mut handler: Box<dyn ErasedHandler<Ctx>> =
-                Box::new(RpcHandler(handler, PhantomData));
+            let mut handler: Box<dyn ErasedHandler<Ctx>> = Box::new(CodecService(codec_handler));
             for mw in self.middlewares.iter().rev() {
                 handler = mw(handler);
             }
@@ -614,6 +656,8 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
             output: TsTypeInfo {
                 ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
             },
+            input_rust: std::any::type_name::<H::Input>(),
+            output_rust: std::any::type_name::<H::Output>(),
         });
         // Create an erased subscribe handler for runtime dispatch
         struct ErasedSub<H>(H);
@@ -671,7 +715,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
             + Sync
             + 'static,
     {
-        self.middlewares.push(Box::new(move |handler| {
+        self.middlewares.push(Arc::new(move |handler| {
             let wrapped: L::Service = layer.layer(handler);
             Box::new(wrapped) as Box<dyn ErasedHandler<Ctx>>
         }));
@@ -699,7 +743,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
             + Sync
             + 'static,
     {
-        self.middlewares.push(Box::new(move |handler| {
+        self.middlewares.push(Arc::new(move |handler| {
             let handler = Arc::new(handler);
             Box::new(ClosureMw {
                 handler,
@@ -711,49 +755,21 @@ impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx> {
 
     /// Finalize and produce a [`RpcRouter`].
     pub fn build(self) -> RpcRouter<Ctx> {
+        let protocol = self.codec.name();
         RpcRouter {
             procedures: self.procedures,
             handler_router: Arc::new(self.router),
             subscribe_handlers: self.subscribe_handlers,
             types: self.types,
+            codegen: self.plugin_context.codegen,
+            protocol,
         }
     }
 }
 
-impl<Ctx: Send + Sync + 'static> Default for RpcRouterBuilder<Ctx> {
+impl<Ctx: Send + Sync + 'static> Default for RpcRouterBuilder<Ctx, JsonCodecPlugin> {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-// ── Percent decoding (moved from handler.rs for route_fn use) ──
-
-fn percent_decode(s: &str) -> String {
-    let mut bytes: Vec<u8> = Vec::with_capacity(s.len());
-    let mut iter = s.bytes();
-    while let Some(b) = iter.next() {
-        match b {
-            b'+' => bytes.push(b' '),
-            b'%' => {
-                let hi = iter.next().and_then(|c| hex_val(c));
-                let lo = iter.next().and_then(|c| hex_val(c));
-                match (hi, lo) {
-                    (Some(h), Some(l)) => bytes.push(h << 4 | l),
-                    _ => bytes.push(b'%'),
-                }
-            }
-            _ => bytes.push(b),
-        }
-    }
-    String::from_utf8_lossy(&bytes).into_owned()
-}
-
-fn hex_val(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
     }
 }
 
