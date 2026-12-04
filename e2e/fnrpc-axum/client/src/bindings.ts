@@ -125,3 +125,6 @@ export const __procedureMeta = {
   zh_input: { kind: "query", method: "GET" },
   zh_input_post: { kind: "query", method: "POST" },
 } as const;
+
+/// Name of the server-side codec plugin. Pair with a TS codec of the same name.
+export const __protocol = "json-envelope" as const;

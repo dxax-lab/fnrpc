@@ -48,7 +48,7 @@ impl CodegenPlugin for TsCodegenPlugin {
     }
 
     fn generate(&self, input: &CodegenInput<'_>) -> String {
-        crate::gen_ts_client::render(input.types, input.procedures)
+        crate::gen_ts_client::render(input.types, input.procedures, input.protocol)
     }
 }
 

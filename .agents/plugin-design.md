@@ -45,11 +45,21 @@ the per-request cost is exactly what it was before — one vtable call, no new
 `Box::pin`, no allocation. The zero-`Box::pin` `HandlerSlot::Raw` fast path is
 unchanged.
 
-`JsonCodecPlugin` (default) reproduces the old behaviour: `application/json`
-requests, `{ json, meta }` BigInt-envelope responses. Replacing it with a
-prost/bincode/CBOR codec is a normal implementation of `bind` — see
-`crates/fnrpc/tests/plugins.rs::custom_codec_controls_serialization` for a
-minimal non-JSON protocol.
+`JsonCodecPlugin` (default) emits **bare JSON** — no envelope, no schema
+reflection. Input goes `bytes → T::Input` directly via `serde_json::from_slice`
+orpc-rs / id_effect_rpc / `rpc` style. `EnvelopeCodecPlugin` is an optional
+plugin that restores the historical `{ json, meta }` wire format with
+schema-driven BigInt encode/decode. Server and client codecs are **paired by
+name**: TS `BareCodecPlugin.name === "json"`,
+`EnvelopeCodecPlugin.name === "json-envelope"`, matching `CodecPlugin::name()`
+on the server. Codecs are **plugins** on both sides, passed explicitly to the
+transport. The default `BareCodecPlugin` is pure identity — the default client
+bundle contains no envelope logic at all (`serialize`/`deserialize` live only
+in `src/plugins/envelope-serializer.ts`, imported solely by
+`EnvelopeCodecPlugin`). Codegen emits `__protocol` (the server codec name)
+into `bindings.ts`; passing it as
+`fetchTransport({ url, protocol: __protocol, plugin: EnvelopeCodecPlugin })`
+makes a mismatch throw at startup.
 
 `RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
 subscriptions; dispatch no longer goes through it, it goes through the codec.
@@ -100,11 +110,48 @@ let ts = router.generate_client("ts").unwrap();
 let rs = router.generate_client("rust").unwrap();
 ```
 
+## Unified dispatch (`CallResult`) — 2026-12-04
+
+Query/mutate and subscribe now share one erased dispatch abstraction:
+`RpcRouter::dispatch_call` returns `CallResult::Once(boxed future)` or
+`CallResult::Stream(boxed stream)`. The unary variant reuses the existing
+`HandlerFn::call` box (via `Handler::call_boxed`), so unifying dispatch adds
+**zero allocations** to the fast path — dhat before/after is identical
+(845B/6blks echo_get, 45.2B/4blks subscribe, 1543B/14blks SSE).
+
+`CodecPlugin` gained `bind_subscribe` on the *same* trait (no separate
+`SubscribeCodecPlugin`): a custom protocol is implemented once and covers
+every procedure kind. The default returns a `NOT_IMPLEMENTED` error stream so
+existing codecs keep compiling. Transports (`fnrpc-web`, `fnrpc-axum`,
+`fnrpc-xitca`) now go through `dispatch_call`; `fnrpc-tauri` still uses
+`dispatch_subscribe` directly (no HTTP framing to unify).
+
+## WebSocket transport — 2026-12-04
+
+`fnrpc-ws` (`crates/fnrpc-ws/`) serves RPC over a multiplexed WS connection.
+It uses `dispatch_call` directly, so the WS path sees the same `CallResult`
+abstraction as HTTP and no HTTP concepts leak in.
+
+- Wire protocol lives in `fnrpc::ws_protocol` (runtime-agnostic): request
+  `{id, path, input}`; responses `Ok{data}` / `Err{error}` / `Chunk{data}` /
+  `End`, mirroring `andrewgazelka/rpc`'s `Ok|Err|StreamChunk|StreamEnd` and
+  jsonrpsee's subscription ids.
+- Codec payloads are carried as strings; the WS layer only frames, never
+  interprets them — serialization stays a codec concern.
+- `handle_connection(router, ctx, ws)` drives one connection. Each request is
+  a spawned task; responses funnel through one mpsc channel into a single WS
+  writer, so concurrent calls/subscriptions never race on the sink.
+- **Incremental streaming**: each subscribe item is sent as its own WS
+  message as soon as the handler produces it. A `{id, cancel: true}` frame
+  drops the subscription's oneshot sender, the task exits its `select!`, and
+  emits an `End` frame.
+- 4 integration tests (unary, subscribe chunks+end, unknown path, cancel) pass.
+
 ## Known gaps
 
-- Subscribe procedures still hard-code the JSON/BigInt codec in
-  `SubscribeExt`. A `SubscribeCodecPlugin` is the natural follow-up if a
-  custom protocol needs streaming too.
+- `RpcOutput.http: Option<HttpInfo>` and `dispatch(..., is_get: bool)` still
+  carry HTTP concepts in core. The WS adapter avoids them entirely via
+  `dispatch_call`; a future cleanup can remove them from core.
 - `RustCodegenPlugin` emits fully-qualified Rust type names from
   `std::any::type_name`. The generated file must live where those paths
   resolve (same crate or a crate that depends on the type definitions).
@@ -115,6 +162,7 @@ let rs = router.generate_client("rust").unwrap();
 
 ## Tests
 
-`cargo test -p fnrpc --test plugins` — 4 tests covering custom codec, multiple
-codegen backends, ordering, and plugin-contributed middleware.
+`cargo test -p fnrpc --test plugins` — 6 tests covering custom codec (unary +
+subscribe), multiple codegen backends, ordering, plugin-contributed middleware,
+and unified `CallResult` dispatch.
 Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`.

@@ -339,7 +339,14 @@ async fn single_call<Ctx: Send + Sync + 'static>(
         // Borrow `path` *after* the body read so it never conflicts with the
         // mutable `req.body_mut()` borrow above.
         let path = req.uri().path().strip_prefix('/').unwrap_or("");
-        return build_sse_response(router.dispatch_subscribe(&ctx, path, &input));
+        let mut extensions = Extensions::new();
+        return match router.dispatch_call(&ctx, path, &input, false, &mut extensions) {
+            Ok(fnrpc::handler::CallResult::Stream(stream)) => build_sse_response(Ok(stream)),
+            Ok(fnrpc::handler::CallResult::Once(_)) => build_sse_response(Err(RpcErr::internal(
+                "subscribe path returned a single value",
+            ))),
+            Err(e) => build_sse_response(Err(e)),
+        };
     }
 
     let input: Cow<'_, [u8]> = if req.method() == Method::GET {
@@ -366,7 +373,14 @@ async fn single_call<Ctx: Send + Sync + 'static>(
     let is_get = req.method() == Method::GET;
     // Borrow `path` after the body read; no owned `String` needed.
     let path = req.uri().path().strip_prefix('/').unwrap_or("");
-    let result = router.dispatch(&ctx, path, &input, is_get).await;
+    let mut extensions = Extensions::new();
+    let result = match router.dispatch_call(&ctx, path, &input, is_get, &mut extensions) {
+        Ok(fnrpc::handler::CallResult::Once(future)) => future.await,
+        Ok(fnrpc::handler::CallResult::Stream(_)) => {
+            Err(RpcErr::internal("unary path returned a stream"))
+        }
+        Err(e) => Err(e),
+    };
     build_response(result)
 }
 
@@ -555,9 +569,18 @@ async fn run_single<Ctx: Send + Sync + 'static>(
                 };
                 // BigInt fields (sent as strings) are converted to numbers by the
                 // handler using its own schema — no client `meta` envelope needed.
-                return Ok::<_, Infallible>(build_sse_response(
-                    router.dispatch_subscribe(&ctx, &path, &raw_input),
-                ));
+                let mut extensions = Extensions::new();
+                let response =
+                    match router.dispatch_call(&ctx, &path, &raw_input, false, &mut extensions) {
+                        Ok(fnrpc::handler::CallResult::Stream(stream)) => {
+                            build_sse_response(Ok(stream))
+                        }
+                        Ok(fnrpc::handler::CallResult::Once(_)) => build_sse_response(Err(
+                            RpcErr::internal("subscribe path returned a single value"),
+                        )),
+                        Err(e) => build_sse_response(Err(e)),
+                    };
+                return Ok::<_, Infallible>(response);
             }
 
             let input: Cow<'_, [u8]> = if req.method() == Method::GET {
@@ -582,7 +605,14 @@ async fn run_single<Ctx: Send + Sync + 'static>(
             };
 
             let is_get = req.method() == Method::GET;
-            let result = router.dispatch(&ctx, &path, &input, is_get).await;
+            let mut extensions = Extensions::new();
+            let result = match router.dispatch_call(&ctx, &path, &input, is_get, &mut extensions) {
+                Ok(fnrpc::handler::CallResult::Once(future)) => future.await,
+                Ok(fnrpc::handler::CallResult::Stream(_)) => {
+                    Err(RpcErr::internal("unary path returned a stream"))
+                }
+                Err(e) => Err(e),
+            };
             Ok::<_, Infallible>(build_response(result))
         }
     })

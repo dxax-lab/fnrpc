@@ -9,11 +9,17 @@ pub mod output;
 pub mod plugin;
 pub mod router;
 pub mod serializer;
+pub mod ws_protocol;
 
 /// Framework-agnostic handler output (payload + optional HTTP status/headers).
 ///
 /// Returned by [`route_raw`](crate::router::RpcRouterBuilder::route_raw) handlers.
 pub use output::{HttpInfo, RpcOutput};
+
+/// Request extensions, re-exported so transports can call
+/// [`dispatch_call`](router::RpcRouter::dispatch_call) without depending on
+/// the `http` crate directly.
+pub use http::Extensions;
 
 /// Convenience re-exports for common middleware traits.
 pub mod prelude {

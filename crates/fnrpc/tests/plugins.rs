@@ -8,15 +8,21 @@ use std::sync::{Arc, Mutex};
 use fnrpc::codec::CodecPlugin;
 use fnrpc::codegen::{RustCodegenPlugin, TsCodegenPlugin};
 use fnrpc::error::RpcErr;
-use fnrpc::handler::{HandlerFn, RpcFn};
+use fnrpc::handler::{CallResult, HandlerFn, RpcFn, RpcSubscribe, SubscribeExt, SubscribeFn};
 use fnrpc::output::RpcOutput;
 use fnrpc::plugin::{OrderablePlugin, RpcPlugin};
 use fnrpc::router::RpcRouterBuilder;
-use fnrpc::rpc_query;
+use fnrpc::{rpc_query, rpc_subscribe};
+use futures::StreamExt;
 
 #[rpc_query]
 async fn echo(_ctx: &(), input: String) -> Result<String, RpcErr> {
     Ok(input)
+}
+
+#[rpc_subscribe]
+fn echo_stream(input: String) -> impl futures::Stream<Item = String> {
+    futures::stream::iter(vec![input])
 }
 
 // ── 1. A custom codec plugin owns the wire format ──────────
@@ -64,6 +70,39 @@ impl CodecPlugin<()> for UpperCodec {
         Box::new(UpperHandler(handler))
     }
 
+    fn bind_subscribe<S>(&self, handler: S) -> Box<dyn SubscribeFn<()>>
+    where
+        S: RpcSubscribe<()> + 'static,
+    {
+        struct UpperSub<S>(S);
+        impl<S: RpcSubscribe<()> + 'static> SubscribeFn<()> for UpperSub<S> {
+            fn call(
+                &self,
+                ctx: &(),
+                input: &[u8],
+            ) -> Pin<
+                Box<
+                    dyn futures::Stream<Item = Result<std::borrow::Cow<'static, [u8]>, RpcErr>>
+                        + Send
+                        + 'static,
+                >,
+            > {
+                // Use the typed JSON call path as the inner source, then apply
+                // the custom wire encoding (uppercase, no envelope) to each item.
+                let value: serde_json::Value =
+                    serde_json::from_slice(input).unwrap_or(serde_json::Value::Null);
+                let stream = self.0.call(ctx, value);
+                Box::pin(stream.map(|item| {
+                    item.map(|v| {
+                        let json = serde_json::to_string(&v).unwrap_or_default();
+                        std::borrow::Cow::Owned(json.to_uppercase().into_bytes())
+                    })
+                }))
+            }
+        }
+        Box::new(UpperSub(handler))
+    }
+
     fn name(&self) -> &'static str {
         "upper"
     }
@@ -76,8 +115,8 @@ async fn custom_codec_controls_serialization() {
         .dispatch(&(), "echo", br#""hello""#, false)
         .await
         .unwrap();
-    // Default JSON codec: response is the `{ json, meta }` envelope.
-    assert_eq!(response.data.as_ref(), br#"{"json":"hello","meta":[]}"#);
+    // Default codec: bare JSON, no envelope.
+    assert_eq!(response.data.as_ref(), br#""hello""#);
 
     let custom_router = RpcRouterBuilder::<()>::new()
         .codec(UpperCodec)
@@ -184,6 +223,56 @@ async fn plugin_contributed_middleware_applies() {
         .dispatch(&(), "echo", br#""plugin""#, false)
         .await
         .unwrap();
-    assert_eq!(response.data.as_ref(), br#"{"json":"plugin","meta":[]}"#);
+    assert_eq!(response.data.as_ref(), br#""plugin""#);
     assert!(router.generate_client("rust").is_some());
+}
+
+// ── 5. Unified CallResult dispatch + codec-controlled subscriptions ──
+
+#[tokio::test]
+async fn unified_dispatch_covers_unary_and_stream() {
+    let router = RpcRouterBuilder::<()>::new()
+        .route_fn(echo)
+        .subscribe(echo_stream)
+        .build();
+
+    // Unary path: CallResult::Once, identical bytes to dispatch().
+    let mut ext = http::Extensions::new();
+    let result = router
+        .dispatch_call(&(), "/echo", br#""hello""#, false, &mut ext)
+        .unwrap();
+    assert!(!result.is_stream());
+    let out = result.into_once().await.unwrap();
+    assert_eq!(out.data.as_ref(), br#""hello""#);
+
+    // Stream path: CallResult::Stream, identical bytes to dispatch_subscribe().
+    let mut ext2 = http::Extensions::new();
+    let result = router
+        .dispatch_call(&(), "/echo_stream", br#""stream""#, false, &mut ext2)
+        .unwrap();
+    assert!(result.is_stream());
+    let collected: Vec<_> = result.into_stream().collect().await;
+    assert_eq!(collected.len(), 1);
+    assert_eq!(collected[0].as_ref().unwrap().as_ref(), br#""stream""#);
+}
+
+#[tokio::test]
+async fn custom_codec_controls_subscription_serialization() {
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(UpperCodec)
+        .subscribe(echo_stream)
+        .build();
+    let mut ext = http::Extensions::new();
+    let result = router
+        .dispatch_call(&(), "/echo_stream", br#""hi""#, false, &mut ext)
+        .unwrap();
+    assert!(result.is_stream());
+    let collected: Vec<_> = result.into_stream().collect().await;
+    assert_eq!(collected.len(), 1);
+    // Uppercase codec: uppercase JSON text, including the envelope keys —
+    // proving the custom codec owns the entire subscription wire format.
+    assert_eq!(
+        collected[0].as_ref().unwrap().as_ref(),
+        br#"{"JSON":"HI","META":[]}"#
+    );
 }

@@ -128,8 +128,12 @@ where
         // handler using its own schema — no client `meta` envelope needed.
         let input = raw_input;
 
-        match state.router.dispatch_subscribe(&ctx, &path, &input) {
-            Ok(stream) => {
+        let mut extensions = fnrpc::Extensions::new();
+        match state
+            .router
+            .dispatch_call(&ctx, &path, &input, false, &mut extensions)
+        {
+            Ok(fnrpc::handler::CallResult::Stream(stream)) => {
                 let sse_stream = stream.map(|item| {
                     let data = match item {
                         Ok(bytes) => format!("data: {}\n\n", String::from_utf8_lossy(&bytes)),
@@ -147,6 +151,10 @@ where
                     .header("cache-control", "no-cache")
                     .body(body)
                     .unwrap()
+            }
+            Ok(fnrpc::handler::CallResult::Once(_)) => {
+                let err = RpcErr::internal("subscribe path returned a single value");
+                (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(err)).into_response()
             }
             Err(e) => {
                 let status = match e.code.as_str() {
@@ -179,7 +187,17 @@ where
         };
 
         let is_get = method == Method::GET;
-        let result = state.router.dispatch(&ctx, &path, &input, is_get).await;
+        let mut extensions = fnrpc::Extensions::new();
+        let result = match state
+            .router
+            .dispatch_call(&ctx, &path, &input, is_get, &mut extensions)
+        {
+            Ok(fnrpc::handler::CallResult::Once(future)) => future.await,
+            Ok(fnrpc::handler::CallResult::Stream(_)) => {
+                Err(RpcErr::internal("unary path returned a stream"))
+            }
+            Err(e) => Err(e),
+        };
 
         match result {
             Ok(out) => {

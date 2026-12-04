@@ -18,7 +18,9 @@ use crate::codegen::{CodegenInput, CodegenPlugin};
 use crate::error::RpcErr;
 use crate::gen_ts_client;
 use crate::handler::bytes_handler::BytesHandlerFn;
-use crate::handler::{Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, TsTypeInfo};
+use crate::handler::{
+    CallResult, Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, SubscribeFn, TsTypeInfo,
+};
 use crate::middleware::RpcLayer;
 use crate::output::RpcOutput;
 use crate::plugin::{PluginContext, RpcPlugin};
@@ -134,11 +136,9 @@ pub struct RpcRouter<Ctx: Send + Sync + 'static> {
     pub(crate) procedures: Vec<ProcedureMeta>,
     /// Frozen radix tree.
     handler_router: Arc<Router<HandlerSlot<Ctx>>>,
-    /// Subscribe handlers, keyed by path.
-    subscribe_handlers: Vec<(
-        &'static str,
-        Arc<dyn crate::handler::ErasedSubscribeHandler<Ctx>>,
-    )>,
+    /// Subscribe handlers, keyed by path. Bound through the same codec plugin
+    /// as unary handlers, so a custom protocol covers streaming too.
+    subscribe_handlers: Vec<(&'static str, Arc<dyn SubscribeFn<Ctx>>)>,
     /// Shared specta type registry for codegen.
     pub(crate) types: specta::Types,
     /// Client code generators contributed by plugins.
@@ -218,6 +218,39 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
         }
     }
 
+    /// Dispatch any procedure through a single abstraction.
+    ///
+    /// The `Once` variant reuses the existing boxed future from the unary
+    /// fast path — unifying dispatch adds **no allocation** to query/mutate.
+    /// The `Stream` variant is only produced for subscriptions, which were
+    /// already boxed on the old path.
+    pub fn dispatch_call<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        path: &'a str,
+        input: &'a [u8],
+        is_get: bool,
+        extensions: &'a mut Extensions,
+    ) -> Result<CallResult<'a>, RpcErr> {
+        // Subscriptions are checked first because transport layers may call
+        // this for any path; this is a cheap scan of a small vec.
+        let bare = path.strip_prefix('/').unwrap_or(path);
+        if let Some((_, handler)) = self.subscribe_handlers.iter().find(|(key, _)| *key == bare) {
+            return Ok(CallResult::Stream(handler.call(ctx, input)));
+        }
+        let slot = match self.handler_router.at(bare).ok() {
+            Some(m) => m.value,
+            None => return Err(RpcErr::not_found(format!("unknown path: {path}"))),
+        };
+        let result = match slot {
+            HandlerSlot::Raw(handler) => CallResult::Once(handler.call_boxed(ctx, input, is_get)),
+            HandlerSlot::Erased(handler) => {
+                CallResult::Once(handler.call(ctx, path, input, is_get, extensions))
+            }
+        };
+        Ok(result)
+    }
+
     /// Dispatch a subscribe call and return a stream of values.
     pub fn dispatch_subscribe(
         &self,
@@ -231,7 +264,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
         let path = path.strip_prefix('/').unwrap_or(path);
         for (key, handler) in &self.subscribe_handlers {
             if *key == path {
-                return Ok(handler.call_bytes(ctx, input));
+                return Ok(handler.call(ctx, input));
             }
         }
         Err(RpcErr::not_found(format!("unknown subscribe path: {path}")))
@@ -359,11 +392,8 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
     /// Pending middleware layers to apply to each handler.
     middlewares:
         Vec<Arc<dyn Fn(Box<dyn ErasedHandler<Ctx>>) -> Box<dyn ErasedHandler<Ctx>> + Send + Sync>>,
-    /// Subscribe handlers.
-    subscribe_handlers: Vec<(
-        &'static str,
-        Arc<dyn crate::handler::ErasedSubscribeHandler<Ctx>>,
-    )>,
+    /// Subscribe handlers, bound through the codec plugin.
+    subscribe_handlers: Vec<(&'static str, Arc<dyn SubscribeFn<Ctx>>)>,
     /// Configuration contributed by build-time plugins.
     plugin_context: PluginContext<Ctx>,
     /// Wire-protocol plugin, monomorphized into handlers at `route_fn` time.
@@ -659,26 +689,11 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
         });
-        // Create an erased subscribe handler for runtime dispatch
-        struct ErasedSub<H>(H);
-        impl<Ctx: Send + Sync + 'static, H: crate::handler::RpcSubscribe<Ctx>>
-            crate::handler::ErasedSubscribeHandler<Ctx> for ErasedSub<H>
-        {
-            fn call_bytes(
-                &self,
-                ctx: &Ctx,
-                input: &[u8],
-            ) -> Pin<
-                Box<
-                    dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static,
-                >,
-            > {
-                use crate::handler::SubscribeExt;
-                self.0.call_bytes(ctx, input)
-            }
-        }
+        // The same codec plugin that owns unary wire format also binds
+        // subscriptions, so a custom protocol covers every procedure kind.
+        let sub_handler = self.codec.bind_subscribe(handler);
         self.subscribe_handlers
-            .push((H::KEY, Arc::new(ErasedSub(handler))));
+            .push((H::KEY, Arc::from(sub_handler)));
         self
     }
 

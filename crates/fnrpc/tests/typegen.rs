@@ -266,3 +266,17 @@ fn register_type_exports_types_without_a_procedure() {
         "`register_type` must not create a procedure:\n{generated}"
     );
 }
+
+#[test]
+fn generated_bindings_carry_the_server_codec_name() {
+    let router = RpcRouterBuilder::<()>::new().route_fn(big_option).build();
+    let ts = generate_ts_client(&router);
+    assert!(ts.contains(r#"export const __protocol = "json" as const;"#));
+
+    let envelope_router = RpcRouterBuilder::<()>::new()
+        .codec(fnrpc::codec::EnvelopeCodecPlugin)
+        .route_fn(big_option)
+        .build();
+    let ts = generate_ts_client(&envelope_router);
+    assert!(ts.contains(r#"export const __protocol = "json-envelope" as const;"#));
+}

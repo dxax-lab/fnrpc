@@ -22,25 +22,32 @@ fn has_json_header(out: &RpcOutput) -> bool {
         .map_or(false, |h| h.contains_key(http::header::CONTENT_TYPE))
 }
 
-/// Parse a `route_fn` response and return the payload inside the fixed
-/// `{ json, meta }` envelope. The server always wraps RpcFn output in this
-/// envelope (with `meta: []` when there are no BigInt fields), so tests read
-/// the value via `.json` rather than treating the body as bare JSON.
+/// Parse a `route_fn` response and return the decoded value.
+///
+/// The default codec emits bare JSON (no envelope); the optional
+/// `EnvelopeCodecPlugin` emits `{ json, meta }`. Accept both so these
+/// dispatch/middleware tests focus on the value, not the wire framing.
 fn envelope_json(out: &RpcOutput) -> serde_json::Value {
     let value: serde_json::Value = serde_json::from_slice(&out.data).expect("response is JSON");
+    if let Some(json) = value.get("json") {
+        // Envelope codec. Distinguish from a user object with a `json` field
+        // by the presence of the `meta` array.
+        if value.get("meta").is_some() {
+            return json.clone();
+        }
+    }
     value
-        .get("json")
-        .cloned()
-        .expect("RpcFn response is wrapped as { json, meta }")
 }
 
-/// Extract the payload from a `call`/`call_value` result, which is a `{ json,
-/// meta }` envelope (the same fixed shape as the wire response).
+/// Extract the payload from a `call`/`call_value` result.
+/// Accepts both bare JSON and the `{ json, meta }` envelope.
 fn payload_of(result: serde_json::Value) -> serde_json::Value {
+    if let Some(json) = result.get("json")
+        && result.get("meta").is_some()
+    {
+        return json.clone();
+    }
     result
-        .get("json")
-        .cloned()
-        .expect("RpcFn call result is wrapped as { json, meta }")
 }
 
 // --- Test types ---
@@ -605,7 +612,10 @@ async fn test_bigint_decoded_by_schema_end_to_end() {
     // bigint fields are JSON *strings*, no `meta` envelope.
     let wire = br#"{"id":"18446744073709551615","signed":"170141183460469231731687303715884105727","list":["1","2","18446744073709551615"]}"#;
 
-    let router = RpcRouterBuilder::<()>::new().route_fn(BigId).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(fnrpc::codec::EnvelopeCodecPlugin)
+        .route_fn(BigId)
+        .build();
     let out = router.dispatch(&(), "big_id", wire, false).await.unwrap();
     assert!(has_json_header(&out));
 

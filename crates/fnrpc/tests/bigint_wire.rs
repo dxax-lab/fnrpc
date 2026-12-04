@@ -11,10 +11,11 @@
 //!
 //! Run: `cargo test -p fnrpc --test bigint_wire`
 
+use fnrpc::codec::EnvelopeCodecPlugin;
 use fnrpc::output::RpcOutput;
 use fnrpc::router::RpcRouterBuilder;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use specta::Type;
 
 fn envelope(out: &RpcOutput) -> Value {
@@ -49,8 +50,15 @@ async fn plain_echo(input: Plain) -> Plain {
 
 #[test]
 fn plain_struct_is_the_control_case() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(plain_echo).build();
-    let out = dispatch(&router, "plain_echo", br#"{"id":"18446744073709551615","name":"x"}"#);
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(plain_echo)
+        .build();
+    let out = dispatch(
+        &router,
+        "plain_echo",
+        br#"{"id":"18446744073709551615","name":"x"}"#,
+    );
     let env = envelope(&out);
     assert_eq!(env["meta"], json!([[0, "id"]]));
     assert_eq!(env["json"]["id"], json!("18446744073709551615"));
@@ -75,7 +83,10 @@ async fn camel_echo(input: Camel) -> Camel {
 
 #[test]
 fn rename_all_camelcase_bigint() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(camel_echo).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(camel_echo)
+        .build();
     let out = dispatch(
         &router,
         "camel_echo",
@@ -113,7 +124,10 @@ async fn flat_echo(input: Flat) -> Flat {
 
 #[test]
 fn flatten_bigint() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(flat_echo).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(flat_echo)
+        .build();
     let out = dispatch(
         &router,
         "flat_echo",
@@ -145,7 +159,10 @@ async fn wrapper_echo(input: Wrapper<u64>) -> Wrapper<u64> {
 
 #[test]
 fn generic_wrapper_bigint() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(wrapper_echo).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(wrapper_echo)
+        .build();
     let out = dispatch(
         &router,
         "wrapper_echo",
@@ -180,7 +197,10 @@ async fn payload_echo(input: Payload) -> Payload {
 
 #[test]
 fn enum_newtype_variant_bigint() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(payload_echo).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(payload_echo)
+        .build();
     let out = dispatch(
         &router,
         "payload_echo",
@@ -199,7 +219,10 @@ fn enum_newtype_variant_bigint() {
 
 #[test]
 fn enum_named_variant_bigint() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(payload_echo).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(payload_echo)
+        .build();
     let out = dispatch(
         &router,
         "payload_echo",
@@ -233,12 +256,11 @@ async fn newtype_echo(input: HasId) -> HasId {
 
 #[test]
 fn newtype_struct_bigint() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(newtype_echo).build();
-    let out = dispatch(
-        &router,
-        "newtype_echo",
-        br#"{"id":"18446744073709551615"}"#,
-    );
+    let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
+        .route_fn(newtype_echo)
+        .build();
+    let out = dispatch(&router, "newtype_echo", br#"{"id":"18446744073709551615"}"#);
     let env = envelope(&out);
     assert_eq!(
         env["meta"],
@@ -268,11 +290,16 @@ async fn no_bigint_echo(input: NoBigInt) -> NoBigInt {
 #[test]
 fn envelope_is_always_emitted_even_without_bigint() {
     let router = RpcRouterBuilder::<()>::new()
+        .codec(EnvelopeCodecPlugin)
         .route_fn(no_bigint_echo)
         .build();
     let out = dispatch(&router, "no_bigint_echo", br#"{"name":"x","count":1}"#);
     let env = envelope(&out);
     // Both keys must exist so the client can parse unconditionally.
     assert!(env.get("json").is_some(), "envelope is missing `json`");
-    assert_eq!(env["meta"], json!([]), "envelope is missing an empty `meta`");
+    assert_eq!(
+        env["meta"],
+        json!([]),
+        "envelope is missing an empty `meta`"
+    );
 }
