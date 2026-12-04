@@ -85,7 +85,7 @@ async fn ws_unary_call() {
     assert_eq!(response.id, 1);
     match response.kind {
         WsResponseKind::Ok { data } => {
-            assert_eq!(data, r#"{"json":"hello","meta":[]}"#);
+            assert_eq!(data, r#""hello""#);
         }
         other => panic!("expected ok, got {other:?}"),
     }
@@ -121,7 +121,7 @@ async fn ws_subscribe_emits_chunks_then_end() {
     assert!(matches!(frames[2].kind, WsResponseKind::End));
     match &frames[0].kind {
         WsResponseKind::Chunk { data } => {
-            assert_eq!(data, r#"{"json":"tick-1","meta":[]}"#);
+            assert_eq!(data, r#""tick-1""#);
         }
         _ => unreachable!(),
     }

@@ -1,5 +1,6 @@
 import type { ProcedureKind } from "./types";
-import { toRustJson, deserialize } from "./serializer";
+import { toRustJson } from "./serializer";
+import { decodeResponse } from "./UntypedClient";
 import { RpcError } from "./error";
 
 /**
@@ -65,7 +66,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>) {
             } catch {
               val = msg;
             }
-            val = deserialize(val);
+            val = decodeResponse(val);
             if (resolveNext) {
               resolveNext({ done: false, value: val });
               resolveNext = null;
@@ -133,7 +134,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>) {
           input: toRustJson(input),
         }),
       )
-      .then((result) => deserialize(result))
+      .then((result) => decodeResponse(result))
       .catch((err: unknown) => {
         const msg = typeof err === "string" ? err : String(err);
         throw parseError(msg);

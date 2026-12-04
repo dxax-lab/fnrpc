@@ -45,11 +45,13 @@ the per-request cost is exactly what it was before — one vtable call, no new
 `Box::pin`, no allocation. The zero-`Box::pin` `HandlerSlot::Raw` fast path is
 unchanged.
 
-`JsonCodecPlugin` (default) reproduces the old behaviour: `application/json`
-requests, `{ json, meta }` BigInt-envelope responses. Replacing it with a
-prost/bincode/CBOR codec is a normal implementation of `bind` — see
-`crates/fnrpc/tests/plugins.rs::custom_codec_controls_serialization` for a
-minimal non-JSON protocol.
+`JsonCodecPlugin` (default) emits **bare JSON** — no envelope, no schema
+reflection. Input goes `bytes → T::Input` directly via `serde_json::from_slice`
+orpc-rs / id_effect_rpc / `rpc` style. `EnvelopeCodecPlugin` is an optional
+plugin that restores the historical `{ json, meta }` wire format with
+schema-driven BigInt encode/decode. Server and client codecs are **paired**:
+the TS client's `decodeResponse` accepts both bare JSON (default) and the
+envelope (opt-in plugin), so the wire shape is controlled by the server codec.
 
 `RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
 subscriptions; dispatch no longer goes through it, it goes through the codec.

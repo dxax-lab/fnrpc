@@ -157,7 +157,7 @@ impl<Ctx: Send + Sync + 'static, T: RpcFn<Ctx>> RpcFnExt<Ctx> for T {
 // ── Helper: detect unit input type ──────────────────────────
 
 #[inline(always)]
-fn is_unit_type<T: 'static>() -> bool {
+pub fn is_unit_type<T: 'static>() -> bool {
     TypeId::of::<T>() == TypeId::of::<()>()
 }
 
@@ -372,7 +372,8 @@ impl<Ctx: Send + Sync + 'static> Handler<Ctx> {
                     http: None,
                 })
             }),
-            Handler::RpcOutput(f) => Box::pin(f.call(ctx, input)),
+            // `RpcOutputHandlerFn::call` already returns a boxed future.
+            Handler::RpcOutput(f) => f.call(ctx, input),
         }
     }
 

@@ -13,6 +13,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
 
+use futures::StreamExt;
 use http::{HeaderMap, HeaderValue};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -139,9 +140,18 @@ pub trait CodecPlugin<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
     }
 }
 
-/// Default codec plugin: JSON requests, `{ json, meta }` BigInt-envelope
-/// responses, `application/json` content type. This is fnrpc's historical
-/// wire format, now just one interchangeable plugin.
+/// Default codec plugin: **bare JSON**, no envelope, no schema reflection.
+///
+/// The wire is just the serde value: `echo("hi")` sends `"hi"` and receives
+/// `"hi"`. Input goes `bytes → T::Input` directly via `serde_json::from_slice`
+/// — no intermediate `Value`, no BigInt path lookup. This is the fastest
+/// path and matches how orpc-rs, id_effect_rpc and `rpc` treat codecs:
+/// a codec only turns bytes into typed values and back.
+///
+/// BigInt / special-type support is **not** part of this codec. If you need
+/// the `{ json, meta }` envelope (e.g. to interop with the TypeScript client
+/// automatically), register [`EnvelopeCodecPlugin`] instead. Server and
+/// client codecs are paired: the TS side must use a matching transport.
 pub struct JsonCodecPlugin;
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonCodecPlugin {
@@ -149,14 +159,14 @@ impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonCodecPlugin {
     where
         H: RpcFn<Ctx> + 'static,
     {
-        Box::new(JsonHandler(handler, PhantomData))
+        Box::new(BareJsonHandler(handler, PhantomData))
     }
 
     fn bind_subscribe<S>(&self, handler: S) -> Box<dyn SubscribeFn<Ctx>>
     where
         S: RpcSubscribe<Ctx> + 'static,
     {
-        Box::new(JsonSubscribeHandler(handler, PhantomData))
+        Box::new(BareJsonSubscribeHandler(handler, PhantomData))
     }
 
     fn name(&self) -> &'static str {
@@ -170,10 +180,140 @@ impl Default for JsonCodecPlugin {
     }
 }
 
-/// The object-safe dispatcher produced by [`JsonCodecPlugin`].
-struct JsonHandler<Ctx, H>(H, PhantomData<Ctx>);
+/// Decode input bytes for a typed handler without an intermediate `Value`.
+///
+/// GET inputs arrive as `?input=<json>` query strings and must go through
+/// `Value` (we need to parse a URL parameter first); POST/WS bodies decode
+/// straight into `T::Input`.
+pub(crate) fn decode_bare_input<T>(input: &[u8], is_get: bool) -> Result<T, RpcErr>
+where
+    T: DeserializeOwned + 'static,
+{
+    if crate::handler::is_unit_type::<T>() {
+        // Unit input: no bytes to decode. Safe because T is `()`.
+        return Ok(unsafe { std::mem::zeroed() });
+    }
+    if is_get {
+        let value = query_input(input);
+        serde_json::from_value(value)
+            .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))
+    } else {
+        serde_json::from_slice(input)
+            .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))
+    }
+}
 
-impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx> for JsonHandler<Ctx, H> {
+/// Encode a bare JSON output with the standard `application/json` header.
+pub(crate) fn bare_output<T: Serialize>(value: &T) -> Result<RpcOutput, RpcErr> {
+    let data = serde_json::to_vec(value)
+        .map(Cow::Owned)
+        .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?;
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        http::header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    Ok(RpcOutput {
+        data,
+        http: Some(HttpInfo {
+            status: None,
+            headers: Some(headers),
+        }),
+    })
+}
+
+/// Object-safe dispatcher produced by [`JsonCodecPlugin`].
+struct BareJsonHandler<Ctx, H>(H, PhantomData<Ctx>);
+
+impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
+    for BareJsonHandler<Ctx, H>
+{
+    fn call<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: &'a [u8],
+        is_get: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
+        Box::pin(async move {
+            let typed = decode_bare_input::<H::Input>(input, is_get)?;
+            let output = H::exec(ctx, typed).await?;
+            bare_output(&output)
+        })
+    }
+}
+
+/// Object-safe subscribe dispatcher produced by [`JsonCodecPlugin`].
+struct BareJsonSubscribeHandler<Ctx, S>(S, PhantomData<Ctx>);
+
+impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx>
+    for BareJsonSubscribeHandler<Ctx, S>
+{
+    fn call(
+        &self,
+        ctx: &Ctx,
+        input: &[u8],
+    ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
+    {
+        // WS/Tauri subscribe frames are always body-style, never GET query.
+        let typed = match decode_bare_input::<S::Input>(input, false) {
+            Ok(typed) => typed,
+            Err(err) => {
+                return Box::pin(futures::stream::once(futures::future::ready(Err(err))));
+            }
+        };
+        let stream = S::exec(ctx, typed);
+        Box::pin(stream.map(|item| match item {
+            Ok(value) => match serde_json::to_vec(&value) {
+                Ok(bytes) => Ok(Cow::Owned(bytes)),
+                Err(e) => Err(RpcErr::internal(format!("serialize output: {e}"))),
+            },
+            Err(e) => Err(e),
+        }))
+    }
+}
+
+// ── Envelope codec (optional) ─────────────────────────────
+
+/// Codec plugin that reproduces fnrpc's historical `{ json, meta }` wire
+/// format with schema-driven BigInt encode/decode.
+///
+/// Server and client must be paired: use this with the TS client's
+/// envelope-aware transport. It pays the cost of an intermediate `Value`
+/// and schema reflection on every call — that complexity is opt-in.
+pub struct EnvelopeCodecPlugin;
+
+impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for EnvelopeCodecPlugin {
+    fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>
+    where
+        H: RpcFn<Ctx> + 'static,
+    {
+        Box::new(EnvelopeHandler(handler, PhantomData))
+    }
+
+    fn bind_subscribe<S>(&self, handler: S) -> Box<dyn SubscribeFn<Ctx>>
+    where
+        S: RpcSubscribe<Ctx> + 'static,
+    {
+        Box::new(EnvelopeSubscribeHandler(handler, PhantomData))
+    }
+
+    fn name(&self) -> &'static str {
+        "json-envelope"
+    }
+}
+
+impl Default for EnvelopeCodecPlugin {
+    fn default() -> Self {
+        Self
+    }
+}
+
+/// Object-safe dispatcher for [`EnvelopeCodecPlugin`].
+struct EnvelopeHandler<Ctx, H>(H, PhantomData<Ctx>);
+
+impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
+    for EnvelopeHandler<Ctx, H>
+{
     fn call<'a>(
         &'a self,
         ctx: &'a Ctx,
@@ -187,30 +327,22 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx> for Jso
                 serde_json::from_slice(input).unwrap_or(Value::Null)
             };
             let data = self.0.call_value(ctx, value).await?;
-            let mut headers = HeaderMap::new();
-            headers.insert(
-                http::header::CONTENT_TYPE,
-                HeaderValue::from_static("application/json"),
-            );
             Ok(RpcOutput {
                 data,
                 http: Some(HttpInfo {
                     status: None,
-                    headers: Some(headers),
+                    headers: Some(envelope_headers()),
                 }),
             })
         })
     }
 }
 
-/// The object-safe subscribe dispatcher produced by [`JsonCodecPlugin`].
-///
-/// Mirrors the old `SubscribeExt::call_bytes`: input is JSON with BigInt
-/// envelope decoding, each output item is JSON + BigInt envelope encoded.
-struct JsonSubscribeHandler<Ctx, S>(S, PhantomData<Ctx>);
+/// Object-safe subscribe dispatcher for [`EnvelopeCodecPlugin`].
+struct EnvelopeSubscribeHandler<Ctx, S>(S, PhantomData<Ctx>);
 
 impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx>
-    for JsonSubscribeHandler<Ctx, S>
+    for EnvelopeSubscribeHandler<Ctx, S>
 {
     fn call(
         &self,
@@ -218,8 +350,18 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
         input: &[u8],
     ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
     {
+        use crate::handler::SubscribeExt;
         self.0.call_bytes(ctx, input)
     }
+}
+
+fn envelope_headers() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        http::header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    headers
 }
 
 /// Decode `?input=<url-encoded-json>` for GET procedures.

@@ -115,8 +115,8 @@ async fn custom_codec_controls_serialization() {
         .dispatch(&(), "echo", br#""hello""#, false)
         .await
         .unwrap();
-    // Default JSON codec: response is the `{ json, meta }` envelope.
-    assert_eq!(response.data.as_ref(), br#"{"json":"hello","meta":[]}"#);
+    // Default codec: bare JSON, no envelope.
+    assert_eq!(response.data.as_ref(), br#""hello""#);
 
     let custom_router = RpcRouterBuilder::<()>::new()
         .codec(UpperCodec)
@@ -223,7 +223,7 @@ async fn plugin_contributed_middleware_applies() {
         .dispatch(&(), "echo", br#""plugin""#, false)
         .await
         .unwrap();
-    assert_eq!(response.data.as_ref(), br#"{"json":"plugin","meta":[]}"#);
+    assert_eq!(response.data.as_ref(), br#""plugin""#);
     assert!(router.generate_client("rust").is_some());
 }
 
@@ -243,7 +243,7 @@ async fn unified_dispatch_covers_unary_and_stream() {
         .unwrap();
     assert!(!result.is_stream());
     let out = result.into_once().await.unwrap();
-    assert_eq!(out.data.as_ref(), br#"{"json":"hello","meta":[]}"#);
+    assert_eq!(out.data.as_ref(), br#""hello""#);
 
     // Stream path: CallResult::Stream, identical bytes to dispatch_subscribe().
     let mut ext2 = http::Extensions::new();
@@ -253,10 +253,7 @@ async fn unified_dispatch_covers_unary_and_stream() {
     assert!(result.is_stream());
     let collected: Vec<_> = result.into_stream().collect().await;
     assert_eq!(collected.len(), 1);
-    assert_eq!(
-        collected[0].as_ref().unwrap().as_ref(),
-        br#"{"json":"stream","meta":[]}"#
-    );
+    assert_eq!(collected[0].as_ref().unwrap().as_ref(), br#""stream""#);
 }
 
 #[tokio::test]

@@ -20,11 +20,12 @@ cargo run -p benches --bin dhat_compare --features dhat-heap -- xitca-web-multi 
 
 ## Current Results (per 1000 ops)
 
-Re-verified 2026-12-04 against the exact baseline commit
-`da9dd7d0b80bac5c53e3af849ab695cbdbd3d839` and the
-`stream-unified-callresult` branch; both produce identical numbers. Several
-old figures in this table were stale even at `da9dd7d` (subscribe, sse,
-fnrpc-xitca-web, multi) and POST was missing entirely — all corrected here.
+Re-verified 2026-12-04. Numbers below are with the **default bare-JSON codec**
+(no envelope, no schema reflection). With the opt-in `EnvelopeCodecPlugin`
+(the historical wire format), `subscribe` = 45B/4blks and `sse` = 1,543B/14blks
+— verified at baseline commit `da9dd7d0b80bac5c53e3af849ab695cbdbd3d839`.
+Other figures were also stale at that commit (fnrpc-xitca-web, multi,
+fnrpc-axum, noop_raw) and POST was missing entirely — all corrected here.
 
 | Benchmark | fnrpc-web | fnrpc-xitca-web | fnrpc-axum | xitca-web | axum |
 |---|---|---|---|---|---|
@@ -33,8 +34,8 @@ fnrpc-xitca-web, multi) and POST was missing entirely — all corrected here.
 | echo_get + mw | 845B, 6blks | — | — | 1,048B, 8blks | — |
 | echo_get (multi + static) | 1,045B, 8blks | — | — | 1,048B, 8blks | — |
 | noop_raw | **96B, 2blks** | 496B, 4blks | — | 176B, 2blks | — |
-| subscribe | **45B, 4blks** | — | — | — | — |
-| sse (1 event) | **1,543B, 14blks** | — | — | — | — |
+| subscribe | **28B, 2blks** | — | — | — | — |
+| sse (1 event) | **852B, 7blks** | — | — | — | — |
 | sse (10 events) | — | — | — | 2,224B, 26blks | — |
 
 Scenario names: `echo_get` = `fnrpc-web`; `echo_post` = `fnrpc-web-post`;
@@ -50,3 +51,4 @@ Key insight:
 - fnrpc-axum ≈ axum native (+43B), framework tax already high
 - **fnrpc-web is 2.8× more allocation-efficient than axum on echo_get**
 - CallResult unification + WS transport did not change any of these numbers (verified before/after)
+- Dropping BigInt/envelope reflection from the default codec restored subscribe to 28B/2blks and sse to 852B/7blks (from 45B/4blks and 1,543B/14blks with the envelope plugin); BigInt support is now opt-in via `EnvelopeCodecPlugin`

@@ -17,12 +17,25 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Decode a server response. The wire protocol ALWAYS returns a
- * `{ json, meta }` envelope, so any non-envelope payload is a protocol
- * violation and `deserialize` throws.
+ * Decode a server response.
+ *
+ * The default codec emits **bare JSON** (no envelope). The optional
+ * server-side `EnvelopeCodecPlugin` emits `{ json, meta }` for BigInt support;
+ * codecs are paired between server and client. Accept both shapes so a single
+ * transport works with either codec — envelope detection is unambiguous
+ * (`json` + `meta` keys together).
  */
-function decodeResponse(value: unknown): unknown {
-  return deserialize(value)
+export function decodeResponse(value: unknown): unknown {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "json" in value &&
+    "meta" in value &&
+    Array.isArray((value as { meta: unknown }).meta)
+  ) {
+    return deserialize(value)
+  }
+  return value
 }
 
 /**

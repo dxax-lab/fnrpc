@@ -213,6 +213,7 @@ pub async fn zh_input_post(input: String) -> String {
 /// procedures.
 pub fn build_fn_rpc_router() -> fnrpc::router::RpcRouter<()> {
     RpcRouterBuilder::<()>::new()
+        .codec(fnrpc::codec::EnvelopeCodecPlugin)
         .route_fn(big_echo)
         .route_fn(big_echo_primitive)
         .route_fn(big_echo_primitive_post)
