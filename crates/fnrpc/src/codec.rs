@@ -8,6 +8,7 @@
 //! Custom codecs (protobuf, msgpack, cbor) can be added by implementing
 //! [`RpcCodec`] for your own types.
 
+use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
@@ -18,7 +19,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::error::RpcErr;
-use crate::handler::{HandlerFn, RpcFn, RpcFnExt};
+use crate::handler::{HandlerFn, RpcFn, RpcFnExt, RpcSubscribe, SubscribeExt, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
 
 /// A serialization codec for RPC protocols.
@@ -100,6 +101,38 @@ pub trait CodecPlugin<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
     where
         H: RpcFn<Ctx> + 'static;
 
+    /// Bind a typed subscription into a wire-protocol stream dispatcher.
+    ///
+    /// The default implementation returns a stream with a single
+    /// `NOT_IMPLEMENTED` error, so codecs that only care about unary calls
+    /// keep compiling. Codecs that want to cover streaming too should
+    /// override this. This is a single method on the *same* plugin — there is
+    /// no separate `SubscribeCodecPlugin`, so a custom protocol is written
+    /// once and covers all procedure kinds.
+    fn bind_subscribe<S>(&self, handler: S) -> Box<dyn SubscribeFn<Ctx>>
+    where
+        S: RpcSubscribe<Ctx> + 'static,
+    {
+        struct Unsupported;
+        impl<Ctx: Send + Sync + 'static> SubscribeFn<Ctx> for Unsupported {
+            fn call(
+                &self,
+                _ctx: &Ctx,
+                _input: &[u8],
+            ) -> Pin<
+                Box<
+                    dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static,
+                >,
+            > {
+                Box::pin(futures::stream::once(futures::future::ready(Err(
+                    RpcErr::internal("codec does not support subscriptions"),
+                ))))
+            }
+        }
+        let _ = handler;
+        Box::new(Unsupported)
+    }
+
     /// Human-readable protocol name, exposed in generated clients.
     fn name(&self) -> &'static str {
         "json"
@@ -117,6 +150,13 @@ impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonCodecPlugin {
         H: RpcFn<Ctx> + 'static,
     {
         Box::new(JsonHandler(handler, PhantomData))
+    }
+
+    fn bind_subscribe<S>(&self, handler: S) -> Box<dyn SubscribeFn<Ctx>>
+    where
+        S: RpcSubscribe<Ctx> + 'static,
+    {
+        Box::new(JsonSubscribeHandler(handler, PhantomData))
     }
 
     fn name(&self) -> &'static str {
@@ -160,6 +200,25 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx> for Jso
                 }),
             })
         })
+    }
+}
+
+/// The object-safe subscribe dispatcher produced by [`JsonCodecPlugin`].
+///
+/// Mirrors the old `SubscribeExt::call_bytes`: input is JSON with BigInt
+/// envelope decoding, each output item is JSON + BigInt envelope encoded.
+struct JsonSubscribeHandler<Ctx, S>(S, PhantomData<Ctx>);
+
+impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx>
+    for JsonSubscribeHandler<Ctx, S>
+{
+    fn call(
+        &self,
+        ctx: &Ctx,
+        input: &[u8],
+    ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
+    {
+        self.0.call_bytes(ctx, input)
     }
 }
 

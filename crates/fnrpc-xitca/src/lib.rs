@@ -28,6 +28,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use fnrpc::error::RpcErr;
 use fnrpc::router::RpcRouter;
 use futures::StreamExt;
 use xitca_web::WebContext;
@@ -135,8 +136,12 @@ where
         // BigInt fields (sent as strings) are converted to numbers by the
         // handler using its own schema — no client `meta` envelope needed.
         let sub_input = raw_input;
-        match state.router.dispatch_subscribe(&app_ctx, &path, &sub_input) {
-            Ok(stream) => {
+        let mut extensions = fnrpc::Extensions::new();
+        match state
+            .router
+            .dispatch_call(&app_ctx, &path, &sub_input, false, &mut extensions)
+        {
+            Ok(fnrpc::handler::CallResult::Stream(stream)) => {
                 let sse_stream = stream.map(|item| {
                     let data = match item {
                         Ok(bytes) => format!("data: {}\n\n", String::from_utf8_lossy(&bytes)),
@@ -155,6 +160,15 @@ where
                     .body(body)
                     .unwrap())
             }
+            Ok(fnrpc::handler::CallResult::Once(_)) => {
+                let err = RpcErr::internal("subscribe path returned a single value");
+                let body = serde_json::to_vec(&err).unwrap_or_default();
+                Ok(xitca_web::http::Response::builder()
+                    .status(StatusCode::INTERNAL_SERVER_ERROR)
+                    .header(CONTENT_TYPE, HeaderValue::from_static("application/json"))
+                    .body(ResponseBody::bytes(Bytes::from(body)))
+                    .unwrap())
+            }
             Err(e) => {
                 let status = match e.code.as_str() {
                     "NOT_FOUND" => StatusCode::NOT_FOUND,
@@ -170,7 +184,18 @@ where
         }
     } else {
         let is_get = method == Method::GET;
-        let result = state.router.dispatch(&app_ctx, &path, &input, is_get).await;
+        let mut extensions = fnrpc::Extensions::new();
+        let result =
+            match state
+                .router
+                .dispatch_call(&app_ctx, &path, &input, is_get, &mut extensions)
+            {
+                Ok(fnrpc::handler::CallResult::Once(future)) => future.await,
+                Ok(fnrpc::handler::CallResult::Stream(_)) => {
+                    Err(RpcErr::internal("unary path returned a stream"))
+                }
+                Err(e) => Err(e),
+            };
 
         match result {
             Ok(out) => {

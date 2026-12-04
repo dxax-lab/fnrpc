@@ -100,11 +100,27 @@ let ts = router.generate_client("ts").unwrap();
 let rs = router.generate_client("rust").unwrap();
 ```
 
+## Unified dispatch (`CallResult`) — 2026-12-04
+
+Query/mutate and subscribe now share one erased dispatch abstraction:
+`RpcRouter::dispatch_call` returns `CallResult::Once(boxed future)` or
+`CallResult::Stream(boxed stream)`. The unary variant reuses the existing
+`HandlerFn::call` box (via `Handler::call_boxed`), so unifying dispatch adds
+**zero allocations** to the fast path — dhat before/after is identical
+(845B/6blks echo_get, 45.2B/4blks subscribe, 1543B/14blks SSE).
+
+`CodecPlugin` gained `bind_subscribe` on the *same* trait (no separate
+`SubscribeCodecPlugin`): a custom protocol is implemented once and covers
+every procedure kind. The default returns a `NOT_IMPLEMENTED` error stream so
+existing codecs keep compiling. Transports (`fnrpc-web`, `fnrpc-axum`,
+`fnrpc-xitca`) now go through `dispatch_call`; `fnrpc-tauri` still uses
+`dispatch_subscribe` directly (no HTTP framing to unify).
+
 ## Known gaps
 
-- Subscribe procedures still hard-code the JSON/BigInt codec in
-  `SubscribeExt`. A `SubscribeCodecPlugin` is the natural follow-up if a
-  custom protocol needs streaming too.
+- `RpcOutput.http: Option<HttpInfo>` and `dispatch(..., is_get: bool)` still
+  carry HTTP concepts in core. A WS adapter needs those moved into transport
+  adapters, but can already use `dispatch_call` for the call path.
 - `RustCodegenPlugin` emits fully-qualified Rust type names from
   `std::any::type_name`. The generated file must live where those paths
   resolve (same crate or a crate that depends on the type definitions).
@@ -115,6 +131,7 @@ let rs = router.generate_client("rust").unwrap();
 
 ## Tests
 
-`cargo test -p fnrpc --test plugins` — 4 tests covering custom codec, multiple
-codegen backends, ordering, and plugin-contributed middleware.
+`cargo test -p fnrpc --test plugins` — 6 tests covering custom codec (unary +
+subscribe), multiple codegen backends, ordering, plugin-contributed middleware,
+and unified `CallResult` dispatch.
 Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`.

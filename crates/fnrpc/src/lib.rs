@@ -15,6 +15,11 @@ pub mod serializer;
 /// Returned by [`route_raw`](crate::router::RpcRouterBuilder::route_raw) handlers.
 pub use output::{HttpInfo, RpcOutput};
 
+/// Request extensions, re-exported so transports can call
+/// [`dispatch_call`](router::RpcRouter::dispatch_call) without depending on
+/// the `http` crate directly.
+pub use http::Extensions;
+
 /// Convenience re-exports for common middleware traits.
 pub mod prelude {
     pub use crate::middleware::{NextExt, RpcService, ServiceExt};

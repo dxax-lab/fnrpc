@@ -19,7 +19,7 @@ use serde_json::Value;
 use specta::Type;
 pub mod bytes_handler;
 pub mod rpc_output;
-use crate::{error::RpcErr, handler::bytes_handler::BytesHandlerFn};
+use crate::{error::RpcErr, handler::bytes_handler::BytesHandlerFn, output::RpcOutput};
 pub use rpc_output::{RpcOutputFn, RpcOutputHandlerFn};
 
 /// TypeScript type reference info for a single type (input or output).
@@ -267,15 +267,54 @@ impl<Ctx: Send + Sync + 'static, F: RpcSubscribe<Ctx>> SubscribeExt<Ctx> for F {
     }
 }
 
-// ── ErasedSubscribeHandler ─────────────────────────────────
+// ── Unified dispatch result ────────────────────────────────
 
-/// Object-safe subscribe handler trait for runtime dispatch.
+/// The result of dispatching any procedure, whether single-value or streaming.
 ///
-/// This is the subscribe analogue of [`ErasedHandler`] in the router module.
-/// Subscribe handlers return `Stream` instead of `Future`, so they can't share
-/// the same erased trait as query/mutate handlers.
-pub trait ErasedSubscribeHandler<Ctx>: Send + Sync {
-    fn call_bytes(
+/// This enum is the single abstraction transport layers see. The `Once`
+/// variant reuses the already-boxed future from the existing fast path, so
+/// unifying dispatch does **not** add an allocation to query/mutate calls.
+/// Only streaming procedures take the `Stream` variant, which was already
+/// boxed on the old `dispatch_subscribe` path.
+pub enum CallResult<'a> {
+    /// A single response (query / mutate). Zero extra boxing vs. the
+    /// pre-unification `HandlerFn::call` path.
+    Once(Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>>),
+    /// A stream of responses (subscribe / any future streaming procedure).
+    Stream(Pin<Box<dyn Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>),
+}
+
+impl<'a> CallResult<'a> {
+    /// Kind of this result, for transports that need to pick a response shape.
+    pub fn is_stream(&self) -> bool {
+        matches!(self, CallResult::Stream(_))
+    }
+
+    /// Consume a single-value result. Panics on a streaming result.
+    pub async fn into_once(self) -> Result<RpcOutput, RpcErr> {
+        match self {
+            CallResult::Once(f) => f.await,
+            CallResult::Stream(_) => panic!("fnrpc: expected a single-value call result"),
+        }
+    }
+
+    /// Consume a streaming result. Panics on a single-value result.
+    pub fn into_stream(
+        self,
+    ) -> Pin<Box<dyn Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>> {
+        match self {
+            CallResult::Stream(s) => s,
+            CallResult::Once(_) => panic!("fnrpc: expected a streaming call result"),
+        }
+    }
+}
+
+/// Object-safe dispatcher for subscribe procedures, produced by a codec plugin.
+///
+/// Symmetric to [`HandlerFn`]: it owns the whole wire protocol for one typed
+/// subscription (decode input → `RpcSubscribe::exec` → encode each item).
+pub trait SubscribeFn<Ctx>: Send + Sync {
+    fn call(
         &self,
         ctx: &Ctx,
         input: &[u8],
@@ -313,6 +352,30 @@ pub enum Handler<Ctx: Send + Sync + 'static> {
 }
 
 impl<Ctx: Send + Sync + 'static> Handler<Ctx> {
+    /// Call the handler returning the already-boxed future, without the
+    /// extra boxing that an `async fn` wrapper would add.
+    ///
+    /// Used by the unified [`CallResult`](crate::handler::CallResult) dispatch
+    /// path to keep the unary fast path allocation-identical.
+    pub fn call_boxed<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: &'a [u8],
+        is_get: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
+        match self {
+            Handler::Rpc { f } => f.call(ctx, input, is_get),
+            Handler::Bytes(f) => Box::pin(async move {
+                let bytes = f.call(ctx, input).await?;
+                Ok(RpcOutput {
+                    data: bytes,
+                    http: None,
+                })
+            }),
+            Handler::RpcOutput(f) => Box::pin(f.call(ctx, input)),
+        }
+    }
+
     /// Call the handler, returning an [`RpcOutput`].
     ///
     /// Typed and bare-bytes handlers produce `RpcOutput { data, http: None }`
