@@ -9,6 +9,7 @@ pub mod output;
 pub mod plugin;
 pub mod router;
 pub mod serializer;
+pub mod ws_protocol;
 
 /// Framework-agnostic handler output (payload + optional HTTP status/headers).
 ///

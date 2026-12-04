@@ -1,0 +1,17 @@
+[package]
+name = "fnrpc-ws"
+version.workspace = true
+edition.workspace = true
+description = "WebSocket transport for fnrpc — multiplexed calls and subscriptions over a single WS connection"
+license = "MIT"
+repository = "https://github.com/Nahida-aa/fnrpc"
+
+[dependencies]
+fnrpc.workspace = true
+tokio-tungstenite = "0.28"
+tokio = { version = "1", features = ["net", "rt", "macros"] }
+futures = "0.3"
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }

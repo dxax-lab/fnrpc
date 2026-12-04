@@ -116,11 +116,30 @@ existing codecs keep compiling. Transports (`fnrpc-web`, `fnrpc-axum`,
 `fnrpc-xitca`) now go through `dispatch_call`; `fnrpc-tauri` still uses
 `dispatch_subscribe` directly (no HTTP framing to unify).
 
+## WebSocket transport — 2026-12-04
+
+`fnrpc-ws` (`crates/fnrpc-ws/`) serves RPC over a multiplexed WS connection.
+It uses `dispatch_call` directly, so the WS path sees the same `CallResult`
+abstraction as HTTP and no HTTP concepts leak in.
+
+- Wire protocol lives in `fnrpc::ws_protocol` (runtime-agnostic): request
+  `{id, path, input}`; responses `Ok{data}` / `Err{error}` / `Chunk{data}` /
+  `End`, mirroring `andrewgazelka/rpc`'s `Ok|Err|StreamChunk|StreamEnd` and
+  jsonrpsee's subscription ids.
+- Codec payloads are carried as strings; the WS layer only frames, never
+  interprets them — serialization stays a codec concern.
+- `handle_connection(router, ctx, ws)` drives one connection, using
+  `FuturesUnordered` so a long-running subscription does not block new calls.
+- 3 integration tests (unary, subscribe chunks+end, unknown path) pass.
+- Known limitation: subscribe responses are collected and sent as
+  newline-delimited frames in one WS message; true incremental streaming
+  needs a per-request sender task map.
+
 ## Known gaps
 
 - `RpcOutput.http: Option<HttpInfo>` and `dispatch(..., is_get: bool)` still
-  carry HTTP concepts in core. A WS adapter needs those moved into transport
-  adapters, but can already use `dispatch_call` for the call path.
+  carry HTTP concepts in core. The WS adapter avoids them entirely via
+  `dispatch_call`; a future cleanup can remove them from core.
 - `RustCodegenPlugin` emits fully-qualified Rust type names from
   `std::any::type_name`. The generated file must live where those paths
   resolve (same crate or a crate that depends on the type definitions).
