@@ -128,12 +128,14 @@ abstraction as HTTP and no HTTP concepts leak in.
   jsonrpsee's subscription ids.
 - Codec payloads are carried as strings; the WS layer only frames, never
   interprets them — serialization stays a codec concern.
-- `handle_connection(router, ctx, ws)` drives one connection, using
-  `FuturesUnordered` so a long-running subscription does not block new calls.
-- 3 integration tests (unary, subscribe chunks+end, unknown path) pass.
-- Known limitation: subscribe responses are collected and sent as
-  newline-delimited frames in one WS message; true incremental streaming
-  needs a per-request sender task map.
+- `handle_connection(router, ctx, ws)` drives one connection. Each request is
+  a spawned task; responses funnel through one mpsc channel into a single WS
+  writer, so concurrent calls/subscriptions never race on the sink.
+- **Incremental streaming**: each subscribe item is sent as its own WS
+  message as soon as the handler produces it. A `{id, cancel: true}` frame
+  drops the subscription's oneshot sender, the task exits its `select!`, and
+  emits an `End` frame.
+- 4 integration tests (unary, subscribe chunks+end, unknown path, cancel) pass.
 
 ## Known gaps
 

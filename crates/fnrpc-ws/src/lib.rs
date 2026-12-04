@@ -5,6 +5,10 @@
 //! sees the same `CallResult` abstraction as HTTP transports — no HTTP
 //! concepts (`is_get`, `HttpInfo`) leak into the WS path.
 //!
+//! Subscriptions stream **incrementally**: each item is sent as its own WS
+//! message as soon as the handler produces it, and the client can stop a
+//! subscription with a `{ "id": N, "cancel": true }` frame.
+//!
 //! # Usage
 //!
 //! ```ignore
@@ -15,14 +19,15 @@
 //! }
 //! ```
 
-use std::pin::Pin;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use fnrpc::handler::CallResult;
 use fnrpc::router::RpcRouter;
 pub use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
-use futures::{SinkExt, StreamExt, stream::FuturesUnordered};
+use futures::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
+use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Error as TungsteniteError;
 use tokio_tungstenite::tungstenite::Message;
@@ -32,6 +37,9 @@ use tokio_tungstenite::tungstenite::Message;
 /// `Ctx` is cloned per request (the router hands `&Ctx` to handlers), so the
 /// caller supplies an owned context. A new `Extensions` map is created per
 /// request, matching the HTTP adapters.
+///
+/// Responses are sent from a single writer task fed by an mpsc channel, so
+/// multiple concurrent calls/subscriptions never race on the WS sink.
 pub async fn handle_connection<Ctx>(
     router: Arc<RpcRouter<Ctx>>,
     ctx: Ctx,
@@ -41,123 +49,125 @@ where
     Ctx: Send + Sync + Clone + 'static,
 {
     let (mut sink, mut source) = ws.split();
+    let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
 
-    // Each active request produces at most one response stream; we collect
-    // their first/next frame here so a long-running subscription never blocks
-    // new requests from being accepted.
-    let mut pending =
-        FuturesUnordered::<Pin<Box<dyn futures::Future<Output = Option<Vec<u8>>> + Send>>>::new();
+    // One cancel sender per active subscription id.
+    let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
 
     loop {
         tokio::select! {
             frame = source.next() => {
-                match frame {
-                    Some(Ok(Message::Text(text))) => {
-                        match WsRequest::from_bytes(text.as_bytes()) {
-                            Ok(req) => {
-                                let router = Arc::clone(&router);
-                                let ctx = ctx.clone();
-                                pending.push(Box::pin(async move {
-                                    dispatch_one(router, ctx, req).await
-                                }));
-                            }
-                            Err(err) => {
-                                // Malformed frame: reply with an error using id 0
-                                // (no reliable id available) and keep the connection.
-                                let response = WsResponse::err(0, err).to_bytes().ok();
-                                if let Some(bytes) = response {
-                                    let _ = sink.send(Message::Binary(bytes.into())).await;
-                                }
-                            }
-                        }
-                    }
-                    Some(Ok(Message::Binary(bytes))) => {
-                        match WsRequest::from_bytes(&bytes) {
-                            Ok(req) => {
-                                let router = Arc::clone(&router);
-                                let ctx = ctx.clone();
-                                pending.push(Box::pin(async move {
-                                    dispatch_one(router, ctx, req).await
-                                }));
-                            }
-                            Err(err) => {
-                                let response = WsResponse::err(0, err).to_bytes().ok();
-                                if let Some(bytes) = response {
-                                    let _ = sink.send(Message::Binary(bytes.into())).await;
-                                }
-                            }
-                        }
-                    }
+                let bytes = match frame {
+                    Some(Ok(Message::Text(text))) => text.as_bytes().to_vec(),
+                    Some(Ok(Message::Binary(bytes))) => bytes.to_vec(),
                     Some(Ok(Message::Close(_))) | None => break,
-                    Some(Ok(_)) => { /* ping/pong/frame handled by tungstenite */ }
+                    Some(Ok(_)) => continue, // ping/pong handled by tungstenite
                     Some(Err(_)) => break,
-                }
-            }
-            maybe_response = pending.next(), if !pending.is_empty() => {
-                match maybe_response {
-                    Some(Some(bytes)) => {
-                        if sink.send(Message::Binary(bytes.into())).await.is_err() {
-                            break;
+                };
+
+                let req = match WsRequest::from_bytes(&bytes) {
+                    Ok(req) => req,
+                    Err(err) => {
+                        if let Ok(bytes) = WsResponse::err(0, err).to_bytes() {
+                            let _ = tx.send(bytes);
                         }
+                        continue;
                     }
-                    Some(None) | None => { /* request finished */ }
+                };
+
+                if req.cancel {
+                    // Dropping the oneshot sender signals the subscription
+                    // task to exit; it sends its own End frame.
+                    cancels.remove(&req.id);
+                    continue;
+                }
+
+                let router = Arc::clone(&router);
+                let ctx = ctx.clone();
+                let tx = tx.clone();
+                let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
+                cancels.insert(req.id, cancel_tx);
+
+                // All data the task needs is owned by the task itself, so the
+                // future produced by dispatch_call can be awaited inside it.
+                tokio::spawn(async move {
+                    serve_request(router, ctx, req, tx, cancel_rx).await;
+                });
+            }
+            Some(bytes) = rx.recv() => {
+                if sink.send(Message::Binary(bytes.into())).await.is_err() {
+                    break;
                 }
             }
         }
     }
 
+    cancels.clear();
     let _ = sink.close().await;
     Ok(())
 }
 
-/// Dispatch one WS request through the unified `CallResult` path and produce
-/// the response bytes to send back.
-async fn dispatch_one<Ctx>(router: Arc<RpcRouter<Ctx>>, ctx: Ctx, req: WsRequest) -> Option<Vec<u8>>
-where
+/// Serve one request: either one response (unary) or an incremental stream
+/// that pushes each chunk as its own WS message.
+async fn serve_request<Ctx>(
+    router: Arc<RpcRouter<Ctx>>,
+    ctx: Ctx,
+    req: WsRequest,
+    tx: mpsc::UnboundedSender<Vec<u8>>,
+    cancel: oneshot::Receiver<()>,
+) where
     Ctx: Send + Sync + 'static,
 {
     let input = fnrpc::ws_protocol::decode_input(&req.input);
     let mut extensions = fnrpc::Extensions::new();
-
     let result = match router.dispatch_call(&ctx, &req.path, &input, false, &mut extensions) {
         Ok(result) => result,
-        Err(err) => return WsResponse::err(req.id, err).to_bytes().ok(),
+        Err(err) => {
+            if let Ok(bytes) = WsResponse::err(req.id, err).to_bytes() {
+                let _ = tx.send(bytes);
+            }
+            return;
+        }
     };
 
     match result {
-        CallResult::Once(future) => match future.await {
-            Ok(out) => WsResponse::ok(req.id, out.data.into_owned())
-                .to_bytes()
-                .ok(),
-            Err(err) => WsResponse::err(req.id, err).to_bytes().ok(),
-        },
+        CallResult::Once(future) => {
+            let response = match future.await {
+                Ok(out) => WsResponse::ok(req.id, out.data.into_owned()),
+                Err(err) => WsResponse::err(req.id, err),
+            };
+            if let Ok(bytes) = response.to_bytes() {
+                let _ = tx.send(bytes);
+            }
+        }
         CallResult::Stream(stream) => {
-            // Collect the whole stream into one batch of frames. This keeps
-            // the adapter simple; a future version can stream chunks by
-            // holding the stream in a per-connection task map.
-            let mut frames = Vec::new();
             let mut stream = Box::pin(stream);
-            while let Some(item) = stream.next().await {
-                let frame = match item {
-                    Ok(bytes) => WsResponse::chunk(req.id, bytes.into_owned()),
-                    Err(err) => WsResponse::err(req.id, err),
-                };
-                if let Ok(bytes) = frame.to_bytes() {
-                    frames.push(bytes);
+            tokio::pin!(cancel);
+            loop {
+                tokio::select! {
+                    item = stream.next() => {
+                        match item {
+                            Some(Ok(bytes)) => {
+                                let response = WsResponse::chunk(req.id, bytes.into_owned());
+                                if let Ok(bytes) = response.to_bytes() {
+                                    if tx.send(bytes).is_err() { break; }
+                                }
+                            }
+                            Some(Err(err)) => {
+                                if let Ok(bytes) = WsResponse::err(req.id, err).to_bytes() {
+                                    let _ = tx.send(bytes);
+                                }
+                                break;
+                            }
+                            None => break,
+                        }
+                    }
+                    _ = &mut cancel => break,
                 }
             }
             if let Ok(bytes) = WsResponse::end(req.id).to_bytes() {
-                frames.push(bytes);
+                let _ = tx.send(bytes);
             }
-            // Newline-delimited JSON: one WS message carries all frames, and
-            // the client splits on '\n'. This avoids holding a per-request
-            // sender task alive for the duration of a subscription.
-            let mut out = Vec::new();
-            for frame in frames {
-                out.extend_from_slice(&frame);
-                out.push(b'\n');
-            }
-            Some(out)
         }
     }
 }

@@ -32,6 +32,11 @@ pub struct WsRequest {
     /// Encoding bytes as a string (rather than a JSON array of numbers)
     /// keeps the frame small and works with binary codecs transparently.
     pub input: String,
+    /// If true, cancel a running subscription with this id instead of
+    /// starting a new call. The server drops the stream and stops pushing
+    /// chunks; no response frame is sent for the cancel itself.
+    #[serde(default)]
+    pub cancel: bool,
 }
 
 /// A serde-friendly mirror of [`RpcErr`] for the wire.
@@ -163,6 +168,7 @@ mod tests {
             id: 42,
             path: "echo".into(),
             input: r#""hello""#.into(),
+            cancel: false,
         };
         let bytes = serde_json::to_vec(&req).unwrap();
         let parsed = WsRequest::from_bytes(&bytes).unwrap();
