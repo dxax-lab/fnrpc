@@ -64,3 +64,6 @@ export const __procedureMeta = {
   post_echo_stream: { kind: "subscribe", method: "POST" },
   watch_status: { kind: "subscribe", method: "GET" },
 } as const;
+
+/// Name of the server-side codec plugin. Pair with a TS codec of the same name.
+export const __protocol = "json" as const;

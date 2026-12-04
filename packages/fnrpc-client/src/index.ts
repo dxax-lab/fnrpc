@@ -1,8 +1,11 @@
 export * from "./types";
 export { fetchTransport, consumeEventIterator } from "./UntypedClient";
-export { bareCodec, envelopeCodec, codecs, type RpcCodec } from "./codec";
+export {
+  BareCodecPlugin,
+  EnvelopeCodecPlugin,
+  type RpcCodecPlugin,
+} from "./plugins";
 export { tauriTransport } from "./tauri";
-export { serialize, deserialize, flattenForRust, toRustJson, safeStringify, BIGINT } from "./serializer";
 export {
   createClient,
   createProceduresProxy,

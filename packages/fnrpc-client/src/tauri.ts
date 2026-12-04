@@ -1,6 +1,5 @@
 import type { ProcedureKind } from "./types";
-import { toRustJson } from "./serializer";
-import { bareCodec, type RpcCodec } from "./codec";
+import { BareCodecPlugin, type RpcCodecPlugin } from "./plugins";
 import { RpcError } from "./error";
 
 /**
@@ -34,7 +33,7 @@ function parseError(msg: string): RpcError {
  * const transport = tauriTransport(() => import("@tauri-apps/api/core"));
  * ```
  */
-export function tauriTransport(getCore: () => Promise<TauriCore>, codec: RpcCodec = bareCodec) {
+export function tauriTransport(getCore: () => Promise<TauriCore>, plugin: RpcCodecPlugin = BareCodecPlugin) {
   return (
     path: string,
     input: unknown,
@@ -66,7 +65,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>, codec: RpcCode
             } catch {
               val = msg;
             }
-            val = codec.decodeOutput(val);
+            val = plugin.decodeOutput(val);
             if (resolveNext) {
               resolveNext({ done: false, value: val });
               resolveNext = null;
@@ -118,7 +117,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>, codec: RpcCode
 
         await mod.invoke("__fnrpc_rpc_sub", {
           path,
-          input: toRustJson(input),
+          input: plugin.encodeInput(input),
           channel,
         });
 
@@ -131,10 +130,10 @@ export function tauriTransport(getCore: () => Promise<TauriCore>, codec: RpcCode
       .then((mod) =>
         mod.invoke("__fnrpc_rpc_fn", {
           path,
-          input: toRustJson(input),
+          input: plugin.encodeInput(input),
         }),
       )
-      .then((result) => codec.decodeOutput(result))
+      .then((result) => plugin.decodeOutput(result))
       .catch((err: unknown) => {
         const msg = typeof err === "string" ? err : String(err);
         throw parseError(msg);

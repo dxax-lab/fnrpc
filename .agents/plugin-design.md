@@ -50,13 +50,16 @@ reflection. Input goes `bytes → T::Input` directly via `serde_json::from_slice
 orpc-rs / id_effect_rpc / `rpc` style. `EnvelopeCodecPlugin` is an optional
 plugin that restores the historical `{ json, meta }` wire format with
 schema-driven BigInt encode/decode. Server and client codecs are **paired by
-name**: TS `bareCodec.name === "json"`, `envelopeCodec.name === "json-envelope"`,
-matching `CodecPlugin::name()` on the server. The TS client does **not**
-auto-detect envelopes — `bareCodec.decodeOutput` passes values through and
-`envelopeCodec.decodeOutput` throws on a non-envelope. Codegen emits
-`__protocol` (the server codec name) into `bindings.ts`; passing it as
-`fetchTransport({ url, protocol: __protocol, codec })` makes a mismatch throw
-at startup instead of silently mis-decoding.
+name**: TS `BareCodecPlugin.name === "json"`,
+`EnvelopeCodecPlugin.name === "json-envelope"`, matching `CodecPlugin::name()`
+on the server. Codecs are **plugins** on both sides, passed explicitly to the
+transport. The default `BareCodecPlugin` is pure identity — the default client
+bundle contains no envelope logic at all (`serialize`/`deserialize` live only
+in `src/plugins/envelope-serializer.ts`, imported solely by
+`EnvelopeCodecPlugin`). Codegen emits `__protocol` (the server codec name)
+into `bindings.ts`; passing it as
+`fetchTransport({ url, protocol: __protocol, plugin: EnvelopeCodecPlugin })`
+makes a mismatch throw at startup.
 
 `RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
 subscriptions; dispatch no longer goes through it, it goes through the codec.
