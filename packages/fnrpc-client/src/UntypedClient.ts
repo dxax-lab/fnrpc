@@ -1,5 +1,6 @@
 import type { ProcedureKind } from "./types"
-import { serialize, toRustJson, safeStringify, deserialize } from "./serializer"
+import { toRustJson, safeStringify } from "./serializer"
+import { bareCodec, type RpcCodec } from "./codec"
 import { RpcError } from "./error"
 import { connectSSE } from "./sse"
 
@@ -17,28 +18,6 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Decode a server response.
- *
- * The default codec emits **bare JSON** (no envelope). The optional
- * server-side `EnvelopeCodecPlugin` emits `{ json, meta }` for BigInt support;
- * codecs are paired between server and client. Accept both shapes so a single
- * transport works with either codec — envelope detection is unambiguous
- * (`json` + `meta` keys together).
- */
-export function decodeResponse(value: unknown): unknown {
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "json" in value &&
-    "meta" in value &&
-    Array.isArray((value as { meta: unknown }).meta)
-  ) {
-    return deserialize(value)
-  }
-  return value
-}
-
-/**
  * Create an HTTP fetch transport for fnrpc.
  *
  * - Queries: `GET /<path>?input=...`
@@ -50,7 +29,14 @@ export function decodeResponse(value: unknown): unknown {
  * const transport = fetchTransport({ url: "http://localhost:3000/fnrpc" });
  * ```
  */
-export const fetchTransport = (config: { url: string }) => {
+export const fetchTransport = (config: { url: string; codec?: RpcCodec; protocol?: string }) => {
+  const codec = config.codec ?? bareCodec;
+  if (config.protocol !== undefined && config.protocol !== codec.name) {
+    throw new Error(
+      `fnrpc: codec mismatch — server protocol "${config.protocol}" but client codec "${codec.name}". ` +
+        `Register the matching client codec (e.g. envelopeCodec for "json-envelope").`,
+    );
+  }
   return (
     path: string,
     input: unknown,
@@ -59,7 +45,7 @@ export const fetchTransport = (config: { url: string }) => {
     method?: string,
   ): Promise<unknown> => {
     if (kind === "subscribe") {
-      return createSSEIterable(config.url, path, input, signal, (method || "GET") as "GET" | "POST")
+      return createSSEIterable(config.url, path, input, signal, (method || "GET") as "GET" | "POST", codec)
     }
 
     // query / mutate
@@ -80,7 +66,7 @@ export const fetchTransport = (config: { url: string }) => {
           }
           throw new RpcError("INTERNAL_SERVER_ERROR", `Request failed: ${r.status}`)
         }
-        return decodeResponse(await r.json())
+        return codec.decodeOutput(await r.json())
       })
     }
 
@@ -100,7 +86,7 @@ export const fetchTransport = (config: { url: string }) => {
         }
         throw new RpcError("INTERNAL_SERVER_ERROR", `Request failed: ${r.status}`)
       }
-      return decodeResponse(await r.json())
+      return codec.decodeOutput(await r.json())
     })
   }
 }
@@ -111,8 +97,9 @@ function createSSEIterable(
   input: unknown,
   signal?: AbortSignal,
   method: "GET" | "POST" = "GET",
+  codec: RpcCodec = bareCodec,
 ): Promise<AsyncIterable<unknown>> {
-  const rustJson = toRustJson(input)
+  const rustJson = codec.encodeInput(input)
   let url: string
   let body: string | undefined
 
@@ -181,7 +168,7 @@ function createSSEIterable(
           } catch {
             continue
           }
-          val = decodeResponse(val)
+          val = codec.decodeOutput(val)
 
           if (resolveNext) {
             resolveNext({ done: false, value: val })

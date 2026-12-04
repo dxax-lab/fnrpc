@@ -49,9 +49,14 @@ unchanged.
 reflection. Input goes `bytes → T::Input` directly via `serde_json::from_slice`
 orpc-rs / id_effect_rpc / `rpc` style. `EnvelopeCodecPlugin` is an optional
 plugin that restores the historical `{ json, meta }` wire format with
-schema-driven BigInt encode/decode. Server and client codecs are **paired**:
-the TS client's `decodeResponse` accepts both bare JSON (default) and the
-envelope (opt-in plugin), so the wire shape is controlled by the server codec.
+schema-driven BigInt encode/decode. Server and client codecs are **paired by
+name**: TS `bareCodec.name === "json"`, `envelopeCodec.name === "json-envelope"`,
+matching `CodecPlugin::name()` on the server. The TS client does **not**
+auto-detect envelopes — `bareCodec.decodeOutput` passes values through and
+`envelopeCodec.decodeOutput` throws on a non-envelope. Codegen emits
+`__protocol` (the server codec name) into `bindings.ts`; passing it as
+`fetchTransport({ url, protocol: __protocol, codec })` makes a mismatch throw
+at startup instead of silently mis-decoding.
 
 `RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
 subscriptions; dispatch no longer goes through it, it goes through the codec.

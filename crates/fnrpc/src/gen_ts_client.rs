@@ -165,7 +165,7 @@ fn bigint_remapper() -> specta_util::Remapper {
 /// - A `Procedures` type mapping each procedure name to its `{ kind, method, input, output, error }`.
 /// - A `__procedureMeta` const map used at runtime by the TS client for dispatch.
 pub fn generate_ts_client<Ctx: Send + Sync + 'static>(router: &RpcRouter<Ctx>) -> String {
-    render(&router.types, router.procedures())
+    render(&router.types, router.procedures(), router.protocol)
 }
 
 /// Render a TypeScript client from a type registry and procedure metadata.
@@ -173,7 +173,11 @@ pub fn generate_ts_client<Ctx: Send + Sync + 'static>(router: &RpcRouter<Ctx>) -
 /// This is the implementation behind both the legacy
 /// [`generate_ts_client`](Self::generate_ts_client) shortcut and the
 /// [`TsCodegenPlugin`](crate::codegen::TsCodegenPlugin).
-pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> String {
+pub(crate) fn render(
+    types: &specta::Types,
+    procedures: &[ProcedureMeta],
+    protocol: &str,
+) -> String {
     // Export all types from the shared registry at once.
     // NOTE: `export` fails (rather than silently skipping) when a type cannot
     // be represented in TypeScript — e.g. BigInt-style Rust integers (u64/i64/...)
@@ -238,6 +242,12 @@ pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> Str
         ));
     }
     out.push_str("} as const;\n");
+
+    // Codec name from the server's CodecPlugin. The TS client uses this to
+    // pick the matching paired codec (and reject mismatches).
+    out.push_str(&format!(
+        "\n/// Name of the server-side codec plugin. Pair with a TS codec of the same name.\nexport const __protocol = \"{protocol}\" as const;\n"
+    ));
 
     out
 }

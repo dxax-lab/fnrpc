@@ -1,6 +1,6 @@
 import type { ProcedureKind } from "./types";
 import { toRustJson } from "./serializer";
-import { decodeResponse } from "./UntypedClient";
+import { bareCodec, type RpcCodec } from "./codec";
 import { RpcError } from "./error";
 
 /**
@@ -34,7 +34,7 @@ function parseError(msg: string): RpcError {
  * const transport = tauriTransport(() => import("@tauri-apps/api/core"));
  * ```
  */
-export function tauriTransport(getCore: () => Promise<TauriCore>) {
+export function tauriTransport(getCore: () => Promise<TauriCore>, codec: RpcCodec = bareCodec) {
   return (
     path: string,
     input: unknown,
@@ -66,7 +66,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>) {
             } catch {
               val = msg;
             }
-            val = decodeResponse(val);
+            val = codec.decodeOutput(val);
             if (resolveNext) {
               resolveNext({ done: false, value: val });
               resolveNext = null;
@@ -134,7 +134,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>) {
           input: toRustJson(input),
         }),
       )
-      .then((result) => decodeResponse(result))
+      .then((result) => codec.decodeOutput(result))
       .catch((err: unknown) => {
         const msg = typeof err === "string" ? err : String(err);
         throw parseError(msg);
