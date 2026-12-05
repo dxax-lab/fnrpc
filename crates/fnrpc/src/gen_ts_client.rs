@@ -172,7 +172,7 @@ pub fn generate_ts_client<Ctx: Send + Sync + 'static>(router: &RpcRouter<Ctx>) -
 ///
 /// This is the implementation behind both the legacy
 /// [`generate_ts_client`](Self::generate_ts_client) shortcut and the
-/// [`TsContractGenPlugin`](crate::codegen::TsContractGenPlugin).
+/// [`TsContractGenPlugin`](crate::contract_gen::TsContractGenPlugin).
 pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> String {
     // Export all types from the shared registry at once.
     // NOTE: `export` fails (rather than silently skipping) when a type cannot

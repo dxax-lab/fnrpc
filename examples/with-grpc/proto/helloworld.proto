@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package helloworld;
+
+// The gRPC service definition. fnrpc maps each RPC to a procedure key of
+// the form "<package>.<Service>/<Method>".
+service Greeter {
+  rpc SayHello (HelloRequest) returns (HelloReply);
+}
+
+message HelloRequest {
+  string name = 1;
+}
+
+message HelloReply {
+  string message = 1;
+}

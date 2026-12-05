@@ -18,7 +18,7 @@ async fn get_account(input: Account) -> Account {
 fn router_macro_accepts_plugins() {
     let router = fnrpc::router!(
         (),
-        codegen = fnrpc_codec_json_schema::JsonSchemaContractGenPlugin,
+        contract_gen = fnrpc_codec_json_schema::JsonSchemaContractGenPlugin,
     );
     assert!(router.generate_client("json-schema").is_some());
 }
