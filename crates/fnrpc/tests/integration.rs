@@ -4,7 +4,8 @@
 
 fnrpc::define_ctx!();
 use fnrpc::error::RpcErr;
-use fnrpc::handler::{RpcFn, RpcFnExt};
+use fnrpc::codec::JsonRpcFnExt;
+use fnrpc::handler::RpcFn;
 use fnrpc::middlewares::hook::HookLayer;
 use fnrpc::output::RpcOutput;
 use fnrpc::router::RpcRouterBuilder;
@@ -157,7 +158,7 @@ fn macro_ctx_greet(ctx: &AppCtx, input: GreetInput) -> Result<GreetOutput, Strin
 async fn test_manual_rpc() {
     let input = serde_json::json!({ "name": "world" });
 
-    // Direct handler call via RpcFnExt
+    // Direct handler call via JSON helper
     let result = Greet.call(&(), input).await.unwrap();
     let output: GreetOutput = serde_json::from_value(payload_of(result)).unwrap();
     assert_eq!(output.message, "hello world");

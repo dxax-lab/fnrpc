@@ -485,3 +485,36 @@ call `prost::Message::decode::<H::Input>()`. Options:
 xitca avoids this entirely: its `Grpc<T>` extractor requires `T: Message`
 directly because `Service<Req>` has no serde bound on Req. fnrpc's serde
 bounds in RpcFn are the structural difference.
+
+
+## gRPC plugin PoC (2026-12-05, branch grpc-plugin)
+
+Per the "gRPC is a plugin" decision: `crates/fnrpc-grpc` adds
+`GrpcCodecPlugin` + `GrpcRouterExt::route_grpc()` with the extra
+`H::Input/Output: prost::Message` bound, without changing `RpcFn` or
+`CodecPlugin::bind`.
+
+Core change: extracted `RpcRouterBuilder::register_bound_handler(key, kind,
+method, Box<dyn HandlerFn>)` from `register_fn_in_place` so plugins can insert
+handlers they bound themselves with extra trait requirements.
+
+`GrpcHandler<Ctx, H>` decodes the 5-byte gRPC frame + protobuf on request and
+encodes the same on response. `RpcErr` carries status via `code`; a transport
+adapter maps it to `grpc-status` trailers (future work).
+
+Verified: a `#[rpc_query] HelloRequest -> HelloRequest` handler registered via
+`route_grpc` and dispatched with a framed protobuf message round-trips
+correctly. Full suite and dhat (845B/6blks) pass.
+
+
+### serde_json in core: RpcFnExt is JSON-specific (2026-12-05)
+
+`serde_json::from_slice`/`to_vec` appear in core's `RpcFnExt::call*` helpers
+(handler/mod.rs:101 etc). These are direct-call helpers for tests and
+in-process use, NOT the router dispatch path (which goes through codec
+plugins). They hardcode JSON and include BigInt schema reflection.
+
+gRPC handlers registered via route_grpc dispatch through GrpcHandler (prost),
+never through RpcFnExt, so gRPC wire behavior is correct. But RpcFnExt's
+generic name is misleading — it is effectively the JSON codec's direct-call
+helper. Consider renaming/moving to codec module.
