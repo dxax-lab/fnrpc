@@ -271,10 +271,10 @@ using `#[cfg(feature="server")]` blocks: client branch encodes args and
 fetches; server branch runs the original body. We agreed this is the right
 API shape for fnrpc too (better than a separate `call::<H,T>()`).
 
-`crates/fnrpc-same-name` (PoC proc-macro) proves the mechanism:
+`#[fnrpc::rpc_same_name]` (in `fnrpc-macros`, re-exported from `fnrpc`) proves the mechanism:
 
 ```rust
-#[fnrpc_same_name::rpc("greet")]
+#[fnrpc::rpc_same_name("greet")]
 pub async fn greet(name: String) -> String { format!("Hello, {name}!") }
 ```
 

@@ -1,7 +1,7 @@
-use fnrpc_same_name::rpc;
+use fnrpc::rpc_same_name;
 
 // One declaration. Same name on client and server; behavior switches by feature.
-#[rpc("greet")]
+#[rpc_same_name("greet")]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

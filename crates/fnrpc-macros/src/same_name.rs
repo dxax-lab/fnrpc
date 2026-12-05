@@ -18,9 +18,9 @@
 //! Codec (bare / envelope) and transport (HTTP / WS / Tauri) are separate
 //! plugins chosen explicitly by the client crate providing that function.
 
-use proc_macro::TokenStream;
+use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{FnArg, ItemFn, LitStr, parse::Parse, parse::ParseStream, parse_macro_input};
+use syn::{FnArg, ItemFn, LitStr, parse::Parse, parse::ParseStream};
 
 struct RpcAttr {
     key: String,
@@ -33,10 +33,9 @@ impl Parse for RpcAttr {
     }
 }
 
-#[proc_macro_attribute]
-pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let attr = parse_macro_input!(attr as RpcAttr);
-    let input_fn = parse_macro_input!(item as ItemFn);
+pub(crate) fn rpc(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+    let attr = syn::parse2::<RpcAttr>(attr)?;
+    let input_fn: ItemFn = syn::parse2(item)?;
     let name = &input_fn.sig.ident;
     let vis = &input_fn.vis;
     let block = &input_fn.block;
@@ -87,5 +86,5 @@ pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
             { #client_block }
         }
     };
-    expanded.into()
+    Ok(expanded)
 }

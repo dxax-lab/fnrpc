@@ -5,9 +5,10 @@
 
 mod bytes_handler;
 mod func;
-mod raw_handler;
-mod state;
 mod params;
+mod raw_handler;
+mod same_name;
+mod state;
 mod subscribe;
 
 use proc_macro::TokenStream;
@@ -380,4 +381,22 @@ pub fn define_ctx(input: TokenStream) -> TokenStream {
         pub type __FnrpcCtx = #ctx;
     }
     .into()
+}
+
+/// Declare a same-named RPC function whose body switches by Cargo feature.
+///
+/// ```ignore
+/// #[fnrpc::rpc_same_name("greet")]
+/// pub async fn greet(name: String) -> String { format!("Hello, {name}!") }
+/// ```
+///
+/// - Default build: the original body runs locally (server).
+/// - `--features fnrpc-client`: the call delegates to `__fnrpc_client_call(key, input)`
+///   supplied by the client crate with explicit codec and transport plugins.
+#[proc_macro_attribute]
+pub fn rpc_same_name(attr: TokenStream, item: TokenStream) -> TokenStream {
+    match same_name::rpc(attr.into(), item.into()) {
+        Ok(ts) => ts.into(),
+        Err(e) => e.to_compile_error().into(),
+    }
 }
