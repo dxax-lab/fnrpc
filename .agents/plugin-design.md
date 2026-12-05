@@ -405,3 +405,21 @@ Added `fnrpc-web` feature `http2` with `App::run_http2(addr)`:
 Per the transport-layering decision, HTTP/2 is a base-layer config, not an
 RPC-core concept. gRPC would build on this (HTTP/2 transport + protobuf
 codec + gRPC wire framing) but needs the three-layer split described above.
+
+
+### Measured cost of a message-semantics layer (2026-12-05)
+
+Benchmark (`tmp/layerbench`, removed after measurement; release, 2M calls):
+- direct `bytes -> T`: 266 ns/op
+- layered `bytes -> WireCall<T> -> payload`, payload typed directly: 652 ns/op
+  => +386 ns/op, +1 heap block/op (~10 B)
+- layered with payload as `serde_json::Value`: 1427 ns/op => +1205 ns/op
+
+The cost is dominated by the intermediate `Value` tree, NOT by the extra
+message struct. A typed `WireCall<T>` costs only ~386 ns and one extra block.
+id_effect_rpc uses a `Value` payload (self-describing, schema validation,
+batch) and budgets ~3µs total RPC overhead; a typed-message design in fnrpc
+could stay under 0.5µs.
+
+Conclusion: adding a message-semantics layer (for gRPC trailers/status etc.)
+has a real but small cost if payloads stay typed; avoid a Value middle step.
