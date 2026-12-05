@@ -370,10 +370,10 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     };
     let wrapper = quote! {
         #fn_vis #async_kw fn #fn_name #generics (#inputs) #output {
-            #[cfg(not(feature = "fnrpc-client"))]
+            #[cfg(feature = "fnrpc-server")]
             { #server_body }
 
-            #[cfg(feature = "fnrpc-client")]
+            #[cfg(not(feature = "fnrpc-server"))]
             { #client_bind __fnrpc_client_call(#path_val, #method_upper, input).await }
         }
     };
@@ -382,9 +382,11 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         quote! {
             #impl_fn
 
+            #[cfg(feature = "fnrpc-server")]
             #[allow(non_camel_case_types, dead_code)]
             #fn_vis struct #struct_name;
 
+            #[cfg(feature = "fnrpc-server")]
             impl fnrpc::handler::RpcFn<#ctx_ty> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
@@ -401,15 +403,18 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
             }
 
             #wrapper
+            #[cfg(feature = "fnrpc-server")]
             #registration
         }
     } else {
         quote! {
             #impl_fn
 
+            #[cfg(feature = "fnrpc-server")]
             #[allow(non_camel_case_types, dead_code)]
             #fn_vis struct #struct_name;
 
+            #[cfg(feature = "fnrpc-server")]
             impl<T: Send + Sync + 'static> fnrpc::handler::RpcFn<T> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
@@ -427,6 +432,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
 
             // No-ctx handler: Ctx is the application-wide type declared
             // with `fnrpc::define_ctx!`. The register fn knows it here.
+            #[cfg(feature = "fnrpc-server")]
             fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
                 let builder = builder
                     .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
@@ -434,6 +440,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 builder.register_fn_in_place(#struct_name);
             }
 
+            #[cfg(feature = "fnrpc-server")]
             #[allow(non_upper_case_globals)]
             const #reg_ident: fnrpc::registry::RpcRegistration =
                 fnrpc::registry::RpcRegistration::new(
@@ -446,6 +453,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     #reg_fn_ident,
                 );
 
+            #[cfg(feature = "fnrpc-server")]
             fnrpc::inventory_submit! { #reg_ident }
 
             #wrapper

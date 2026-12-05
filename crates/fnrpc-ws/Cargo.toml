@@ -6,6 +6,10 @@ description = "WebSocket transport for fnrpc — multiplexed calls and subscript
 license = "MIT"
 repository = "https://github.com/dxax-lab/fnrpc"
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc.workspace = true
 tokio-tungstenite = "0.28"

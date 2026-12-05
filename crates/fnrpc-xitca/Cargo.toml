@@ -5,6 +5,10 @@ edition.workspace = true
 description = "xitca-web integration for fnrpc — FnrpcState, handler, and utilities for serving RPC over HTTP"
 license = "MIT"
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc.workspace = true
 xitca-web = { version = "0.8", features = ["json", "params", "urlencoded"] }

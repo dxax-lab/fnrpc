@@ -3,6 +3,10 @@ name = "with-xitca"
 version = "0.1.0"
 edition.workspace = true
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
 fnrpc-xitca = { path = "../../crates/fnrpc-xitca" }

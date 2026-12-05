@@ -18,7 +18,8 @@ http-file = { version = "0.3", optional = true }
 tokio = { version = "1", features = ["fs"], optional = true }
 
 [features]
-default = []
+fnrpc-server = []
+default = ["fnrpc-server"]
 # HTTP/2 support (h2c prior-knowledge or ALPN via a TLS-enabled builder).
 http2 = []
 file = ["dep:http-file", "dep:tokio"]

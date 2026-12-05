@@ -32,6 +32,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fnrpc-client"
+version = "0.4.6"
+dependencies = [
+ "fnrpc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fnrpc-macros"
 version = "0.4.6"
 dependencies = [
@@ -179,6 +188,7 @@ name = "same_name_poc"
 version = "0.1.0"
 dependencies = [
  "fnrpc",
+ "fnrpc-client",
  "serde",
  "serde_json",
  "tokio",

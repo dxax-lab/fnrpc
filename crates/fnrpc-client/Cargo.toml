@@ -5,6 +5,10 @@ edition.workspace = true
 description = "Rust client-side BigInt envelope codec for fnrpc"
 license.workspace = true
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc.workspace = true
 serde_json.workspace = true

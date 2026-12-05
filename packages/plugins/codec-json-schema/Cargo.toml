@@ -5,6 +5,10 @@ edition.workspace = true
 description = "JSON Schema codec plugin for fnrpc — plain JSON with schema-driven BigInt"
 license.workspace = true
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc.workspace = true
 http.workspace = true
