@@ -63,6 +63,7 @@ async fn drive_fnrpc(ws: &mut ClientWs, n: usize, name: &str) {
         path: "ws_echo".into(),
         input: input.clone(),
         cancel: false,
+        ..Default::default()
     };
     let frame = Message::Text(serde_json::to_string(&req).unwrap().into());
     let _p = Profiler::builder()
@@ -73,12 +74,16 @@ async fn drive_fnrpc(ws: &mut ClientWs, n: usize, name: &str) {
         ws.send(frame.clone()).await.unwrap();
         while let Some(msg) = ws.next().await {
             if let Ok(Message::Text(t)) = msg {
-                if t.as_bytes() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {t:?}"); }
+                if t.as_bytes() != b"hello" {
+                    eprintln!("WARNING {name}: unexpected echo: {t:?}");
+                }
                 got += 1;
                 break;
             }
             if let Ok(Message::Binary(b)) = msg {
-                if b.as_ref() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {b:?}"); }
+                if b.as_ref() != b"hello" {
+                    eprintln!("WARNING {name}: unexpected echo: {b:?}");
+                }
                 got += 1;
                 break;
             }
@@ -102,12 +107,16 @@ async fn drive_raw(ws: &mut ClientWs, n: usize, name: &str) {
         ws.send(frame.clone()).await.unwrap();
         while let Some(msg) = ws.next().await {
             if let Ok(Message::Text(t)) = msg {
-                if t.as_bytes() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {t:?}"); }
+                if t.as_bytes() != b"hello" {
+                    eprintln!("WARNING {name}: unexpected echo: {t:?}");
+                }
                 got += 1;
                 break;
             }
             if let Ok(Message::Binary(b)) = msg {
-                if b.as_ref() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {b:?}"); }
+                if b.as_ref() != b"hello" {
+                    eprintln!("WARNING {name}: unexpected echo: {b:?}");
+                }
                 got += 1;
                 break;
             }

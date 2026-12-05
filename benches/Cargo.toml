@@ -136,3 +136,8 @@ required-features = ["legacy-bins", "actix-web"]
 name = "axum_web_server"
 path = "src/bin/axum_web_server.rs"
 required-features = ["legacy-bins"]
+
+[[bin]]
+name = "dhat_ws_compare"
+path = "src/bin/dhat_ws_compare.rs"
+required-features = ["dhat-heap"]

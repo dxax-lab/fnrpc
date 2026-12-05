@@ -44,6 +44,7 @@ async fn ws_over_axum_handles_call() {
         path: "greet".into(),
         input: serde_json::to_string(&serde_json::json!("world")).unwrap(),
         cancel: false,
+        ..Default::default()
     };
     socket
         .send(tokio_tungstenite::tungstenite::Message::Text(

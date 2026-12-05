@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::error::RpcErr;
 
 /// A request frame sent by a WS client.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WsRequest {
     /// Opaque id chosen by the client; echoed in every response frame.
     pub id: u64,
@@ -37,6 +37,88 @@ pub struct WsRequest {
     /// chunks; no response frame is sent for the cancel itself.
     #[serde(default)]
     pub cancel: bool,
+    /// Interrupt a call with a reason (supersedes `cancel`).
+    #[serde(default)]
+    pub interrupt: Option<String>,
+    /// Acknowledge the previous chunk of call `id` (client backpressure).
+    #[serde(default)]
+    pub ack: Option<u64>,
+    /// Application heartbeat; the server replies with a pong frame.
+    #[serde(default)]
+    pub ping: Option<u64>,
+    /// Opt into ack-based backpressure for this subscription call.
+    #[serde(default)]
+    pub ack_mode: bool,
+    /// Protocol negotiation: client offers subprotocol names (e.g.
+    /// `fnrpc.json.v1`). The server replies with `WsResponse::Hello`.
+    #[serde(default)]
+    pub hello: Option<Vec<String>>,
+    /// Bidirectional stream item: payload for an open call.
+    #[serde(default)]
+    pub item: Option<String>,
+    /// Resume request: (session_id, [(call_id, cursor)]).
+    #[serde(default)]
+    pub resume: Option<(u64, Vec<(u64, u64)>)>,
+}
+
+impl WsRequest {
+    /// Ack frame for a stream chunk of `id`.
+    pub fn ack(id: u64) -> Self {
+        Self {
+            id,
+            ack: Some(id),
+            ..Self::default()
+        }
+    }
+    /// Interrupt frame with a reason.
+    pub fn interrupt(id: u64, reason: impl Into<String>) -> Self {
+        Self {
+            id,
+            interrupt: Some(reason.into()),
+            ..Self::default()
+        }
+    }
+    /// Heartbeat ping; server replies with `WsResponse::pong(nonce)`.
+    pub fn ping(nonce: u64) -> Self {
+        Self {
+            ping: Some(nonce),
+            ..Self::default()
+        }
+    }
+
+    /// Protocol negotiation frame.
+    pub fn hello(offer: impl Into<String>) -> Self {
+        Self {
+            hello: Some(vec![offer.into()]),
+            ..Self::default()
+        }
+    }
+    /// Resume calls from a previous session at their cursors.
+    pub fn resume(session: u64, calls: Vec<(u64, u64)>) -> Self {
+        Self {
+            resume: Some((session, calls)),
+            ..Self::default()
+        }
+    }
+
+    /// Send a bidirectional stream item to an open call.
+    pub fn item(id: u64, data: impl Into<String>) -> Self {
+        Self {
+            id,
+            item: Some(data.into()),
+            ..Self::default()
+        }
+    }
+
+    /// Whether this is a control frame.
+    pub fn is_control(&self) -> bool {
+        self.cancel
+            || self.interrupt.is_some()
+            || self.ack.is_some()
+            || self.ping.is_some()
+            || self.hello.is_some()
+            || self.item.is_some()
+    }
 }
 
 /// A serde-friendly mirror of [`RpcErr`] for the wire.
@@ -82,9 +164,23 @@ pub enum WsResponseKind {
     /// An application or protocol error.
     Err { error: WsError },
     /// One item from a streaming result (subscribe).
-    Chunk { data: String },
+    /// `seq` is a 1-based position for resume.
+    Chunk {
+        data: String,
+        #[serde(default)]
+        seq: u64,
+    },
     /// The stream ended normally.
     End,
+    /// Heartbeat answer.
+    Pong { nonce: u64 },
+    /// Server's protocol negotiation answer.
+    Hello {
+        codec: String,
+        max_frame: u32,
+        window: u32,
+        session: u64,
+    },
 }
 
 impl WsResponse {
@@ -110,10 +206,37 @@ impl WsResponse {
 
     /// Build a stream chunk.
     pub fn chunk(id: u64, data: Vec<u8>) -> Self {
+        Self::chunk_seq(id, data, 0)
+    }
+
+    /// Build a stream chunk with an explicit resume sequence number.
+    pub fn chunk_seq(id: u64, data: Vec<u8>, seq: u64) -> Self {
         Self {
             id,
             kind: WsResponseKind::Chunk {
                 data: String::from_utf8_lossy(&data).into_owned(),
+                seq,
+            },
+        }
+    }
+
+    /// Build a heartbeat pong.
+    pub fn pong(nonce: u64) -> Self {
+        Self {
+            id: 0,
+            kind: WsResponseKind::Pong { nonce },
+        }
+    }
+
+    /// Build the negotiation answer.
+    pub fn hello(codec: impl Into<String>, max_frame: u32, window: u32, session: u64) -> Self {
+        Self {
+            id: 0,
+            kind: WsResponseKind::Hello {
+                codec: codec.into(),
+                max_frame,
+                window,
+                session,
             },
         }
     }
@@ -169,6 +292,7 @@ mod tests {
             path: "echo".into(),
             input: r#""hello""#.into(),
             cancel: false,
+            ..Default::default()
         };
         let bytes = serde_json::to_vec(&req).unwrap();
         let parsed = WsRequest::from_bytes(&bytes).unwrap();

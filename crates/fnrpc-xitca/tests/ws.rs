@@ -62,6 +62,7 @@ async fn rpc_call_over_xitca_ws() {
         path: "greet".into(),
         input: serde_json::to_string(&serde_json::json!("world")).unwrap(),
         cancel: false,
+        ..Default::default()
     };
     socket
         .send(tokio_tungstenite::tungstenite::Message::Text(

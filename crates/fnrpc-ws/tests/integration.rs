@@ -64,6 +64,7 @@ async fn call(url: &str, id: u64, path: &str, input: &str) -> WsResponse {
         path: path.into(),
         input: input.into(),
         cancel: false,
+        ..Default::default()
     };
     let bytes = serde_json::to_vec(&req).unwrap();
     sink.send(Message::Binary(bytes.into())).await.unwrap();
@@ -102,6 +103,7 @@ async fn ws_subscribe_emits_chunks_then_end() {
         path: "echo_stream".into(),
         input: r#""tick""#.into(),
         cancel: false,
+        ..Default::default()
     };
     sink.send(Message::Binary(serde_json::to_vec(&req).unwrap().into()))
         .await
@@ -121,7 +123,7 @@ async fn ws_subscribe_emits_chunks_then_end() {
     assert!(matches!(frames[1].kind, WsResponseKind::Chunk { .. }));
     assert!(matches!(frames[2].kind, WsResponseKind::End));
     match &frames[0].kind {
-        WsResponseKind::Chunk { data } => {
+        WsResponseKind::Chunk { data, .. } => {
             assert_eq!(data, r#""tick-1""#);
         }
         _ => unreachable!(),
@@ -138,6 +140,7 @@ async fn ws_subscription_can_be_cancelled() {
         path: "slow_stream".into(),
         input: r#""x""#.into(),
         cancel: false,
+        ..Default::default()
     };
     sink.send(Message::Binary(serde_json::to_vec(&req).unwrap().into()))
         .await
@@ -158,6 +161,7 @@ async fn ws_subscription_can_be_cancelled() {
         path: String::new(),
         input: String::new(),
         cancel: true,
+        ..Default::default()
     };
     sink.send(Message::Binary(serde_json::to_vec(&cancel).unwrap().into()))
         .await
@@ -180,4 +184,190 @@ async fn ws_unknown_path_returns_error() {
     let response = call(&url, 9, "no_such_proc", "null").await;
     assert_eq!(response.id, 9);
     assert!(matches!(response.kind, WsResponseKind::Err { .. }));
+}
+
+// ── Effect-RPC-style control frames ────────────────────────────────────
+
+#[tokio::test]
+async fn ping_pong() {
+    let url = spawn_server().await;
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest::ping(42)).unwrap().into(),
+    ))
+    .await
+    .unwrap();
+    let msg = ws.next().await.unwrap().unwrap();
+    let bytes = match msg {
+        Message::Binary(b) => b.to_vec(),
+        Message::Text(t) => t.as_bytes().to_vec(),
+        _ => panic!(),
+    };
+    let resp = WsResponse::from_bytes(&bytes).unwrap();
+    assert!(matches!(resp.kind, WsResponseKind::Pong { nonce: 42 }));
+}
+
+#[tokio::test]
+async fn ack_backpressure_paces_chunks() {
+    let url = spawn_server().await;
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    let req = WsRequest {
+        id: 9,
+        path: "echo_stream".into(),
+        input: r#""x""#.into(),
+        ack_mode: true,
+        ..Default::default()
+    };
+    ws.send(Message::Binary(serde_json::to_vec(&req).unwrap().into()))
+        .await
+        .unwrap();
+
+    // First chunk arrives immediately.
+    let first = read_response(&mut ws).await;
+    assert!(matches!(first.kind, WsResponseKind::Chunk { .. }));
+
+    // Without an ack, no second chunk arrives within 300ms.
+    assert!(
+        tokio::time::timeout(
+            std::time::Duration::from_millis(300),
+            read_response(&mut ws)
+        )
+        .await
+        .is_err()
+    );
+
+    // Ack the first chunk -> second chunk arrives.
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest::ack(9)).unwrap().into(),
+    ))
+    .await
+    .unwrap();
+    let second = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        read_response(&mut ws),
+    )
+    .await
+    .unwrap();
+    assert!(matches!(second.kind, WsResponseKind::Chunk { .. }));
+
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest::ack(9)).unwrap().into(),
+    ))
+    .await
+    .unwrap();
+    let end = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        read_response(&mut ws),
+    )
+    .await
+    .unwrap();
+    assert!(matches!(end.kind, WsResponseKind::End));
+}
+
+async fn read_response(
+    ws: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+) -> WsResponse {
+    loop {
+        let msg = ws.next().await.unwrap().unwrap();
+        let bytes = match msg {
+            Message::Binary(b) => b.to_vec(),
+            Message::Text(t) => t.as_bytes().to_vec(),
+            _ => continue,
+        };
+        if let Ok(resp) = WsResponse::from_bytes(&bytes) {
+            return resp;
+        }
+    }
+}
+
+#[tokio::test]
+async fn interrupt_stops_stream() {
+    let url = spawn_server().await;
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    let req = WsRequest {
+        id: 4,
+        path: "slow_stream".into(),
+        input: r#""s""#.into(),
+        ..Default::default()
+    };
+    ws.send(Message::Binary(serde_json::to_vec(&req).unwrap().into()))
+        .await
+        .unwrap();
+    let _first = read_response(&mut ws).await;
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest::interrupt(4, "client done"))
+            .unwrap()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    let end = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        read_response(&mut ws),
+    )
+    .await
+    .unwrap();
+    assert!(matches!(end.kind, WsResponseKind::End));
+}
+
+#[tokio::test]
+async fn hello_and_resume_replays_chunks() {
+    let url = spawn_server().await;
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    macro_rules! send {
+        ($req:expr) => {
+            ws.send(Message::Binary(serde_json::to_vec(&$req).unwrap().into()))
+                .await
+                .unwrap()
+        };
+    }
+    // Negotiate hello, capture session from the Hello response.
+    send!(WsRequest::hello("fnrpc.json.v1"));
+    let hello = read_ws_response(&mut ws).await;
+    let session = match hello.kind {
+        WsResponseKind::Hello { session, .. } => session,
+        _ => panic!(),
+    };
+
+    // Subscribe to a 2-item stream with ack_mode off.
+    let req = WsRequest {
+        id: 21,
+        path: "echo_stream".into(),
+        input: r#""r""#.into(),
+        ..Default::default()
+    };
+    send!(req);
+    let c1 = read_ws_response(&mut ws).await;
+    let c2 = read_ws_response(&mut ws).await;
+    assert!(matches!(c1.kind, WsResponseKind::Chunk { .. }));
+    assert!(matches!(c2.kind, WsResponseKind::Chunk { .. }));
+    let _end = read_ws_response(&mut ws).await;
+
+    // Resume after cursor 1 -> server replays only chunk 2.
+    send!(WsRequest::resume(session, vec![(21, 1)]));
+    let replayed = read_ws_response(&mut ws).await;
+    match replayed.kind {
+        WsResponseKind::Chunk { seq, .. } => assert_eq!(seq, 2),
+        _ => panic!(),
+    }
+}
+
+async fn read_ws_response(
+    ws: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+) -> WsResponse {
+    loop {
+        let msg = ws.next().await.unwrap().unwrap();
+        let bytes = match msg {
+            Message::Binary(b) => b.to_vec(),
+            Message::Text(t) => t.as_bytes().to_vec(),
+            _ => continue,
+        };
+        if let Ok(r) = WsResponse::from_bytes(&bytes) {
+            return r;
+        }
+    }
 }
