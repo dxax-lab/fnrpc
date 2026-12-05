@@ -156,6 +156,9 @@ A router still has one concrete `Ctx` type; handlers can extract typed pieces
 of it at compile time (blanket impl for `T`, `Box<T>`, `Rc<T>`, `Arc<T>`).
 No `Box<dyn Any>` lookup at request time — dhat unchanged.
 
+**Measured cost of runtime lookup** (`benches/src/bin/ctx_bench.rs`, 2M calls):
+compile-time generic context access = 41-55ms; runtime `http::Extensions::get::<T>()` = 778-786ms (~15-19x slower). Erased context is CPU-expensive even though heap allocation is identical. This is why the xitca-style compile-time approach was chosen.
+
 Fundamental constraint: inventory submissions are link-time type-erased, so a
 handler with a Ctx-specific `RpcFn<Ctx>` impl cannot be auto-registered by
 inventory while keeping Ctx compile-time typed. The PoC therefore auto-
