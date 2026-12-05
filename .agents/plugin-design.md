@@ -376,3 +376,20 @@ reimplement the whole `CodecPlugin::bind` surface, which is possible but
 duplicates transport concerns.
 
 HTTP/2 is the base layer prerequisite; it is NOT a new RPC transport concept.
+
+
+## HTTP/2 support (2026-12-05)
+
+Added `fnrpc-web` feature `http2` with `App::run_http2(addr)`:
+- Uses `HttpServiceBuilder::h2().io_uring()` (h2c prior-knowledge; TLS/ALPN
+  possible via a custom builder).
+- `single_call` was generified over the request body type
+  (`B: Body<Data = Bytes> + Unpin`), so the same dispatch code serves both
+  HTTP/1 (`RequestBody`) and HTTP/2 (`h2::RequestBody`). `build_response`
+  returns protocol-agnostic `Response<ResponseBody>`.
+- Verified: `curl --http2-prior-knowledge` got "Hello, world!" from the
+  real `App::run_http2()` server; HTTP/1 requests are rejected (h2-only).
+
+Per the transport-layering decision, HTTP/2 is a base-layer config, not an
+RPC-core concept. gRPC would build on this (HTTP/2 transport + protobuf
+codec + gRPC wire framing) but needs the three-layer split described above.

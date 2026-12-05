@@ -6927,6 +6927,8 @@ version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "060eb29a39c77ca0acd01763733507811be6705b27bfc16c1ebbbf75040f3b26"
 dependencies = [
+ "fnv",
+ "futures-util",
  "http 1.4.2",
  "http-body-alt",
  "httparse",

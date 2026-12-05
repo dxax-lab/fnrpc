@@ -49,7 +49,9 @@ use fnrpc::router::ErasedHandler;
 use fnrpc::router::RpcRouter;
 use futures::StreamExt;
 use xitca_http::HttpServiceBuilder;
-use xitca_http::body::{BodyExt, Frame, RequestBody, ResponseBody, StreamBody};
+use xitca_http::body::{Body, BodyExt, Frame, RequestBody, ResponseBody, StreamBody};
+#[cfg(feature = "http2")]
+use xitca_http::h2::RequestBody as H2RequestBody;
 use xitca_http::bytes::Bytes;
 use xitca_http::http::Extensions;
 use xitca_http::http::header::{CONTENT_TYPE, HeaderValue};
@@ -125,6 +127,22 @@ impl<Ctx: Send + Sync + 'static> App<Ctx> {
         let router = Arc::new(self.router);
         let ctx_factory = self.ctx_factory;
         run_single(router, ctx_factory, addr).await
+    }
+
+    /// Start an HTTP/2 server (h2c prior-knowledge; TLS/ALPN via a custom
+    /// builder is also possible).
+    #[cfg(feature = "http2")]
+    pub async fn run_http2(self, addr: &str) -> Result<(), Box<dyn std::error::Error>> {
+        let router = Arc::new(self.router);
+        let ctx_factory = self.ctx_factory;
+        let svc = fn_service(move |mut req: Request<RequestExt<H2RequestBody>>| {
+            let router = Arc::clone(&router);
+            let ctx_factory = Arc::clone(&ctx_factory);
+            async move { Ok::<_, std::convert::Infallible>(single_call(&router, &ctx_factory, req).await) }
+        })
+        .enclosed(HttpServiceBuilder::h2().io_uring());
+        Builder::new().bind("fnrpc-web-h2", addr, svc)?.build().await?;
+        Ok(())
     }
 
     /// Create a multi-router builder.
@@ -282,11 +300,15 @@ impl<Ctx: Send + Sync + 'static> fnrpc::middleware::RpcService<Ctx> for StaticDi
 
 // ── Shared helpers ──────────────────────────────────────
 
-async fn single_call<Ctx: Send + Sync + 'static>(
+async fn single_call<Ctx, B>(
     router: &RpcRouter<Ctx>,
     ctx_factory: &Arc<dyn Fn(&HeaderMap) -> Ctx + Send + Sync>,
-    mut req: Request<RequestExt<RequestBody>>,
-) -> Response<ResponseBody> {
+    mut req: Request<RequestExt<B>>,
+) -> Response<ResponseBody>
+where
+    Ctx: Send + Sync + 'static,
+    B: Body<Data = Bytes> + Unpin,
+{
     let ctx = ctx_factory(req.headers());
     // Detect subscribe with a *transient* `&str` borrow so the long-lived `path`
     // borrow below does not overlap `req.body_mut()` (which would otherwise

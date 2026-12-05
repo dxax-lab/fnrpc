@@ -8,7 +8,7 @@ license = "MIT"
 [dependencies]
 fnrpc.workspace = true
 xitca-server = { version = "0.7", features = ["io-uring"] }
-xitca-http = { version = "0.9", features = ["http1", "io-uring"] }
+xitca-http = { version = "0.9", features = ["http1", "http2", "io-uring"] }
 xitca-service = "0.3"
 xitca-router = "0.4"
 serde_json.workspace = true
@@ -19,6 +19,8 @@ tokio = { version = "1", features = ["fs"], optional = true }
 
 [features]
 default = []
+# HTTP/2 support (h2c prior-knowledge or ALPN via a TLS-enabled builder).
+http2 = []
 file = ["dep:http-file", "dep:tokio"]
 
 [dev-dependencies]
