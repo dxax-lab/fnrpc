@@ -1,8 +1,8 @@
 [package]
-name = "fnrpc-grpc"
+name = "fnrpc-codec-grpc"
 version.workspace = true
 edition.workspace = true
-description = "gRPC plugin for fnrpc — protobuf codec and HTTP/2 message framing"
+description = "gRPC codec plugin for fnrpc — protobuf codec and HTTP/2 message framing"
 license.workspace = true
 
 [dependencies]

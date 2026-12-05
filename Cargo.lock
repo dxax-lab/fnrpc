@@ -1442,6 +1442,7 @@ dependencies = [
  "axum",
  "fnrpc",
  "fnrpc-axum",
+ "fnrpc-codec-envelope",
  "futures",
  "serde",
  "specta",
@@ -1623,6 +1624,7 @@ dependencies = [
 name = "fnrpc"
 version = "0.4.6"
 dependencies = [
+ "fnrpc-codec-envelope",
  "fnrpc-macros",
  "futures",
  "http 1.4.2",
@@ -1665,7 +1667,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "fnrpc-grpc"
+name = "fnrpc-codec-envelope"
+version = "0.4.6"
+dependencies = [
+ "fnrpc",
+ "futures",
+ "http 1.4.2",
+ "serde",
+ "serde_json",
+ "specta",
+]
+
+[[package]]
+name = "fnrpc-codec-grpc"
 version = "0.4.6"
 dependencies = [
  "bytes",
@@ -1673,6 +1687,19 @@ dependencies = [
  "futures",
  "prost",
  "serde",
+ "specta",
+ "tokio",
+]
+
+[[package]]
+name = "fnrpc-codec-json-schema"
+version = "0.4.6"
+dependencies = [
+ "fnrpc",
+ "futures",
+ "http 1.4.2",
+ "serde",
+ "serde_json",
  "specta",
  "tokio",
 ]

@@ -29,8 +29,8 @@ fn frame<T: Message>(msg: &T) -> Vec<u8> {
 #[tokio::test]
 async fn grpc_plugin_dispatches_framed_protobuf() {
     let mut builder =
-        fnrpc::router::RpcRouterBuilder::<()>::new().codec(fnrpc_grpc::GrpcCodecPlugin);
-    fnrpc_grpc::GrpcRouterExt::route_grpc(&mut builder, __fnrpc_token_say_hello);
+        fnrpc::router::RpcRouterBuilder::<()>::new().codec(fnrpc_codec_grpc::GrpcCodecPlugin);
+    fnrpc_codec_grpc::GrpcRouterExt::route_grpc(&mut builder, __fnrpc_token_say_hello);
     let router = builder.build();
 
     let req = HelloRequest {

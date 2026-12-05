@@ -7,7 +7,10 @@ members = [
     "examples/with-react-query/server",
     "examples/with-xitca",
     "examples/with-inventory-ctx",
-    "e2e/fnrpc-axum/server"
+    "e2e/fnrpc-axum/server",
+    "packages/plugins/codec-envelope",
+    "packages/plugins/codec-json-schema",
+    "packages/plugins/codec-grpc"
 ]
 default-members = ["crates/*"]
 resolver = "3"
@@ -35,6 +38,9 @@ specta-util = { version = "0.0.13" }
 xitca-router = "0.4"
 fnrpc = { version = "0.4.6", path = "crates/fnrpc" }
 fnrpc-ws = { version = "0.4.6", path = "crates/fnrpc-ws" }
+fnrpc-codec-grpc = { version = "0.4.6", path = "packages/plugins/codec-grpc" }
+fnrpc-codec-envelope = { version = "0.4.6", path = "packages/plugins/codec-envelope" }
+fnrpc-codec-json-schema = { version = "0.4.6", path = "packages/plugins/codec-json-schema" }
 fnrpc-macros = { version = "0.4.6", path = "crates/fnrpc-macros" }
 
 [profile.release]

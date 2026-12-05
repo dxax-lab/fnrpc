@@ -26,7 +26,7 @@ async fn echo(input: Input) -> Output {
 #[tokio::test]
 async fn bigint_roundtrips_over_plain_json() {
     let router = fnrpc::router::RpcRouterBuilder::<()>::new()
-        .codec(fnrpc::codec::JsonSchemaCodecPlugin)
+        .codec(fnrpc_codec_json_schema::JsonSchemaCodecPlugin)
         .route_fn(__fnrpc_token_echo)
         .build();
 

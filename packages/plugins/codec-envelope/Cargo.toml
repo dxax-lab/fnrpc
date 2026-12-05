@@ -1,0 +1,14 @@
+[package]
+name = "fnrpc-codec-envelope"
+version.workspace = true
+edition.workspace = true
+description = "Envelope codec plugin for fnrpc — { json, meta } wire format with BigInt support"
+license.workspace = true
+
+[dependencies]
+fnrpc.workspace = true
+http.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+futures = "0.3"
+specta.workspace = true

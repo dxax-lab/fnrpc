@@ -26,6 +26,7 @@ tracing = ["dep:tracing"]
 ts-bindings = []
 
 [dev-dependencies]
+fnrpc-codec-envelope.workspace = true
 tokio = { version = "1", features = ["rt", "macros"] }
 serde = { version = "1", features = ["derive"] }
 specta-typescript = { workspace = true }

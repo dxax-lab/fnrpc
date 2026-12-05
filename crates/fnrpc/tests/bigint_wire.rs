@@ -12,7 +12,7 @@
 //! Run: `cargo test -p fnrpc --test bigint_wire`
 
 fnrpc::define_ctx!();
-use fnrpc::codec::EnvelopeCodecPlugin;
+use fnrpc_codec_envelope::EnvelopeCodecPlugin;
 use fnrpc::output::RpcOutput;
 use fnrpc::router::RpcRouterBuilder;
 use serde::{Deserialize, Serialize};

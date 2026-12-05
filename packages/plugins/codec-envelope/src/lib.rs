@@ -1,3 +1,5 @@
+//! fnrpc-codec-envelope: historical `{ json, meta }` wire format.
+//!
 //! Envelope codec plugin: historical `{ json, meta }` wire format.
 //!
 //! Adds schema-driven BigInt encode/decode on top of JSON. Opt-in.
@@ -7,10 +9,10 @@ use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 use http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
-use super::{CodecPlugin, query_input};
-use crate::error::RpcErr;
-use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
-use crate::output::{HttpInfo, RpcOutput};
+use fnrpc::codec::{CodecPlugin, query_input};
+use fnrpc::error::RpcErr;
+use fnrpc::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
+use fnrpc::output::{HttpInfo, RpcOutput};
 
 // ── Envelope codec (optional) ─────────────────────────────
 
@@ -66,7 +68,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
             } else {
                 serde_json::from_slice(input).unwrap_or(Value::Null)
             };
-            let data = crate::direct::RpcFnDirect::call_value(&self.0, ctx, value).await?;
+            let data = fnrpc::direct::RpcFnDirect::call_value(&self.0, ctx, value).await?;
             Ok(RpcOutput {
                 data,
                 http: Some(HttpInfo {
@@ -90,7 +92,7 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
         input: &[u8],
     ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
     {
-        crate::direct::RpcSubscribeDirect::call_bytes(&self.0, ctx, input)
+        fnrpc::direct::RpcSubscribeDirect::call_bytes(&self.0, ctx, input)
     }
 }
 
@@ -101,51 +103,4 @@ fn envelope_headers() -> HeaderMap {
         HeaderValue::from_static("application/json"),
     );
     headers
-}
-
-/// Decode `?input=<url-encoded-json>` for GET procedures.
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::codec::{JsonCodec, RpcCodec};
-    use serde::Serialize;
-
-    #[test]
-    fn test_json_codec_roundtrip() {
-        let val = "hello".to_string();
-        let bytes = JsonCodec::encode(&val).unwrap();
-        let decoded: String = JsonCodec::decode(&bytes).unwrap();
-        assert_eq!(decoded, val);
-    }
-
-    #[test]
-    fn test_json_codec_struct() {
-        use serde::Deserialize;
-
-        #[derive(Serialize, Deserialize, PartialEq, Debug)]
-        struct Foo {
-            x: i32,
-            y: String,
-        }
-
-        let val = Foo {
-            x: 42,
-            y: "hi".into(),
-        };
-        let bytes = JsonCodec::encode(&val).unwrap();
-        let decoded: Foo = JsonCodec::decode(&bytes).unwrap();
-        assert_eq!(decoded, val);
-    }
-
-    #[test]
-    fn test_json_codec_content_type() {
-        assert_eq!(JsonCodec::content_type(), "application/json");
-    }
-
-    #[test]
-    fn test_json_codec_decode_error() {
-        let err = JsonCodec::decode::<i32>(b"not-json").unwrap_err();
-        assert_eq!(err.code, "BAD_REQUEST");
-    }
 }
