@@ -463,3 +463,25 @@ upgrades. Refactored to:
 
 xitca-web's WebSocket uses a callback model (on_msg/on_err + msg_sender)
 rather than Stream/Sink, so its adapter needs a different shape (future work).
+
+
+## gRPC codec feasibility (2026-12-05)
+
+Verified: a prost-generated Message can derive Serialize/Deserialize/specta::Type
+alongside Message, satisfying all RpcFn bounds. So the core trait bounds are
+not the blocker for having protobuf types as handler inputs.
+
+The blocker is `CodecPlugin::bind<H>()` where `H: RpcFn<Ctx>`: the codec must
+turn bytes into `H::Input`, whose bound is only DeserializeOwned — it cannot
+call `prost::Message::decode::<H::Input>()`. Options:
+1. New trait `GrpcMessage` with decode/encode, implemented for generated
+   protobuf types via derive; change CodecPlugin::bind to accept handlers
+   whose Input: GrpcMessage (new trait/method, or relax the bound).
+2. Go through serde Value as intermediate (protobuf bytes -> Value -> T) —
+   needs a schema mapping and adds an allocation; ugly.
+3. A dedicated `GrpcCodecPlugin` path in router that requires the extra
+   bound explicitly.
+
+xitca avoids this entirely: its `Grpc<T>` extractor requires `T: Message`
+directly because `Service<Req>` has no serde bound on Req. fnrpc's serde
+bounds in RpcFn are the structural difference.
