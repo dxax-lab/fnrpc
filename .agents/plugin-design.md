@@ -317,3 +317,16 @@ changed from `route_fn(greet)` to `route_fn(__fnrpc_token_greet)`
 (inventory-based `router!()` users are unaffected). The standalone
 `#[rpc_same_name]` attribute was removed; everything uses the main macros.
 `examples/same-name-poc` verifies both builds.
+
+
+### Why fnrpc cannot fully drop the token (unlike Dioxus)
+
+Dioxus stores `fn() -> MethodRouter` function pointers and has no pluggable
+codec — its wire encoding is hardcoded in the generated client/server code.
+fnrpc has a runtime `CodecPlugin` object whose `bind::<H>()` needs
+`H: RpcFn<Ctx>` with `Input`/`Output` associated types to wire serde to the
+transport. A plain function pointer cannot carry those associated types, so
+a hidden implementor type (`__fnrpc_token_<name>`) is still required. It is
+`#[doc(hidden)]`, never named in user code, and users only call the
+same-named function. Fully removing it would mean hardcoding JSON codec and
+dropping codec plugins — a separate design decision.
