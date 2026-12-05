@@ -336,7 +336,7 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn router(input: TokenStream) -> TokenStream {
     let ctx: syn::Type = if input.is_empty() {
-        syn::parse_quote! { () }
+        syn::parse_quote! { crate::__FnrpcCtx }
     } else {
         match syn::parse::<syn::Type>(input) {
             Ok(t) => t,
@@ -345,6 +345,38 @@ pub fn router(input: TokenStream) -> TokenStream {
     };
     quote::quote! {
         fnrpc::router::RpcRouterBuilder::<#ctx>::new().build_from_registry()
+    }
+    .into()
+}
+
+/// Declare the single application-wide context type for fnrpc.
+///
+/// ```ignore
+/// fnrpc::define_ctx!(MyCtx);
+///
+/// #[fnrpc::rpc_query]  // register fn knows Ctx = MyCtx
+/// async fn hello(name: String) -> String { ... }
+///
+/// let router = fnrpc::router!();  // builds RpcRouter<MyCtx>
+/// ```
+///
+/// Expands to `pub type __FnrpcCtx = MyCtx;` in the calling module. Attribute
+/// macros reference this fixed path so the Ctx is known at handler-definition
+/// time — "as early as possible" — and no `()` hardcoding is needed.
+#[proc_macro]
+pub fn define_ctx(input: TokenStream) -> TokenStream {
+    let ctx: syn::Type = if input.is_empty() {
+        syn::parse_quote! { () }
+    } else {
+        match syn::parse::<syn::Type>(input) {
+            Ok(t) => t,
+            Err(e) => return e.to_compile_error().into(),
+        }
+    };
+    quote::quote! {
+        /// The application-wide fnrpc context type.
+        #[allow(non_camel_case_types)]
+        pub type __FnrpcCtx = #ctx;
     }
     .into()
 }

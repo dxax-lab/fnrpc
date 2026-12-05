@@ -1,3 +1,4 @@
+fnrpc::define_ctx!();
 use fnrpc::error::RpcErr;
 use fnrpc::handler::RpcFn;
 use fnrpc::router::RpcRouterBuilder;
@@ -34,7 +35,9 @@ impl RpcFn<()> for Echo {
 
 // ── Request building ─────────────────────────────────
 
-fn get_req(path: &str) -> xitca_http::http::Request<xitca_http::http::RequestExt<xitca_http::body::RequestBody>> {
+fn get_req(
+    path: &str,
+) -> xitca_http::http::Request<xitca_http::http::RequestExt<xitca_http::body::RequestBody>> {
     xitca_http::http::Request::builder()
         .method(xitca_http::http::Method::GET)
         .uri(path)
@@ -42,7 +45,10 @@ fn get_req(path: &str) -> xitca_http::http::Request<xitca_http::http::RequestExt
         .unwrap()
 }
 
-fn post_req(path: &str, body: &[u8]) -> xitca_http::http::Request<xitca_http::http::RequestExt<xitca_http::body::RequestBody>> {
+fn post_req(
+    path: &str,
+    body: &[u8],
+) -> xitca_http::http::Request<xitca_http::http::RequestExt<xitca_http::body::RequestBody>> {
     use xitca_http::body::RequestBody;
     let req_ext: xitca_http::http::RequestExt<RequestBody> =
         xitca_http::http::RequestExt::default()
@@ -108,7 +114,10 @@ async fn test_subscribe_sse() {
     // xitca-http BodyExt::data() returns the next data frame
     if let Some(Ok(chunk)) = body.data().await {
         let s = String::from_utf8_lossy(&chunk);
-        assert!(s.starts_with("data: "), "expected SSE data frame, got: {s:?}");
+        assert!(
+            s.starts_with("data: "),
+            "expected SSE data frame, got: {s:?}"
+        );
     }
 }
 
@@ -125,9 +134,10 @@ async fn test_subscribe_not_found() {
 #[tokio::test]
 async fn test_multi_rpc_match() {
     let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
-    let app = App::build(|_| ())
-        .rpc("/api/{*path}", router)
-        .rpc("/echo", RpcRouterBuilder::<()>::new().route_fn(Echo).build());
+    let app = App::build(|_| ()).rpc("/api/{*path}", router).rpc(
+        "/echo",
+        RpcRouterBuilder::<()>::new().route_fn(Echo).build(),
+    );
     let res = app.call(get_req("/echo?input=%22hi%22")).await;
     assert_eq!(res.status(), xitca_http::http::StatusCode::OK);
 }
@@ -135,8 +145,7 @@ async fn test_multi_rpc_match() {
 #[tokio::test]
 async fn test_multi_rpc_subpath() {
     let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
-    let app = App::build(|_| ())
-        .rpc("/api/{*path}", router);
+    let app = App::build(|_| ()).rpc("/api/{*path}", router);
     // Note: {*path} matching passes the matched segment to InnerService.
     // For now, test with exact path.
     let res = app.call(get_req("/api/greet?input=%22world%22")).await;
@@ -146,8 +155,7 @@ async fn test_multi_rpc_subpath() {
 #[tokio::test]
 async fn test_multi_not_found() {
     let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
-    let app = App::build(|_| ())
-        .rpc("/api/{*path}", router);
+    let app = App::build(|_| ()).rpc("/api/{*path}", router);
     let res = app.call(get_req("/nonexistent")).await;
     assert_eq!(res.status(), xitca_http::http::StatusCode::NOT_FOUND);
 }
@@ -165,8 +173,7 @@ async fn test_static_file_served() {
     let mut f = std::fs::File::create(&file_path).unwrap();
     f.write_all(b"hello static").unwrap();
 
-    let app = App::build(|_| ())
-        .static_dir("/static", &dir);
+    let app = App::build(|_| ()).static_dir("/static", &dir);
     let res = app.call(get_req("/static/test.txt")).await;
     assert_eq!(res.status(), xitca_http::http::StatusCode::OK);
 
@@ -180,8 +187,7 @@ async fn test_static_file_not_found() {
     let dir = std::env::temp_dir().join("fnrpc_web_test");
     let _ = std::fs::create_dir_all(&dir);
 
-    let app = App::build(|_| ())
-        .static_dir("/static", &dir);
+    let app = App::build(|_| ()).static_dir("/static", &dir);
     let res = app.call(get_req("/static/nonexistent.txt")).await;
     assert_eq!(res.status(), xitca_http::http::StatusCode::NOT_FOUND);
 }

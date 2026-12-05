@@ -203,7 +203,6 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 ::std::stringify!(#output_ty),
                 ::std::any::TypeId::of::<#ctx_ty>,
                 #reg_fn_ident,
-                false,
             );
 
         fnrpc::inventory_submit! { #reg_ident }
@@ -255,13 +254,12 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 }
             }
 
-            // No-ctx handler: registered into unit-context routers.
-            // For custom-Ctx routers these can still be added explicitly
-            // with `route_fn` (their blanket impl works for any Ctx).
+            // No-ctx handler: Ctx is the application-wide type declared
+            // with `fnrpc::define_ctx!`. The register fn knows it here.
             fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
                 let builder = builder
-                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<()>>()
-                    .expect("fnrpc: no-ctx inventory registration into unit router");
+                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
+                    .expect("fnrpc: inventory registration Ctx mismatch");
                 builder.register_fn_in_place(#struct_name);
             }
 
@@ -273,9 +271,8 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     #method_upper,
                     ::std::stringify!(#input_ty),
                     ::std::stringify!(#output_ty),
-                    ::std::any::TypeId::of::<()>,
+                    ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
-                    true,
                 );
 
             fnrpc::inventory_submit! { #reg_ident }

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use dhat::{HeapStats, Profiler};
 use axum::Router;
 use axum::routing::get;
+use dhat::{HeapStats, Profiler};
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc_axum::{FnrpcState, handle};
 use tower::ServiceExt;

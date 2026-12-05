@@ -11,6 +11,7 @@
 //!
 //! Run: `cargo test -p fnrpc --test typegen`
 
+fnrpc::define_ctx!();
 use fnrpc::gen_ts_client::generate_ts_client;
 use fnrpc::router::RpcRouterBuilder;
 use serde::{Deserialize, Serialize};

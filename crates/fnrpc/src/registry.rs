@@ -27,8 +27,6 @@ pub struct RpcRegistration {
     pub ctx_type: fn() -> TypeId,
     /// Register into the builder (downcasts to the declared Ctx type).
     pub register: fn(&mut dyn Any),
-    /// No-ctx handlers can register into a router of any Ctx.
-    pub no_ctx: bool,
 }
 
 inventory::collect!(RpcRegistration);
@@ -43,7 +41,6 @@ impl RpcRegistration {
         output_rust: &'static str,
         ctx_type: fn() -> TypeId,
         register: fn(&mut dyn Any),
-        no_ctx: bool,
     ) -> Self {
         Self {
             key,
@@ -53,13 +50,12 @@ impl RpcRegistration {
             output_rust,
             ctx_type,
             register,
-            no_ctx,
         }
     }
 
     /// Whether this registration is compatible with a router of Ctx type `wanted`.
     pub fn supports(&self, wanted: TypeId) -> bool {
-        self.no_ctx || (self.ctx_type)() == wanted
+        (self.ctx_type)() == wanted
     }
 }
 
@@ -70,8 +66,7 @@ pub fn registrations() -> impl Iterator<Item = &'static RpcRegistration> {
 
 /// Build a router of any Ctx from compatible auto-registered procedures.
 ///
-/// - No-ctx procedures (blanket `impl<T> RpcFn<T>`) always register.
-/// - Ctx-bound procedures register only when their declared Ctx matches.
+/// - Procedures register only when their declared Ctx matches the router.
 /// - Explicitly registered procedures win on duplicate keys.
 pub fn build_from_registry<Ctx: Send + Sync + 'static>(
     mut builder: RpcRouterBuilder<Ctx>,
@@ -80,12 +75,6 @@ pub fn build_from_registry<Ctx: Send + Sync + 'static>(
     let wanted = TypeId::of::<Ctx>();
     for reg in registrations() {
         if !reg.supports(wanted) || existing.contains(&reg.key) {
-            continue;
-        }
-        // No-ctx handlers are generated to downcast to `RpcRouterBuilder<()>`
-        // (their blanket impl makes them usable with any Ctx via explicit
-        // route_fn). Skip them for non-unit routers to avoid a downcast panic.
-        if reg.no_ctx && wanted != TypeId::of::<()>() {
             continue;
         }
         (reg.register)(&mut builder);

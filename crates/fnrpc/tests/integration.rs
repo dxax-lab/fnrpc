@@ -2,6 +2,7 @@
 // indirectly via trait dispatch.
 #![allow(dead_code)]
 
+fnrpc::define_ctx!();
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{RpcFn, RpcFnExt};
 use fnrpc::middlewares::hook::HookLayer;

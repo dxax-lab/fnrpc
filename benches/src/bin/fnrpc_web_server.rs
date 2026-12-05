@@ -1,3 +1,4 @@
+fnrpc::define_ctx!();
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 

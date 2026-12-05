@@ -4,11 +4,11 @@ use dhat::{HeapStats, Profiler};
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc_xitca::{FnrpcState, handle};
 use xitca_unsafe_collection::futures::NowOrPanic;
+use xitca_web::App;
 use xitca_web::body::RequestBody;
 use xitca_web::http::{Method, RequestExt, Uri, WebRequest};
 use xitca_web::route::get;
 use xitca_web::service::{Service, fn_service};
-use xitca_web::App;
 
 // ── Handlers ──────────────────────────────────────────
 

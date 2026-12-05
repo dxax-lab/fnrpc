@@ -4,10 +4,11 @@
 //! Test: curl "http://127.0.0.1:3000/greet?input=%22world%22"
 //!       curl -X POST "http://127.0.0.1:3000/echo" -d '"hello"'
 
+fnrpc::define_ctx!();
 use std::sync::Arc;
 
-use axum::routing::get;
 use axum::Router;
+use axum::routing::get;
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc_axum::{FnrpcState, handle};
 

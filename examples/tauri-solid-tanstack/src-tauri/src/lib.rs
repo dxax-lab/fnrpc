@@ -1,3 +1,4 @@
+fnrpc::define_ctx!(crate::ctx::Ctx);
 use std::sync::Arc;
 
 mod ctx;
