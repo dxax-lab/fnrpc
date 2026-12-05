@@ -446,3 +446,20 @@ Therefore gRPC does not need a new core layer: map gRPC path to procedure
 key (already have), `grpc-status` trailer to `RpcErr.code`, and message
 framing + protobuf to a codec plugin. The adapter lives in the transport
 layer, not the core.
+
+
+## WebSocket framework adapters (2026-12-05)
+
+fnrpc-ws was a standalone server: handle_connection took
+`WebSocketStream<TcpStream>` and could not be mounted on axum/xitca WS
+upgrades. Refactored to:
+
+- Core protocol (`WsRequest`/`WsResponse`/`WsResponseKind`) stays in fnrpc,
+  transport-neutral.
+- `WsIo` trait (RPITIT): `recv`/`send`/`close` over bytes.
+- `TungsteniteIo<WebSocketStream<S>>` adapter keeps the standalone server.
+- `AxumWsIo` in fnrpc-axum lets `handle_connection` run on an axum
+  `WebSocketUpgrade` — verified end-to-end (RPC call over axum WS).
+
+xitca-web's WebSocket uses a callback model (on_msg/on_err + msg_sender)
+rather than Stream/Sink, so its adapter needs a different shape (future work).

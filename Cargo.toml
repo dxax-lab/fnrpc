@@ -34,6 +34,7 @@ specta-serde = { version = "0.0.13" }
 specta-util = { version = "0.0.13" }
 xitca-router = "0.4"
 fnrpc = { version = "0.4.6", path = "crates/fnrpc" }
+fnrpc-ws = { version = "0.4.6", path = "crates/fnrpc-ws" }
 fnrpc-macros = { version = "0.4.6", path = "crates/fnrpc-macros" }
 
 [profile.release]
