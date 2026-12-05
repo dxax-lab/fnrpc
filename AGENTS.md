@@ -16,7 +16,8 @@
 - Roadmap → `ROADMAP.md`
 - Local reference notes → `.agents/learn.local.md` (oRPC / orpc-rs / specta source paths, wire protocol)
 - Local design notes → `.agents/raw-handler-response.md` (raw handler status/headers), `.agents/route_bytes-allocation.md` (dhat call-path analysis)
-- Plugin system (codec / codegen / build-time plugins) → `.agents/plugin-design.md`
+- Plugin system (codec / contract-gen / build-time plugins) → `.agents/plugin-design.md`
+- Built-in plugins → `packages/plugins/` (one crate per plugin: `codec-envelope`, `codec-json-schema`, `codec-grpc`)
 - Allocation benchmarks: `cargo run -p benches --bin dhat_compare --features dhat-heap -- [name] [n]`
 
 ## Design philosophy

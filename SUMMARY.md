@@ -1,7 +1,7 @@
 # fnrpc Architecture Reference
 
-> This document describes the current architecture after the zero-erasure middleware refactor.
-> Last updated: 2026-07-20
+> This document describes the current architecture after the codec-plugin / contract-gen refactor.
+> Last updated: 2026-12-05
 
 ## Core crate (`fnrpc`)
 
@@ -12,11 +12,16 @@
 | `middleware.rs` | `RpcService`, `RpcLayer`, `PipelineT`, `AsyncFnMiddleware`, `ServiceExt`, `NextExt`, `ClosureService` |
 | `middlewares/` | Built-in middleware: `hook::HookLayer`, `tracing::TracingLayer` (feature = "tracing") |
 | `router.rs` | `RpcRouter<Ctx>`, `RpcRouterBuilder<Ctx>`, `ErasedHandler<Ctx>`, `HandlerSlot<Ctx>` |
-| `handler.rs` | `RpcFn<Ctx>`, `RpcFnExt<Ctx>`, `RawRpcFn<Ctx>`, `RpcSubscribe<Ctx>`, `SubscribeExt<Ctx>`, `ErasedSubscribeHandler<Ctx>`, `Handler<Ctx>`, `HandlerFn<Ctx>`, `BytesHandlerFn<Ctx>` |
+| `handler/` | `RpcFn<Ctx>`, `RpcSubscribe<Ctx>`, `RawRpcFn<Ctx>`, `Handler<Ctx>`, `HandlerFn<Ctx>`, `SubscribeFn<Ctx>` |
+| `direct.rs` | `RpcFnDirect`, `RpcSubscribeDirect` — in-process direct-call helpers (NOT codec plugins) |
 | `error.rs` | `RpcErr` |
-| `codec.rs` | `JsonCodec` |
-| `serializer.rs` | BigInt unpacking |
-| `gen_ts_client.rs` | TypeScript codegen |
+| `output.rs` | `RpcOutput { data, http: Option<HttpInfo> }` — transport-neutral RPC output |
+| `codec/mod.rs` | `RpcCodec`, `CodecPlugin<Ctx>` traits + default `JsonCodecPlugin` / `JsonCodec` |
+| `codec/json.rs` | Default bare-JSON codec (`bytes ↔ T`) |
+| `codec/schema.rs` | BigInt schema reflection shared by cross-language codec plugins |
+| `codegen.rs` | `ContractGenPlugin` trait, `TsContractGenPlugin`, `RustContractGenPlugin` |
+| `gen_ts_client.rs` | TypeScript contract generation |
+| `ws_protocol.rs` | `WsRequest`/`WsResponse` — transport-neutral WS messages |
 
 ### Middleware system
 
@@ -54,13 +59,15 @@ RpcRouterBuilder::<Ctx>::new()
 - **Layer order matters**: add layers before registering handlers. Layers only affect handlers registered after them.
 - `router.dispatch(ctx, path, input, is_get)` — calls through middleware chain
 - `router.dispatch_subscribe(ctx, path, input)` — returns a stream for subscribe handlers
-- `router.procedures()` — metadata for TS codegen
-- `router.generate_ts_client(url)` — generate TS client code
+- `router.procedures()` — metadata for contract generation
+- `router.generate_client(name)` / `router.generate_all()` — run registered `ContractGenPlugin`s
 
 Builder methods:
 - `builder.route_fn(handler)` — register typed RPC function
 - `builder.route_bytes(handler)` — register raw bytes handler
 - `builder.subscribe(handler)` — register subscribe handler
+- `builder.codec(plugin)` — select the wire codec plugin (default: `JsonCodecPlugin`)
+- `builder.codegen(plugin)` — register a `ContractGenPlugin` (several can coexist)
 - `builder.layer(layer)` — add middleware layer
 - `builder.layer_fn(func)` — add closure-based middleware
 - `builder.register_type::<T>()` — export a type to `bindings.ts` without a procedure
@@ -123,6 +130,30 @@ let app = Router::new()
 - `FnrpcState<Ctx>` — holds router + ctx_factory
 - `handle::<Ctx>` — async fn, Axum extractor-based, calls `router.dispatch()` or `router.dispatch_subscribe()` for SSE
 - Subscribe handlers are automatically detected by path and served as SSE streams
+- `fnrpc_axum::ws::AxumWsIo` — mount `fnrpc_ws::handle_connection` on an axum `WebSocketUpgrade`
+
+### `fnrpc-web` HTTP/2
+
+- `App::run_http2(addr)` (feature `http2`) — h2c prior-knowledge server via `HttpServiceBuilder::h2().io_uring()`; TLS/ALPN possible with a custom builder
+- `single_call` is generic over the request body (`B: Body<Data = Bytes> + Unpin`), so the same dispatch serves HTTP/1 and HTTP/2
+
+### `fnrpc-ws` — WebSocket transport
+
+- Standalone: `handle_connection(router, ctx, TungsteniteIo(ws))` over `tokio_tungstenite`
+- Protocol (`WsRequest`/`WsResponse` in core) is transport-neutral; `WsIo` trait lets any WS library plug in
+- One connection multiplexes calls by id; subscriptions stream incrementally and support cancel frames
+
+## Built-in plugin crates (`packages/plugins/`)
+
+Each plugin is its own crate so users depend only on what they need. Codec plugins pair **by name** with a TS client plugin (passed explicitly, never auto-detected).
+
+| Crate | Kind | Wire / purpose |
+|---|---|---|
+| `fnrpc-codec-envelope` | codec | `{ json, meta }` envelope, schema-driven BigInt (opt-in legacy) |
+| `fnrpc-codec-json-schema` | codec + contract-gen | Plain JSON, BigInt as strings; emits JSON Schema contract (`__jsonSchemas`) via `JsonSchemaContractGenPlugin` |
+| `fnrpc-codec-grpc` | codec | Protobuf + 5-byte gRPC framing; `GrpcRouterExt::route_grpc` with `prost::Message` bound |
+
+JavaScript/TS side: `BareCodecPlugin` (plain JSON), `EnvelopeCodecPlugin`, `createJsonSchemaCodecPlugin(__jsonSchemas)`.
 
 ## Benchmark results
 
@@ -151,3 +182,8 @@ cargo run -p benches --bin dhat_compare --features dhat-heap -- axum 1000
 | `cargo test -p fnrpc-web --features file` | +2 static file tests |
 | `cargo test -p fnrpc-xitca` | 2 tests |
 | `cargo test -p fnrpc-axum` | 3 tests |
+| `cargo test -p fnrpc-ws` | 4 integration tests |
+| `cargo test -p fnrpc-codec-envelope` | codec tests |
+| `cargo test -p fnrpc-codec-json-schema` | BigInt round-trip, JSON Schema generation, contract-gen |
+| `cargo test -p fnrpc-codec-grpc` | framed protobuf round-trip |
+| `bun test packages/fnrpc-client/tests` | 21 TS client tests |

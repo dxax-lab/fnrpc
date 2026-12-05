@@ -17,7 +17,7 @@ fnrpc now has three distinct extension points:
 | Extension point | Runs | Object-safe | Registered with |
 |---|---|---|---|
 | `CodecPlugin<Ctx>` | once per procedure, at `route_fn` (monomorphized) | no (`bind<H>` is generic) | `.codec(...)` |
-| `CodegenPlugin` | once, on demand | yes | `.codegen(...)` |
+| `ContractGenPlugin` | once, on demand | yes | `.codegen(...)` |
 | `RpcPlugin<Ctx>` | once, before handlers | yes | `.plugin(...)` |
 
 `OrderablePlugin` (`name` / `before` / `after`) + `sort_plugins` mirror oRPC's
@@ -60,32 +60,43 @@ in `src/plugins/envelope-serializer.ts`, imported solely by
 must explicitly pass their plugin, never auto-detect or derive it from a
 generated constant.
 
-`RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
-subscriptions; dispatch no longer goes through it, it goes through the codec.
+`fnrpc::direct::{RpcFnDirect, RpcSubscribeDirect}` remain for in-process direct
+calls (JSON Value + BigInt schema reflection); they are NOT codec plugins and
+dispatch never goes through them — it goes through the codec.
 `RpcRouter::protocol` exposes the active codec's name to generators.
 
-## 2. Codegen plugin — generate clients in any language
+Built-in codec plugins live in `packages/plugins/` (one crate each):
+`fnrpc-codec-envelope` (`{ json, meta }`), `fnrpc-codec-json-schema` (plain JSON
++ JSON Schema contract), `fnrpc-codec-grpc` (protobuf + gRPC framing, dedicated
+`route_grpc` path with `prost::Message` bound). Core keeps only the default
+bare-JSON codec (`codec/json.rs`) and the codec infrastructure
+(`codec/schema.rs` for BigInt reflection).
+
+## 2. Contract-gen plugin — generate clients/contracts in any language
 
 `crates/fnrpc/src/codegen.rs`:
 
 ```rust
-pub trait CodegenPlugin: Send + Sync + 'static {
-    fn name(&self) -> &'static str;          // "ts", "rust", ...
+pub trait ContractGenPlugin: Send + Sync + 'static {
+    fn name(&self) -> &'static str;          // "ts", "rust", "json-schema", ...
     fn output_path(&self) -> &'static str;   // "bindings.ts", ...
-    fn generate(&self, input: &CodegenInput<'_>) -> String;
+    fn generate(&self, input: &ContractGenInput<'_>) -> String;
 }
 ```
 
-`CodegenInput` carries procedure metadata + the shared specta registry.
+`ContractGenInput` carries procedure metadata + the shared specta registry.
 `ProcedureMeta` gained `input_rust` / `output_rust` fully-qualified type names
-so non-TS backends can emit typed signatures.
+so non-TS backends can emit typed signatures. Several plugins can be registered
+on one router: `RpcRouter::generate_client(name)` selects one, `generate_all()`
+returns every backend as `(name, source)` pairs.
 
-Built in: `TsCodegenPlugin` (the old `generate_ts_client`, unchanged output)
-and `RustCodegenPlugin` (generates a transport-agnostic `Client<T>` with one
-async method per procedure; uses `fnrpc_client::unpack_meta` for the BigInt
-envelope). `RpcRouter::generate_client(name)` selects one,
-`generate_all()` returns every registered backend as `(name, source)` pairs.
-`generate_ts_client()` is kept as a compatibility shortcut.
+Built in: `TsContractGenPlugin` (TS bindings), `RustContractGenPlugin`
+(transport-agnostic `Client<T>`), and — in `fnrpc-codec-json-schema` —
+`JsonSchemaContractGenPlugin`, which emits standard JSON Schema draft 2020-12
+(`__jsonSchemas`) from the specta registry. The TS client's
+`createJsonSchemaCodecPlugin(__jsonSchemas)` reads `format: uint64/int64` to
+convert BigInt to/from strings; no runtime `meta` envelope and no BigInt
+knowledge in core.
 
 ## 3. Build-time plugin — configuration transforms
 
@@ -100,8 +111,8 @@ merged into the builder's normal LIFO layer list, so it behaves exactly like
 let router = RpcRouterBuilder::<Ctx>::new()
     .codec(ProtobufCodec)                  // wire protocol (generic)
     .plugin(AuthPlugin)                    // build-time init
-    .codegen(TsCodegenPlugin)              // client languages
-    .codegen(RustCodegenPlugin)
+    .codegen(TsContractGenPlugin)          // client languages
+    .codegen(RustContractGenPlugin)
     .route_fn(get_user)
     .build();
 
@@ -192,12 +203,12 @@ abstraction as HTTP and no HTTP concepts leak in.
 - `RpcOutput.http: Option<HttpInfo>` and `dispatch(..., is_get: bool)` still
   carry HTTP concepts in core. The WS adapter avoids them entirely via
   `dispatch_call`; a future cleanup can remove them from core.
-- `RustCodegenPlugin` emits fully-qualified Rust type names from
+- `RustContractGenPlugin` emits fully-qualified Rust type names from
   `std::any::type_name`. The generated file must live where those paths
   resolve (same crate or a crate that depends on the type definitions).
 - The generated Rust client expects `fnrpc_client` and `serde_json` in the
   consuming crate's `Cargo.toml`.
-- Plugin ordering is only exposed for `RpcPlugin`; `CodegenPlugin`s are
+- Plugin ordering is only exposed for `RpcPlugin`; `ContractGenPlugin`s are
   emitted in registration order.
 
 ## Tests
@@ -489,7 +500,7 @@ bounds in RpcFn are the structural difference.
 
 ## gRPC plugin PoC (2026-12-05, branch grpc-plugin)
 
-Per the "gRPC is a plugin" decision: `crates/fnrpc-grpc` adds
+Per the "gRPC is a plugin" decision: `packages/plugins/codec-grpc` adds
 `GrpcCodecPlugin` + `GrpcRouterExt::route_grpc()` with the extra
 `H::Input/Output: prost::Message` bound, without changing `RpcFn` or
 `CodecPlugin::bind`.
@@ -507,14 +518,28 @@ Verified: a `#[rpc_query] HelloRequest -> HelloRequest` handler registered via
 correctly. Full suite and dhat (845B/6blks) pass.
 
 
-### serde_json in core: RpcFnExt is JSON-specific (2026-12-05)
+### Direct-call helpers moved out of codec (2026-12-05, resolved)
 
-`serde_json::from_slice`/`to_vec` appear in core's `RpcFnExt::call*` helpers
-(handler/mod.rs:101 etc). These are direct-call helpers for tests and
-in-process use, NOT the router dispatch path (which goes through codec
-plugins). They hardcode JSON and include BigInt schema reflection.
+The old `RpcFnExt`/`SubscribeExt` hardcoded JSON + BigInt reflection; they were
+never codec plugins. They are now `fnrpc::direct::{RpcFnDirect,
+RpcSubscribeDirect}` in a dedicated module, documented as in-process direct
+invocation helpers. Router dispatch has always been codec-based and unaffected.
 
-gRPC handlers registered via route_grpc dispatch through GrpcHandler (prost),
-never through RpcFnExt, so gRPC wire behavior is correct. But RpcFnExt's
-generic name is misleading — it is effectively the JSON codec's direct-call
-helper. Consider renaming/moving to codec module.
+### JSON Schema codec plugin (2026-12-05)
+
+`fnrpc-codec-json-schema` is the third codec option alongside bare JSON and
+the envelope plugin:
+
+- Rust codec: plain JSON wire, BigInt integers as strings, converted via
+  `codec/schema.rs` reflection (shared infrastructure, no core knowledge of TS
+  semantics in dispatch).
+- `JsonSchemaContractGenPlugin` emits standard JSON Schema draft 2020-12
+  (`__jsonSchemas`) from specta's `Types`: u64 gets `format: "uint64"` with a
+  numeric `pattern`, i64 gets `format: "int64"`. Definitions cover structs,
+  lists, maps, tuples, nullable, inline refs, enums; `procedures` maps keys to
+  input/output definition names.
+- TS `createJsonSchemaCodecPlugin(__jsonSchemas)` walks the schema by `format`
+  to convert BigInt ↔ string. Explicitly passed, never auto-detected.
+- Core no longer emits `__bigintPaths` or stores `bigint_paths` in
+  `ProcedureMeta` — BigInt semantics live entirely in the cross-language
+  plugin. Envelope plugin remains as an opt-in alternative.
