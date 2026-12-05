@@ -59,12 +59,13 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     let classified: Vec<(&FnArg, ParamKind)> =
         params.iter().copied().map(|p| (p, classify(p))).collect();
 
-    // Context type comes from the first `&Ctx` extractor, or the global alias.
+    // Context type comes from any `&Ctx` extractor (not necessarily the first
+    // parameter), or the global alias when the handler omits it.
     let ctx_ty: proc_macro2::TokenStream = classified
         .iter()
-        .find_map(|(_, kind)| match kind {
+        .find_map(|(arg, kind)| match kind {
             ParamKind::Ctx => {
-                if let FnArg::Typed(pat) = params.first().unwrap() {
+                if let FnArg::Typed(pat) = arg {
                     if let Type::Reference(r) = &*pat.ty {
                         let elem = &r.elem;
                         return Some(quote! { #elem });

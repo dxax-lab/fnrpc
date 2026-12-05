@@ -70,3 +70,65 @@ async fn state_ref_is_held_across_await_in_handler() {
         .unwrap();
     assert_eq!(out.data.as_ref(), b"42");
 }
+
+// ── Ctx from a non-first parameter ──────────────────────────────────
+// A separate crate-level alias for the "other" Ctx is not possible here
+// (one global alias per crate), so define a second Ctx type and declare it
+// via router!(...) while the handler's &SecondCtx param drives its own
+// registration TypeId.
+#[derive(Clone)]
+struct SecondCtx {
+    tag: &'static str,
+}
+
+#[fnrpc::rpc_query("get", "ctx_second_pos")]
+async fn ctx_second_pos(input: String, ctx: &SecondCtx) -> String {
+    format!("{}{}", ctx.tag, input)
+}
+
+#[tokio::test]
+async fn ctx_from_non_first_parameter_registers_to_its_own_router() {
+    let primary = fnrpc::router!();
+    let secondary = fnrpc::router!(SecondCtx);
+
+    let primary_keys: Vec<_> = primary.procedures().iter().map(|p| p.key).collect();
+    let secondary_keys: Vec<_> = secondary.procedures().iter().map(|p| p.key).collect();
+
+    assert!(
+        !primary_keys.contains(&"ctx_second_pos"),
+        "primary router must not contain a SecondCtx handler: {primary_keys:?}"
+    );
+    assert!(
+        secondary_keys.contains(&"ctx_second_pos"),
+        "SecondCtx router must contain the handler: {secondary_keys:?}"
+    );
+
+    let ctx = SecondCtx { tag: "S" };
+    let out = secondary
+        .dispatch(&ctx, "ctx_second_pos", br#""hi""#, false)
+        .await
+        .unwrap();
+    assert_eq!(out.data.as_ref(), br#""Shi""#);
+}
+
+#[fnrpc::rpc_subscribe]
+fn sub_ctx_second(input: u32, _ctx: &SecondCtx) -> impl futures::Stream<Item = u32> + 'static {
+    futures::stream::iter(1..=input)
+}
+
+#[tokio::test]
+async fn subscribe_ctx_from_non_first_parameter_registers_correctly() {
+    let primary = fnrpc::router!();
+    let secondary = fnrpc::router!(SecondCtx);
+    let primary_keys: Vec<_> = primary.procedures().iter().map(|p| p.key).collect();
+    let secondary_keys: Vec<_> = secondary.procedures().iter().map(|p| p.key).collect();
+
+    assert!(
+        !primary_keys.contains(&"sub_ctx_second"),
+        "primary router must not contain a SecondCtx subscription: {primary_keys:?}"
+    );
+    assert!(
+        secondary_keys.contains(&"sub_ctx_second"),
+        "SecondCtx router must contain the subscription: {secondary_keys:?}"
+    );
+}
