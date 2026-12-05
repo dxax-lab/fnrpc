@@ -1,12 +1,9 @@
 //! Handler traits for RPC functions.
 //!
 //! - [`RpcFn`] for typed query & mutate procedures.
-//! - [`RpcFnExt`] provides default [`call_bytes`](RpcFnExt::call_bytes),
-//!   [`call`](RpcFnExt::call), and [`call_value`](RpcFnExt::call_value) impls.
 //! - [`RawRpcFn`] for raw byte-buffer handlers.
 //! - [`RpcSubscribe`] / [`SubscribeExt`] for subscriptions.
 
-use std::any::TypeId;
 use std::borrow::Cow;
 use std::future::Future;
 use std::pin::Pin;
@@ -54,111 +51,6 @@ pub trait RpcFn<Ctx>: Send + Sync {
         ctx: &Ctx,
         input: Self::Input,
     ) -> Pin<Box<dyn Future<Output = Result<Self::Output, RpcErr>> + Send + '_>>;
-}
-
-// ── RpcFnExt ──────────────────────────────────────────────
-
-/// Extension trait providing default [`call_bytes`](Self::call_bytes),
-/// [`call`](Self::call), and [`call_value`](Self::call_value) implementations.
-///
-/// These methods handle serialization/deserialization and are the primary
-/// dispatch interface used by transport layers (fnrpc-web, fnrpc-axum, etc.).
-///
-/// All return `impl Future` — zero boxing, monomorphized at compile time.
-pub trait RpcFnExt<Ctx>: RpcFn<Ctx> {
-    /// Primary dispatch: raw bytes in, raw bytes out.
-    fn call_bytes<'a>(
-        &'a self,
-        ctx: &'a Ctx,
-        input: &'a [u8],
-    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a;
-
-    /// Dispatch a call, returning a JSON value.
-    fn call<'a>(
-        &'a self,
-        ctx: &'a Ctx,
-        input: Value,
-    ) -> impl Future<Output = Result<Value, RpcErr>> + Send + 'a;
-
-    /// Dispatch from a JSON [`Value`], returning serialized bytes.
-    fn call_value<'a>(
-        &'a self,
-        ctx: &'a Ctx,
-        input: Value,
-    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a;
-}
-
-impl<Ctx: Send + Sync + 'static, T: RpcFn<Ctx>> RpcFnExt<Ctx> for T {
-    fn call_bytes<'a>(
-        &'a self,
-        ctx: &'a Ctx,
-        input: &'a [u8],
-    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a {
-        async move {
-            let input = if is_unit_type::<T::Input>() {
-                unsafe { std::mem::zeroed() }
-            } else {
-                let value = serde_json::from_slice(input)
-                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?;
-                let value = crate::serializer::decode_bigint_by_schema::<T::Input>(value);
-                serde_json::from_value(value)
-                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
-            };
-            let output = T::exec(ctx, input).await?;
-            let value = crate::serializer::encode_bigint_by_schema::<T::Output>(&output);
-            Ok(serde_json::to_vec(&value)
-                .map(Cow::Owned)
-                .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?)
-        }
-    }
-
-    fn call<'a>(
-        &'a self,
-        ctx: &'a Ctx,
-        input: Value,
-    ) -> impl Future<Output = Result<Value, RpcErr>> + Send + 'a {
-        async move {
-            let input = if is_unit_type::<T::Input>() {
-                unsafe { std::mem::zeroed() }
-            } else {
-                let input = crate::serializer::decode_bigint_by_schema::<T::Input>(input);
-                serde_json::from_value(input)
-                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
-            };
-            let output = T::exec(ctx, input).await?;
-            Ok(crate::serializer::encode_bigint_by_schema::<T::Output>(
-                &output,
-            ))
-        }
-    }
-
-    fn call_value<'a>(
-        &'a self,
-        ctx: &'a Ctx,
-        input: Value,
-    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a {
-        async move {
-            let input = if is_unit_type::<T::Input>() {
-                unsafe { std::mem::zeroed() }
-            } else {
-                let input = crate::serializer::decode_bigint_by_schema::<T::Input>(input);
-                serde_json::from_value(input)
-                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
-            };
-            let output = T::exec(ctx, input).await?;
-            let value = crate::serializer::encode_bigint_by_schema::<T::Output>(&output);
-            Ok(serde_json::to_vec(&value)
-                .map(Cow::Owned)
-                .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?)
-        }
-    }
-}
-
-// ── Helper: detect unit input type ──────────────────────────
-
-#[inline(always)]
-pub fn is_unit_type<T: 'static>() -> bool {
-    TypeId::of::<T>() == TypeId::of::<()>()
 }
 
 // ── RawRpcFn (zero-serialization byte handlers) ───────────

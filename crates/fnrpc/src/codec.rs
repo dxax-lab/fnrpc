@@ -8,6 +8,7 @@
 //! Custom codecs (protobuf, msgpack, cbor) can be added by implementing
 //! [`RpcCodec`] for your own types.
 
+use std::any::TypeId;
 use std::borrow::Cow;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -20,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::error::RpcErr;
-use crate::handler::{HandlerFn, RpcFn, RpcFnExt, RpcSubscribe, SubscribeExt, SubscribeFn};
+use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeExt, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
 
 /// A serialization codec for RPC protocols.
@@ -189,7 +190,7 @@ pub(crate) fn decode_bare_input<T>(input: &[u8], is_get: bool) -> Result<T, RpcE
 where
     T: DeserializeOwned + 'static,
 {
-    if crate::handler::is_unit_type::<T>() {
+    if is_unit_type::<T>() {
         // Unit input: no bytes to decode. Safe because T is `()`.
         return Ok(unsafe { std::mem::zeroed() });
     }
@@ -449,4 +450,110 @@ mod tests {
         let err = JsonCodec::decode::<i32>(b"not-json").unwrap_err();
         assert_eq!(err.code, "BAD_REQUEST");
     }
+}
+
+// ── JSON direct-call helper ────────────────────────────────
+
+/// JSON direct-call helpers for typed handlers (tests and in-process use).
+///
+/// These methods hardcode JSON + BigInt schema reflection — they are the
+/// JSON codec's direct-call surface, NOT the generic dispatch path. Router
+/// dispatch goes through [`CodecPlugin`](crate::codec::CodecPlugin), which
+/// may use another wire format (e.g. gRPC protobuf).
+///
+/// All return `impl Future` — zero boxing, monomorphized at compile time.
+pub trait JsonRpcFnExt<Ctx>: RpcFn<Ctx> {
+    /// Primary dispatch: raw bytes in, raw bytes out.
+    fn call_bytes<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: &'a [u8],
+    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a;
+
+    /// Dispatch a call, returning a JSON value.
+    fn call<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: Value,
+    ) -> impl Future<Output = Result<Value, RpcErr>> + Send + 'a;
+
+    /// Dispatch from a JSON [`Value`], returning serialized bytes.
+    fn call_value<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: Value,
+    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a;
+}
+
+impl<Ctx: Send + Sync + 'static, T: RpcFn<Ctx>> JsonRpcFnExt<Ctx> for T {
+    fn call_bytes<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: &'a [u8],
+    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a {
+        async move {
+            let input = if is_unit_type::<T::Input>() {
+                unsafe { std::mem::zeroed() }
+            } else {
+                let value = serde_json::from_slice(input)
+                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?;
+                let value = crate::serializer::decode_bigint_by_schema::<T::Input>(value);
+                serde_json::from_value(value)
+                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
+            };
+            let output = T::exec(ctx, input).await?;
+            let value = crate::serializer::encode_bigint_by_schema::<T::Output>(&output);
+            Ok(serde_json::to_vec(&value)
+                .map(Cow::Owned)
+                .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?)
+        }
+    }
+
+    fn call<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: Value,
+    ) -> impl Future<Output = Result<Value, RpcErr>> + Send + 'a {
+        async move {
+            let input = if is_unit_type::<T::Input>() {
+                unsafe { std::mem::zeroed() }
+            } else {
+                let input = crate::serializer::decode_bigint_by_schema::<T::Input>(input);
+                serde_json::from_value(input)
+                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
+            };
+            let output = T::exec(ctx, input).await?;
+            Ok(crate::serializer::encode_bigint_by_schema::<T::Output>(
+                &output,
+            ))
+        }
+    }
+
+    fn call_value<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: Value,
+    ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a {
+        async move {
+            let input = if is_unit_type::<T::Input>() {
+                unsafe { std::mem::zeroed() }
+            } else {
+                let input = crate::serializer::decode_bigint_by_schema::<T::Input>(input);
+                serde_json::from_value(input)
+                    .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
+            };
+            let output = T::exec(ctx, input).await?;
+            let value = crate::serializer::encode_bigint_by_schema::<T::Output>(&output);
+            Ok(serde_json::to_vec(&value)
+                .map(Cow::Owned)
+                .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?)
+        }
+    }
+}
+
+// ── Helper: detect unit input type ──────────────────────────
+
+#[inline(always)]
+pub fn is_unit_type<T: 'static>() -> bool {
+    TypeId::of::<T>() == TypeId::of::<()>()
 }

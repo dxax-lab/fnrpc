@@ -14,7 +14,8 @@ use std::future::Future;
 
 pub mod http;
 
-use fnrpc::handler::{RpcFn, RpcFnExt};
+use fnrpc::codec::JsonRpcFnExt;
+use fnrpc::handler::RpcFn;
 use serde::{Serialize, de::DeserializeOwned};
 
 /// A transport sends an encoded input to a procedure and returns encoded output.
