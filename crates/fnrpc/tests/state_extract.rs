@@ -38,3 +38,35 @@ fn blanket_arc_borrow() {
     let StateRef(n) = state_ref::<_, u32>(&arc);
     assert_eq!(*n, 5);
 }
+
+// One global Ctx per crate root, declared before any handler.
+fnrpc::define_ctx!(StateCtx);
+
+#[derive(Clone)]
+struct StateCtx {
+    value: u32,
+}
+
+impl BorrowState<u32> for StateCtx {
+    fn borrow_state(&self) -> &u32 {
+        &self.value
+    }
+}
+
+// A borrowed extractor held across a real await point.
+#[fnrpc::rpc_query("get", "borrow_across_await")]
+async fn borrow_across_await(StateRef(n): StateRef<'_, u32>) -> u32 {
+    tokio::task::yield_now().await;
+    *n + 1
+}
+
+#[tokio::test]
+async fn state_ref_is_held_across_await_in_handler() {
+    let router = fnrpc::router!();
+    let ctx = StateCtx { value: 41 };
+    let out = router
+        .dispatch(&ctx, "borrow_across_await", b"null", false)
+        .await
+        .unwrap();
+    assert_eq!(out.data.as_ref(), b"42");
+}
