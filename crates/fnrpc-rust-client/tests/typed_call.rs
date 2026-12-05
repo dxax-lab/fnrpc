@@ -47,7 +47,7 @@ thread_local! {
 async fn typed_call_uses_handler_key_method_and_serializes_input() {
     RESPONSE.with(|r| *r.borrow_mut() = br#""Hello, world!""#.to_vec());
 
-    let result = call::<greet, MockTransport>("world".to_string())
+    let result = call::<__fnrpc_token_greet, MockTransport>("world".to_string())
         .await
         .unwrap();
     assert_eq!(result, "Hello, world!");
@@ -63,7 +63,7 @@ async fn typed_call_uses_handler_key_method_and_serializes_input() {
 async fn typed_call_with_tuple_input() {
     RESPONSE.with(|r| *r.borrow_mut() = b"7".to_vec());
 
-    let result = call::<add, MockTransport>((3u32, 4u32)).await.unwrap();
+    let result = call::<__fnrpc_token_add, MockTransport>((3u32, 4u32)).await.unwrap();
     assert_eq!(result, 7);
 
     let seen = RECORDED.with(|r| r.borrow().clone());

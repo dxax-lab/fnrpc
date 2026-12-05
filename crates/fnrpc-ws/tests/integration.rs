@@ -37,9 +37,9 @@ fn slow_stream(input: String) -> impl futures::Stream<Item = String> {
 async fn spawn_server() -> String {
     let router = Arc::new(
         RpcRouterBuilder::<()>::new()
-            .route_fn(echo)
-            .subscribe(echo_stream)
-            .subscribe(slow_stream)
+            .route_fn(__fnrpc_token_echo)
+            .subscribe(__fnrpc_token_echo_stream)
+            .subscribe(__fnrpc_token_slow_stream)
             .build(),
     );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

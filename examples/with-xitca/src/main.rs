@@ -29,8 +29,8 @@ async fn echo(input: String) -> String {
 
 fn main() -> std::io::Result<()> {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(greet)
-        .route_fn(echo)
+        .route_fn(__fnrpc_token_greet)
+        .route_fn(__fnrpc_token_echo)
         .build();
 
     let state = FnrpcState::new(router, |_| ());

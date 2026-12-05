@@ -65,7 +65,7 @@ fn prebuild_post(uri: &Uri, body: &[u8], n: usize) -> Vec<Request<RequestExt<Req
 }
 
 pub async fn bench_macro(n: usize) {
-    let router = RpcRouterBuilder::<()>::new().route_fn(echo_macro).build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo_macro).build();
     let app = App::new(router, |_| ());
     let uri_echo_get: Uri = r#"/echo?input=%22hello%22"#.parse().unwrap();
     let reqs = prebuild_get(&uri_echo_get, n);
@@ -111,7 +111,7 @@ pub async fn bench_manual(n: usize) {
 }
 
 pub async fn bench_post(n: usize) {
-    let router = RpcRouterBuilder::<()>::new().route_fn(echo_post).build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo_post).build();
     let app = App::new(router, |_| ());
     let uri_echo: Uri = "/echo".parse().unwrap();
     let body_data: Vec<u8> = br#""hello""#.to_vec();
@@ -138,7 +138,7 @@ use fnrpc::middlewares::hook::HookLayer;
 
 pub async fn bench_macro_mw(n: usize) {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(echo_macro)
+        .route_fn(__fnrpc_token_echo_macro)
         .layer(HookLayer::new().before(|_ctx, _path, input, _is_get| Ok(input)))
         .build();
     let app = App::new(router, |_| ());
@@ -177,7 +177,7 @@ fn echo_sub(input: u32) -> impl futures::Stream<Item = u32> {
 pub async fn bench_subscribe(n: usize) {
     use fnrpc::handler::SubscribeExt;
     use futures::StreamExt;
-    let router = RpcRouterBuilder::<()>::new().subscribe(echo_sub).build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_echo_sub).build();
     let input = br#"0"#; // valid JSON input for u32
 
     let _p = Profiler::builder()
@@ -211,7 +211,7 @@ pub async fn bench_sse(n: usize) {
     use xitca_http::http::header::{CONTENT_TYPE, HeaderValue};
     use xitca_http::http::{Response, StatusCode};
 
-    let router = RpcRouterBuilder::<()>::new().subscribe(echo_sub).build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_echo_sub).build();
 
     let _p = Profiler::builder()
         .file_name("benches/target/dhat-heap.json")
@@ -257,12 +257,12 @@ pub async fn bench_sse(n: usize) {
 
 pub async fn bench_macro_multi(n: usize) {
     use std::path::PathBuf;
-    let router = RpcRouterBuilder::<()>::new().route_fn(echo_macro).build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo_macro).build();
     let app = App::build(|_| ())
         .rpc("/api/{*path}", router)
         .rpc(
             "/echo",
-            RpcRouterBuilder::<()>::new().route_fn(echo_macro).build(),
+            RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo_macro).build(),
         )
         .static_dir("/static", "./");
     let uri_echo_get: Uri = r#"/echo?input=%22hello%22"#.parse().unwrap();

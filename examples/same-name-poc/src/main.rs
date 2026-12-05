@@ -1,14 +1,16 @@
-use fnrpc::rpc_same_name;
+use fnrpc::handler::RpcFnExt;
+
+fnrpc::define_ctx!();
 
 // One declaration. Same name on client and server; behavior switches by feature.
-#[rpc_same_name("greet")]
+#[fnrpc::rpc_query("get", "greet")]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
 // ── Client-side plugins (feature "client") ──────────────────────────
 // Codec and transport are TWO separate things, both explicitly chosen here.
-#[cfg(feature = "client")]
+#[cfg(feature = "fnrpc-client")]
 mod client_plugins {
     /// Wire codec: bare JSON or envelope — explicit, never auto-detected.
     pub trait Codec {
@@ -50,21 +52,24 @@ mod client_plugins {
     }
 }
 
-#[cfg(feature = "client")]
+#[cfg(feature = "fnrpc-client")]
 async fn __fnrpc_client_call(key: &str, input: impl serde::Serialize) -> String {
     client_plugins::call(key, input).await
 }
 
 #[tokio::main]
 async fn main() {
+    #[cfg(feature = "fnrpc-client")]
     let result = greet("world".to_string()).await;
+    #[cfg(not(feature = "fnrpc-client"))]
+    let result = __fnrpc_token_greet
+        .call(&(), serde_json::json!("world"))
+        .await
+        .unwrap();
+
     println!("{result}");
-    assert_eq!(
-        result,
-        if cfg!(feature = "client") {
-            "REMOTE:world"
-        } else {
-            "Hello, world!"
-        }
-    );
+    #[cfg(feature = "fnrpc-client")]
+    assert_eq!(result, "REMOTE:world");
+    #[cfg(not(feature = "fnrpc-client"))]
+    assert_eq!(result["json"], serde_json::json!("Hello, world!"));
 }

@@ -208,6 +208,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         quote! { { #(#extractor_stmts)* #call } }
     };
 
+    let inputs = &impl_fn.sig.inputs;
+    let output = &impl_fn.sig.output;
+    let generics = &impl_fn.sig.generics;
+
     // --- Extract input type (tuple-ize multiple params) ---
     let input_ty: proc_macro2::TokenStream = if input_params.is_empty() {
         quote! { () }
@@ -251,7 +255,9 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         }
     };
 
-    let struct_name = fn_name.clone();
+    // Hidden token name (see func.rs for rationale).
+    let token_ident = syn::Ident::new(&format!("__fnrpc_token_{}", fn_name), fn_name.span());
+    let struct_name = &token_ident;
     // let _path_val = path_str.clone();
     let reg_ident = syn::Ident::new(
         &format!("__fnrpc_registration_sub_{}", fn_name),
@@ -283,6 +289,33 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         fnrpc::inventory_submit! { #reg_ident }
     };
 
+    let all_names: Vec<_> = params
+        .iter()
+        .map(|p| match p {
+            FnArg::Typed(p) => &p.pat,
+            FnArg::Receiver(_) => unreachable!(),
+        })
+        .collect();
+    let server_call = quote! { #impl_fn_name(#(#all_names),*) };
+    let client_bind = if all_names.len() == 1 {
+        let n = all_names[0];
+        quote! { let input = #n; }
+    } else if all_names.is_empty() {
+        quote! { let input = (); }
+    } else {
+        quote! { let input = (#(#all_names,)*); }
+    };
+    let wrapper = quote! {
+        #[allow(clippy::unused_async)]
+        #fn_vis fn #fn_name #generics (#inputs) #output {
+            #[cfg(not(feature = "fnrpc-client"))]
+            { #server_call }
+
+            #[cfg(feature = "fnrpc-client")]
+            { #client_bind __fnrpc_client_call(stringify!(#fn_name), input) }
+        }
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
@@ -304,6 +337,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 }
             }
 
+            #wrapper
             #registration
         }
     } else {
@@ -347,6 +381,8 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 );
 
             fnrpc::inventory_submit! { #reg_ident }
+
+            #wrapper
         }
     };
 

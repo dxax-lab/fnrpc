@@ -213,6 +213,14 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     };
 
     let is_async = input_fn.sig.asyncness.is_some();
+    let async_kw = if is_async {
+        quote! { async }
+    } else {
+        quote! {}
+    };
+    let generics = &input_fn.sig.generics;
+    let inputs = &input_fn.sig.inputs;
+    let output = &input_fn.sig.output;
 
     // --- Build the call expression to the renamed impl function ---
     // Rebuild the call: pass original params in order. Extractor params are
@@ -300,7 +308,11 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         quote! { (#(#types,)*) }
     };
 
-    let struct_name = fn_name.clone();
+    // Hidden token name: a unit struct named `greet` would collide with
+    // the generated `fn greet` wrapper (value namespace). Keep it private
+    // and internal; the router/inventory use this name.
+    let token_ident = syn::Ident::new(&format!("__fnrpc_token_{}", fn_name), fn_name.span());
+    let struct_name = &token_ident;
     let path_val = path_str.clone();
     // Unique identifiers for the compile-time inventory submission.
     let reg_ident = syn::Ident::new(&format!("__fnrpc_registration_{}", fn_name), fn_name.span());
@@ -333,6 +345,39 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         fnrpc::inventory_submit! { #reg_ident }
     };
 
+    // Same-named wrapper: server calls the original body; client delegates
+    // to the client crate's explicit codec+transport entry point.
+    let all_names: Vec<_> = params
+        .iter()
+        .map(|p| match p {
+            FnArg::Typed(p) => &p.pat,
+            FnArg::Receiver(_) => unreachable!(),
+        })
+        .collect();
+    let server_call = quote! { #impl_fn_name(#(#all_names),*) };
+    let server_body = if is_async {
+        quote! { #server_call.await }
+    } else {
+        server_call
+    };
+    let client_bind = if all_names.len() == 1 {
+        let n = all_names[0];
+        quote! { let input = #n; }
+    } else if all_names.is_empty() {
+        quote! { let input = (); }
+    } else {
+        quote! { let input = (#(#all_names,)*); }
+    };
+    let wrapper = quote! {
+        #fn_vis #async_kw fn #fn_name #generics (#inputs) #output {
+            #[cfg(not(feature = "fnrpc-client"))]
+            { #server_body }
+
+            #[cfg(feature = "fnrpc-client")]
+            { #client_bind __fnrpc_client_call(#path_val, input).await }
+        }
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
@@ -355,6 +400,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 }
             }
 
+            #wrapper
             #registration
         }
     } else {
@@ -401,6 +447,8 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 );
 
             fnrpc::inventory_submit! { #reg_ident }
+
+            #wrapper
         }
     };
 

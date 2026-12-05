@@ -76,7 +76,7 @@ async fn test_not_found() {
 
 #[tokio::test]
 async fn test_subscribe_sse() {
-    let router = RpcRouterBuilder::<()>::new().subscribe(tick).build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_tick).build();
     let state = FnrpcState::new(router, |_| ());
     let app = App::new()
         .with_state(state)
