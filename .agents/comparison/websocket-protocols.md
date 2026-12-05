@@ -1,0 +1,67 @@
+# WebSocket protocol feature comparison
+
+Sources (local checkouts):
+
+- fnrpc: `/home/aa/repos/env_ls/fnrpc` (this repo)
+- Effect RPC (TS): `/home/aa/repos/server_ls/learn_ls/effect/packages/effect/src/rpc/`
+- id_effect_rpc (Rust): `/home/aa/repos/server_ls/learn_ls/id_effect/crates/id_effect_rpc/`
+
+## Feature matrix
+
+| Feature | Effect RPC (TS) | id_effect_rpc (Rust) | fnrpc-ws |
+|---|---|---|---|
+| Multiplex by call id | yes (`RequestId`) | yes (`CallId`) | yes (`u64 id`) |
+| Unary call | yes | yes | yes |
+| Server streaming | yes | yes | yes (`Chunk`/`End`) |
+| Client backpressure | `Ack` per chunk (`supportsAck`) | credit window (`Hello.window`, `Grant`) | `ack_mode` + `WsRequest::ack` |
+| Interrupt | `Interrupt` + interruptors | `Cancel` | `cancel` / `interrupt(reason)` |
+| Half-close | `Eof` | `End` | no |
+| Heartbeat | `Ping`/`Pong` + timeout | application `Ping`/`Pong` | `ping`/`Pong` (no timeout yet) |
+| Reconnect | `retryTransientErrors` + `retryPolicy` | no client-side retry in WS client | `RetryPolicy` (Never/Fixed/Exponential) |
+| Protocol negotiation | no | `Hello` (codec/max_frame/window/session) + subprotocol | `hello` -> `Hello{codec,max_frame,window,session}` |
+| Bidirectional stream | no | yes (`WsCall::send`/`next`) | `WsRequest::item` + `BidiFn`/`BidiRegistry` |
+| Resume | no | `Resume{session, calls:[{id,cursor}]}` + `Cursor` | `resume(session, calls)` with in-memory chunk buffer |
+| Binary codec | via `RpcSerialization` pluggable | postcard (`idrpc.postcard.v1`, typed codecs) | codec bytes carried as JSON string; postcard not implemented |
+| TLS | via `Socket` layer | built-in rustls + custom CA + platform verifier | `tls` feature + `connect_wss` (platform roots) |
+| Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` constant (not enforced) |
+
+## Effect RPC (TS) heartbeat implementation
+
+`makePinger` in `RpcClient.ts:1452-1490`:
+
+- `pingInterval` defaults to 5s; `pingTimeout` defaults to the interval.
+- State: `lastSeen` timestamp, `awaitingResponse` flag, a `Latch`.
+- A forked forever loop ticks every `pingInterval`:
+  - if `awaitingResponse && now - lastSeen > timeoutMillis` -> open the latch;
+  - else set `awaitingResponse = true` and write a ping frame.
+- `onFrame()` runs on **every decoded frame** (not just Pong), refreshing
+  `lastSeen` and clearing `awaitingResponse`.
+- `pinger.timeout` (latch.await) is raced against the socket read loop. On
+  timeout the socket is cleaned up, `onPingTimeout` fires, and in-flight calls
+  fail with `SocketReadError`.
+
+Key insight: "any decoded frame counts as liveness" — a server that keeps
+pushing data is never declared dead even if it never answers a ping explicitly.
+fnrpc currently only implements the request/response ping, not the timeout
+detection.
+
+## id_effect_rpc resume model
+
+- `Hello.session` binds a connection to a session id.
+- `Cursor` = `c1.<base64(source:u8 || position:u64-be)>`;
+  sources: `Events` (global event position) and `Sequence` (per-session seq).
+- `Resume{session, calls:[ResumeCall{id, cursor}]}` replays from a cursor.
+- Resume authority is the `SessionId`, not the cursor (cursor is opaque, not a
+  capability). Bound to the principal that created the session.
+
+fnrpc's current resume keeps the last 1024 chunks per call in memory and
+replays after a cursor on the same connection. Cross-connection resume needs a
+shared session store; TS Effect RPC does not have this either.
+
+## Gaps worth closing (in rough priority order)
+
+1. Ping **timeout** detection (liveness from any frame), per TS Effect RPC.
+2. Enforce `MAX_FRAME_BYTES` on incoming frames.
+3. `Eof` / half-close frame.
+4. Cross-connection session store for resume (only id_effect_rpc has it).
+5. postcard codec plugin (codec-layer concern, not WS transport).

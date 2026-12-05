@@ -18,6 +18,7 @@
 - Benchmark guide → `.agents/benchmark-guide.md`
 - Roadmap → `ROADMAP.md`
 - Local reference notes → `.agents/learn.local.md` (oRPC / orpc-rs / specta source paths, wire protocol)
+- Comparison notes → `.agents/comparison/` (WS protocols: fnrpc / Effect RPC TS / id_effect_rpc; allocation methodology)
 - Local design notes → `.agents/raw-handler-response.md` (raw handler status/headers), `.agents/route_bytes-allocation.md` (dhat call-path analysis)
 - Plugin system (codec / contract-gen / build-time plugins) → `.agents/plugin-design.md`
 - Built-in plugins → `packages/plugins/` (one crate per plugin: `codec-envelope`, `codec-envelope-client`, `codec-json-schema`, `codec-grpc`)
