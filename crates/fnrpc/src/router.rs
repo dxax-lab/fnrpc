@@ -522,7 +522,19 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         // HandlerFn once, here — while H's Input/Output types are still known.
         // Request-time dispatch stays inside that monomorphized codec.
         let codec_handler = self.codec.bind(handler);
+        self.register_bound_handler(H::KEY, H::KIND, H::METHOD, codec_handler);
+    }
 
+    /// Insert an already-codec-bound handler. Codec plugins with extra trait
+    /// requirements (e.g. protobuf `Message`) use this to register handlers
+    /// that cannot go through `CodecPlugin::bind`'s serde-only bound.
+    pub fn register_bound_handler(
+        &mut self,
+        key: &'static str,
+        kind: &'static str,
+        method: &'static str,
+        codec_handler: Box<dyn HandlerFn<Ctx>>,
+    ) {
         struct CodecService<Ctx: Send + Sync + 'static>(Box<dyn HandlerFn<Ctx>>);
         impl<Ctx: Send + Sync + 'static> crate::middleware::RpcService<Ctx> for CodecService<Ctx> {
             type Response = RpcOutput;
@@ -541,10 +553,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         }
 
         if self.middlewares.is_empty() {
-            // No middleware — store raw handler for zero Box::pin dispatch.
             let raw_handler = Arc::new(Handler::Rpc { f: codec_handler });
             self.router
-                .insert(H::KEY.to_string(), HandlerSlot::Raw(raw_handler))
+                .insert(key.to_string(), HandlerSlot::Raw(raw_handler))
                 .unwrap();
         } else {
             let mut handler: Box<dyn ErasedHandler<Ctx>> = Box::new(CodecService(codec_handler));
@@ -552,7 +563,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 handler = mw(handler);
             }
             self.router
-                .insert(H::KEY.to_string(), HandlerSlot::Erased(Arc::from(handler)))
+                .insert(key.to_string(), HandlerSlot::Erased(Arc::from(handler)))
                 .unwrap();
         }
     }
