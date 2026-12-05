@@ -357,25 +357,29 @@ transport (Http/Ws/Sse); unary calls always go over HTTP. For fnrpc, HTTP/1
 vs HTTP/2 should similarly be a server-builder config, not a core concept.
 
 
-### gRPC support requires three layers, not two (2026-12-05)
+### gRPC support and the codec/wire distinction (2026-12-05, corrected)
 
-gRPC is not just "codec plugin + transport plugin":
-- Codec: protobuf (`prost::Message`), NOT `serde::Serialize` — our `Codec`
-  trait signature would need to change or be generalized.
-- Wire protocol: gRPC path `/svc/method`, 5-byte length-prefixed message
-  frames, grpc-status trailers — this is a different wire protocol, not just
-  a different byte encoding.
-- Transport: HTTP/2 mandatory; plus gRPC-specific framing on top of h2.
+A codec's contract is `bytes <-> T`: everything needed to turn wire bytes
+back into T belongs to the codec. This includes the `{ json, meta }` envelope
+— without understanding that envelope, BigInt cannot be restored into T, so
+envelope handling is codec-internal, not a separate wire-layer concern.
 
-fnrpc's current `CodecPlugin` conflates codec + wire protocol: it binds a
-handler into a `HandlerFn` that owns the whole wire behavior. To support
-gRPC natively we'd need to split it into a pure `Codec` (bytes <-> T) and a
-`RpcTransport` (call <-> bytes/frames), with the wire protocol in between —
-matching id_effect_rpc's three-layer split. Otherwise a gRPC plugin must
-reimplement the whole `CodecPlugin::bind` surface, which is possible but
-duplicates transport concerns.
+"Wire protocol" in the RPC sense is the message semantics ABOVE T: call ids,
+tags, error unions, stream frames/cursors, status trailers. id_effect_rpc
+defines these as `WireCall`/`WireResult`/`Frame` (generic over payload) and
+the transport wraps/unwraps them around codec-encoded payloads. fnrpc today
+has almost none of this: its wire is a bare JSON body at a path.
 
-HTTP/2 is the base layer prerequisite; it is NOT a new RPC transport concept.
+gRPC layers:
+- Codec: protobuf + 5-byte length-prefixed message framing (`bytes <-> T`).
+- Wire/RPC semantics: `/svc/method` path, `grpc-status` trailers, stream rules.
+- Transport: HTTP/2 delivery.
+
+So native gRPC support needs a codec plugin (protobuf+framing) and a
+transport plugin (HTTP/2 + gRPC path/trailers). fnrpc's current `CodecPlugin`
+owns the full `bytes <-> T` behavior including framing, which is fine; it
+does not yet have a separate wire-message layer, which gRPC needs for
+status trailers and stream semantics.
 
 
 ## HTTP/2 support (2026-12-05)
