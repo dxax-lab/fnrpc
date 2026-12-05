@@ -21,7 +21,7 @@ use serde_json::Value;
 use crate::error::RpcErr;
 
 /// A request frame sent by a WS client.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WsRequest {
     /// Opaque id chosen by the client; echoed in every response frame.
     pub id: u64,
@@ -37,6 +37,48 @@ pub struct WsRequest {
     /// chunks; no response frame is sent for the cancel itself.
     #[serde(default)]
     pub cancel: bool,
+    /// Interrupt a call with a reason (supersedes `cancel`).
+    #[serde(default)]
+    pub interrupt: Option<String>,
+    /// Acknowledge the previous chunk of call `id` (client backpressure).
+    #[serde(default)]
+    pub ack: Option<u64>,
+    /// Application heartbeat; the server replies with a pong frame.
+    #[serde(default)]
+    pub ping: Option<u64>,
+    /// Opt into ack-based backpressure for this subscription call.
+    #[serde(default)]
+    pub ack_mode: bool,
+}
+
+impl WsRequest {
+    /// Ack frame for a stream chunk of `id`.
+    pub fn ack(id: u64) -> Self {
+        Self {
+            id,
+            ack: Some(id),
+            ..Self::default()
+        }
+    }
+    /// Interrupt frame with a reason.
+    pub fn interrupt(id: u64, reason: impl Into<String>) -> Self {
+        Self {
+            id,
+            interrupt: Some(reason.into()),
+            ..Self::default()
+        }
+    }
+    /// Heartbeat ping; server replies with `WsResponse::pong(nonce)`.
+    pub fn ping(nonce: u64) -> Self {
+        Self {
+            ping: Some(nonce),
+            ..Self::default()
+        }
+    }
+    /// Whether this is a control frame.
+    pub fn is_control(&self) -> bool {
+        self.cancel || self.interrupt.is_some() || self.ack.is_some() || self.ping.is_some()
+    }
 }
 
 /// A serde-friendly mirror of [`RpcErr`] for the wire.
@@ -85,6 +127,8 @@ pub enum WsResponseKind {
     Chunk { data: String },
     /// The stream ended normally.
     End,
+    /// Heartbeat answer.
+    Pong { nonce: u64 },
 }
 
 impl WsResponse {
@@ -115,6 +159,14 @@ impl WsResponse {
             kind: WsResponseKind::Chunk {
                 data: String::from_utf8_lossy(&data).into_owned(),
             },
+        }
+    }
+
+    /// Build a heartbeat pong.
+    pub fn pong(nonce: u64) -> Self {
+        Self {
+            id: 0,
+            kind: WsResponseKind::Pong { nonce },
         }
     }
 
@@ -169,6 +221,7 @@ mod tests {
             path: "echo".into(),
             input: r#""hello""#.into(),
             cancel: false,
+            ..Default::default()
         };
         let bytes = serde_json::to_vec(&req).unwrap();
         let parsed = WsRequest::from_bytes(&bytes).unwrap();

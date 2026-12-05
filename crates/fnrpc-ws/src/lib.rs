@@ -99,6 +99,8 @@ where
 
     // One cancel sender per active subscription id.
     let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
+    // One ack sender per subscription that opted into backpressure.
+    let mut acks: HashMap<u64, mpsc::Sender<()>> = HashMap::new();
 
     loop {
         tokio::select! {
@@ -118,10 +120,24 @@ where
                     }
                 };
 
-                if req.cancel {
+                // Control frames: heartbeat, ack, cancel / interrupt.
+                if let Some(nonce) = req.ping {
+                    if let Ok(bytes) = WsResponse::pong(nonce).to_bytes() {
+                        let _ = tx.send(bytes);
+                    }
+                    continue;
+                }
+                if let Some(acked_id) = req.ack {
+                    if let Some(sender) = acks.get(&acked_id) {
+                        let _ = sender.try_send(());
+                    }
+                    continue;
+                }
+                if req.cancel || req.interrupt.is_some() {
                     // Dropping the oneshot sender signals the subscription
                     // task to exit; it sends its own End frame.
                     cancels.remove(&req.id);
+                    acks.remove(&req.id);
                     continue;
                 }
 
@@ -130,11 +146,18 @@ where
                 let tx = tx.clone();
                 let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
                 cancels.insert(req.id, cancel_tx);
+                let ack_rx = if req.ack_mode {
+                    let (ack_tx, ack_rx) = mpsc::channel::<()>(1);
+                    acks.insert(req.id, ack_tx);
+                    Some(ack_rx)
+                } else {
+                    None
+                };
 
                 // All data the task needs is owned by the task itself, so the
                 // future produced by dispatch_call can be awaited inside it.
                 tokio::spawn(async move {
-                    serve_request(router, ctx, req, tx, cancel_rx).await;
+                    serve_request(router, ctx, req, tx, cancel_rx, ack_rx).await;
                 });
             }
             Some(bytes) = rx.recv() => {
@@ -158,6 +181,7 @@ async fn serve_request<Ctx>(
     req: WsRequest,
     tx: mpsc::UnboundedSender<Vec<u8>>,
     cancel: oneshot::Receiver<()>,
+    mut ack_rx: Option<mpsc::Receiver<()>>,
 ) where
     Ctx: Send + Sync + 'static,
 {
@@ -194,6 +218,11 @@ async fn serve_request<Ctx>(
                                 let response = WsResponse::chunk(req.id, bytes.into_owned());
                                 if let Ok(bytes) = response.to_bytes() {
                                     if tx.send(bytes).is_err() { break; }
+                                }
+                                // Ack-based backpressure: wait for the client to
+                                // consume this chunk before producing the next.
+                                if let Some(rx) = &mut ack_rx {
+                                    if rx.recv().await.is_none() { break; }
                                 }
                             }
                             Some(Err(err)) => {
