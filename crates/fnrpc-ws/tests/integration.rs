@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc::{rpc_query, rpc_subscribe};
-use fnrpc_ws::{WsRequest, WsResponse, WsResponseKind, handle_connection};
+use fnrpc_ws::{TungsteniteIo, WsRequest, WsResponse, WsResponseKind, handle_connection};
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -49,7 +49,7 @@ async fn spawn_server() -> String {
         while let Ok((socket, _)) = listener.accept().await {
             let ws = tokio_tungstenite::accept_async(socket).await.unwrap();
             let router = Arc::clone(&router);
-            tokio::spawn(handle_connection(router, (), ws));
+            tokio::spawn(handle_connection(router, (), TungsteniteIo(ws)));
         }
     });
 

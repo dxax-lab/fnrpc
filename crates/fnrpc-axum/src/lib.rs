@@ -28,6 +28,8 @@
 //! Subscribe handlers are automatically detected by path and served as SSE
 //! streams. No separate route configuration is needed.
 
+pub mod ws;
+
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -55,6 +57,11 @@ impl<Ctx: Send + Sync + 'static> FnrpcState<Ctx> {
             router: Arc::new(router),
             ctx_factory: Arc::new(ctx_factory),
         }
+    }
+
+    /// Access the router (e.g. for the WebSocket adapter).
+    pub fn router(&self) -> Arc<RpcRouter<Ctx>> {
+        Arc::clone(&self.router)
     }
 
     /// Create a new state from an already-arc'd router (for sharing).

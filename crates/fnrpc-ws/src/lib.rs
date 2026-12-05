@@ -26,11 +26,57 @@ use fnrpc::handler::CallResult;
 use fnrpc::router::RpcRouter;
 pub use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
 use futures::{SinkExt, StreamExt};
-use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
-use tokio_tungstenite::WebSocketStream;
-use tokio_tungstenite::tungstenite::Error as TungsteniteError;
-use tokio_tungstenite::tungstenite::Message;
+
+/// A transport-neutral WebSocket byte channel. Implement this for any WS
+/// library (tungstenite, axum's WebSocket, xitca's WS, ...) so the same
+/// multiplexed call/subscription logic can be reused.
+pub trait WsIo: Send {
+    /// Receive the next message's bytes, or `None` when the peer closed.
+    fn recv(&mut self)
+    -> impl std::future::Future<Output = Option<Result<Vec<u8>, String>>> + Send;
+    /// Send a binary message.
+    fn send(
+        &mut self,
+        bytes: Vec<u8>,
+    ) -> impl std::future::Future<Output = Result<(), String>> + Send;
+    /// Close the channel.
+    fn close(&mut self) -> impl std::future::Future<Output = Result<(), String>> + Send;
+}
+
+/// Adapter for `tokio_tungstenite::WebSocketStream<S>`.
+pub struct TungsteniteIo<S>(pub tokio_tungstenite::WebSocketStream<S>);
+
+impl<S> WsIo for TungsteniteIo<S>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    async fn recv(&mut self) -> Option<Result<Vec<u8>, String>> {
+        use futures::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message;
+        loop {
+            match self.0.next().await {
+                Some(Ok(Message::Binary(b))) => return Some(Ok(b.to_vec())),
+                Some(Ok(Message::Text(t))) => return Some(Ok(t.as_bytes().to_vec())),
+                Some(Ok(Message::Close(_))) | None => return None,
+                Some(Ok(_)) => continue,
+                Some(Err(e)) => return Some(Err(e.to_string())),
+            }
+        }
+    }
+    async fn send(&mut self, bytes: Vec<u8>) -> Result<(), String> {
+        use futures::SinkExt;
+        use tokio_tungstenite::tungstenite::Message;
+        self.0
+            .send(Message::Binary(bytes.into()))
+            .await
+            .map_err(|e| e.to_string())
+    }
+    async fn close(&mut self) -> Result<(), String> {
+        use futures::SinkExt;
+        SinkExt::close(&mut self.0).await.map_err(|e| e.to_string())
+    }
+}
 
 /// Serve one WebSocket connection until the peer disconnects.
 ///
@@ -40,15 +86,15 @@ use tokio_tungstenite::tungstenite::Message;
 ///
 /// Responses are sent from a single writer task fed by an mpsc channel, so
 /// multiple concurrent calls/subscriptions never race on the WS sink.
-pub async fn handle_connection<Ctx>(
+pub async fn handle_connection<Ctx, W: WsIo>(
     router: Arc<RpcRouter<Ctx>>,
     ctx: Ctx,
-    ws: WebSocketStream<TcpStream>,
-) -> Result<(), TungsteniteError>
+    mut ws: W,
+) -> Result<(), String>
 where
     Ctx: Send + Sync + Clone + 'static,
+    W: 'static,
 {
-    let (mut sink, mut source) = ws.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
 
     // One cancel sender per active subscription id.
@@ -56,13 +102,10 @@ where
 
     loop {
         tokio::select! {
-            frame = source.next() => {
+            frame = ws.recv() => {
                 let bytes = match frame {
-                    Some(Ok(Message::Text(text))) => text.as_bytes().to_vec(),
-                    Some(Ok(Message::Binary(bytes))) => bytes.to_vec(),
-                    Some(Ok(Message::Close(_))) | None => break,
-                    Some(Ok(_)) => continue, // ping/pong handled by tungstenite
-                    Some(Err(_)) => break,
+                    Some(Ok(bytes)) => bytes,
+                    Some(Err(_)) | None => break,
                 };
 
                 let req = match WsRequest::from_bytes(&bytes) {
@@ -95,7 +138,7 @@ where
                 });
             }
             Some(bytes) = rx.recv() => {
-                if sink.send(Message::Binary(bytes.into())).await.is_err() {
+                if ws.send(bytes).await.is_err() {
                     break;
                 }
             }
@@ -103,7 +146,7 @@ where
     }
 
     cancels.clear();
-    let _ = sink.close().await;
+    let _ = ws.close().await;
     Ok(())
 }
 
