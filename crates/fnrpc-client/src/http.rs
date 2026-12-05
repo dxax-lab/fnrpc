@@ -22,7 +22,12 @@ impl Default for HttpTransport {
 
 impl HttpTransport {
     /// Send a raw HTTP request to a fnrpc path and return the response body.
-    pub async fn send(&self, key: &str, method: &str, input: Vec<u8>) -> Result<Vec<u8>, String> {
+    pub async fn send(
+        &self,
+        key: String,
+        method: String,
+        input: Vec<u8>,
+    ) -> Result<Vec<u8>, String> {
         let mut stream = TcpStream::connect(&self.addr).map_err(|e| e.to_string())?;
         let (path, body, content_type) = if method == "GET" {
             let encoded = urlencode(&input);
@@ -59,7 +64,7 @@ impl Transport for HttpTransport {
     where
         H: fnrpc::handler::RpcFn<()>,
     {
-        self.send(key, method, input).await
+        self.send(key.to_owned(), method.to_owned(), input).await
     }
 }
 
