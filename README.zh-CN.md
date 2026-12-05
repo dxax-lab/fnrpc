@@ -265,7 +265,8 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 
 - [tauri-solid-tanstack](./examples/tauri-solid-tanstack) — Tauri + SolidJS + TanStack Query
 - [with-inventory-ctx](./examples/with-inventory-ctx) — 使用 `router!` 的编译期注册
-- [with-ws](./examples/with-ws) — 挂到 axum 升级的 WebSocket 传输
+- [with-ws](./examples/with-ws) — 独立 WebSocket 服务器（无 HTTP 框架）
+- [with-ws-with-axum](./examples/with-ws-with-axum) — 挂到 axum `WebSocketUpgrade` 的 WebSocket 传输
 - [with-grpc](./examples/with-grpc) — 由 `.proto` 契约驱动的 gRPC/protobuf 编解码（prost-build）
 
 ## 架构

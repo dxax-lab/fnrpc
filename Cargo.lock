@@ -7018,11 +7018,23 @@ dependencies = [
 name = "with-ws"
 version = "0.1.0"
 dependencies = [
+ "fnrpc",
+ "fnrpc-ws",
+ "futures",
+ "serde",
+ "specta",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+]
+
+[[package]]
+name = "with-ws-with-axum"
+version = "0.1.0"
+dependencies = [
  "axum",
  "fnrpc",
  "fnrpc-axum",
  "fnrpc-ws",
- "futures",
  "serde",
  "specta",
  "tokio",
