@@ -9,6 +9,7 @@ members = [
     "examples/with-inventory-ctx",
     "examples/with-ws",
     "examples/with-ws-with-axum",
+    "examples/with-xitca-ws",
     "examples/with-grpc",
     "e2e/fnrpc-axum/server",
     "packages/plugins/codec-envelope",

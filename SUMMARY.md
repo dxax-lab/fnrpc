@@ -140,6 +140,7 @@ let app = Router::new()
 ### `fnrpc-ws` — WebSocket transport
 
 - Standalone: `handle_connection(router, ctx, TungsteniteIo(ws))` over `tokio_tungstenite`
+- Framework adapters: `fnrpc_axum::ws::AxumWsIo`, `fnrpc_xitca::ws::XitcaWsIo` + `serve_ws`
 - Protocol (`WsRequest`/`WsResponse` in core) is transport-neutral; `WsIo` trait lets any WS library plug in
 - One connection multiplexes calls by id; subscriptions stream incrementally and support cancel frames
 

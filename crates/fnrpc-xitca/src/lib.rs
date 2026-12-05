@@ -25,6 +25,8 @@
 //!     .unwrap();
 //! ```
 
+pub mod ws;
+
 use std::borrow::Cow;
 use std::sync::Arc;
 

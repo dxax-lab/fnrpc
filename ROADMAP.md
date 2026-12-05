@@ -20,5 +20,5 @@
 - [ ] **`fnrpc-web` 静态文件优化** — 用 `http-file` crate 替换手写的 `tokio::fs::read`
 - [x] **文档** — `SUMMARY.md` 更新，API 文档完善
 - [ ] **gRPC trailers 适配** — `RpcErr.code` → `grpc-status` header/trailer（transport 层）
-- [ ] **xitca WS 适配** — xitca 的 WebSocket 是回调模型（on_msg + msg_sender），需要不同形态的适配器
+- [x] **xitca WS 适配** — `XitcaWsIo` + `serve_ws` 桥接回调模型，端到端测试通过
 - [ ] **gRPC 自动注册** — inventory 自动注册 gRPC handler（目前仅手动 `route_grpc`）

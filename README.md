@@ -284,7 +284,7 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 | `fnrpc` | Core: traits, router, middleware, contract generation, default JSON codec |
 | `fnrpc-macros` | `#[rpc_query]`, `#[rpc_mutate]`, `#[rpc_subscribe]`, `router!`, `define_ctx!` |
 | `fnrpc-web` | Standalone HTTP/1 + HTTP/2 server |
-| `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapter on axum) |
+| `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapters: `AxumWsIo`, `XitcaWsIo`) |
 | `fnrpc-ws` | WebSocket transport (multiplexed calls, incremental subscriptions) |
 | `fnrpc-client` | Rust client: same-name call glue + custom transport, typed `call::<H, T>()` |
 | `packages/plugins/codec-envelope` | `{ json, meta }` server codec (opt-in) |
@@ -300,6 +300,7 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 - [with-inventory-ctx](./examples/with-inventory-ctx) — compile-time registration with `router!`
 - [with-ws](./examples/with-ws) — standalone WebSocket server (no HTTP framework)
 - [with-ws-with-axum](./examples/with-ws-with-axum) — WebSocket mounted on an axum `WebSocketUpgrade`
+- [with-xitca-ws](./examples/with-xitca-ws) — WebSocket mounted on xitca-web (`XitcaWsIo`)
 - [with-grpc](./examples/with-grpc) — gRPC/protobuf codec driven by a real `.proto` contract (prost-build)
 
 ## Architecture

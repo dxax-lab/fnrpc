@@ -280,7 +280,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 | `fnrpc` | 核心：traits、路由、中间件、代码生成、默认 JSON codec |
 | `fnrpc-macros` | 过程宏：`#[rpc_query]`、`#[rpc_mutate]`、`#[rpc_subscribe]`、`router!`、`define_ctx!` |
 | `fnrpc-web` | 独立 HTTP/1 + HTTP/2 服务器 |
-| `fnrpc-axum` / `fnrpc-xitca` | 框架集成（RPC + axum 上的 WS 适配器） |
+| `fnrpc-axum` / `fnrpc-xitca` | 框架集成（RPC + WS 适配器：`AxumWsIo`、`XitcaWsIo`） |
 | `fnrpc-ws` | WebSocket 传输（多路复用调用、增量订阅） |
 | `fnrpc-client` | Rust 客户端：同名调用 glue + 自定义传输、类型化 `call::<H, T>()` |
 | `packages/plugins/codec-envelope` | `{ json, meta }` 服务端编解码（可选） |
@@ -296,6 +296,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 - [with-inventory-ctx](./examples/with-inventory-ctx) — 使用 `router!` 的编译期注册
 - [with-ws](./examples/with-ws) — 独立 WebSocket 服务器（无 HTTP 框架）
 - [with-ws-with-axum](./examples/with-ws-with-axum) — 挂到 axum `WebSocketUpgrade` 的 WebSocket 传输
+- [with-xitca-ws](./examples/with-xitca-ws) — 挂到 xitca-web 的 WebSocket 传输（`XitcaWsIo`）
 - [with-grpc](./examples/with-grpc) — 由 `.proto` 契约驱动的 gRPC/protobuf 编解码（prost-build）
 
 ## 架构

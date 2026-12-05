@@ -1778,11 +1778,13 @@ version = "0.4.6"
 dependencies = [
  "async-trait",
  "fnrpc",
+ "fnrpc-ws",
  "futures",
  "http-body-util",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite 0.28.0",
  "url",
  "xitca-unsafe-collection",
  "xitca-web",
@@ -2414,6 +2416,21 @@ name = "http-range-header"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9171a2ea8a68358193d15dd5d70c1c10a2afc3e7e4c5bc92bc9f025cebd7359c"
+
+[[package]]
+name = "http-ws"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed8a25d883f193284e11e1990aec0f54d308c02dbe214c1178dbe17a04447b0f"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "getrandom 0.4.3",
+ "http 1.4.2",
+ "pin-project-lite",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "httparse"
@@ -7053,6 +7070,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "with-xitca-ws"
+version = "0.1.0"
+dependencies = [
+ "fnrpc",
+ "fnrpc-xitca",
+ "serde",
+ "specta",
+ "tokio",
+ "xitca-web",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7215,6 +7244,7 @@ checksum = "b8f42d699162538b2fce6b6ed51f7c36afa9a80fa6b17f5b24b9c0c5b3ba30ca"
 dependencies = [
  "futures-core",
  "http-file",
+ "http-ws",
  "pin-project-lite",
  "serde_core",
  "serde_json",

@@ -11,12 +11,15 @@ fnrpc-server = []
 
 [dependencies]
 fnrpc.workspace = true
-xitca-web = { version = "0.8", features = ["json", "params", "urlencoded"] }
+fnrpc-ws.workspace = true
+tokio = { version = "1", features = ["sync", "rt"] }
+xitca-web = { version = "0.8", features = ["json", "params", "urlencoded", "websocket"] }
 serde_json.workspace = true
 futures = "0.3"
 url = "2"
 
 [dev-dependencies]
+tokio-tungstenite = "0.28"
 tokio = { version = "1", features = ["full", "rt"] }
 serde = { version = "1", features = ["derive"] }
 async-trait = { workspace = true }
