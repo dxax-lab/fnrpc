@@ -30,6 +30,11 @@ pub use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
 use futures::{SinkExt, StreamExt};
 use tokio::sync::{mpsc, oneshot};
 
+/// Maximum accepted frame size (1 MiB).
+pub const MAX_FRAME_BYTES: u32 = 1024 * 1024;
+/// Default ack window for backpressure-enabled subscriptions.
+pub const DEFAULT_WINDOW: u32 = 8;
+
 /// A transport-neutral WebSocket byte channel. Implement this for any WS
 /// library (tungstenite, axum's WebSocket, xitca's WS, ...) so the same
 /// multiplexed call/subscription logic can be reused.
@@ -122,7 +127,16 @@ where
                     }
                 };
 
-                // Control frames: heartbeat, ack, cancel / interrupt.
+                // Control frames: negotiation, heartbeat, ack, cancel / interrupt.
+                if let Some(offers) = req.hello {
+                    // Select the first offer we understand (currently JSON v1).
+                    let codec = offers.iter().find(|o| o.as_str() == "fnrpc.json.v1")
+                        .cloned().unwrap_or_else(|| "fnrpc.json.v1".to_string());
+                    if let Ok(bytes) = WsResponse::hello(codec, MAX_FRAME_BYTES, DEFAULT_WINDOW).to_bytes() {
+                        let _ = tx.send(bytes);
+                    }
+                    continue;
+                }
                 if let Some(nonce) = req.ping {
                     if let Ok(bytes) = WsResponse::pong(nonce).to_bytes() {
                         let _ = tx.send(bytes);

@@ -68,3 +68,16 @@ async fn retry_policy_delays() {
     assert_eq!(exp.delay(1), Some(Duration::from_millis(20)));
     assert_eq!(exp.delay(3), None);
 }
+
+#[tokio::test]
+async fn negotiate_hello() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    spawn_server(listener).await;
+    let mut client = WsClient::connect(&url).await.unwrap();
+    let n = client.negotiate("fnrpc.json.v1").await.unwrap();
+    assert_eq!(n.codec, "fnrpc.json.v1");
+    assert!(n.max_frame > 0);
+    assert!(n.window > 0);
+    assert_eq!(client.negotiated(), Some(&n));
+}

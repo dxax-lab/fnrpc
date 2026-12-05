@@ -61,6 +61,15 @@ pub struct WsClient {
     policy: RetryPolicy,
     tx: mpsc::UnboundedSender<Outgoing>,
     next_id: Arc<std::sync::atomic::AtomicU64>,
+    negotiated: Option<Negotiated>,
+}
+
+/// Protocol parameters agreed with the server during the hello exchange.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Negotiated {
+    pub codec: String,
+    pub max_frame: u32,
+    pub window: u32,
 }
 
 struct Outgoing {
@@ -85,6 +94,7 @@ impl WsClient {
             policy,
             tx,
             next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            negotiated: None,
         })
     }
 
@@ -122,6 +132,35 @@ impl WsClient {
             WsResponseKind::Pong { nonce: n } if n == nonce => Ok(()),
             _ => Err("unexpected pong".into()),
         }
+    }
+
+    /// Negotiate protocol parameters with the server. Cached after the first call.
+    pub async fn negotiate(&mut self, offer: impl Into<String>) -> Result<Negotiated, String> {
+        if let Some(n) = &self.negotiated {
+            return Ok(n.clone());
+        }
+        let resp = self.call_frame(WsRequest::hello(offer)).await?;
+        match resp.kind {
+            WsResponseKind::Hello {
+                codec,
+                max_frame,
+                window,
+            } => {
+                let n = Negotiated {
+                    codec,
+                    max_frame,
+                    window,
+                };
+                self.negotiated = Some(n.clone());
+                Ok(n)
+            }
+            _ => Err("server did not answer hello".into()),
+        }
+    }
+
+    /// The negotiated protocol parameters, if hello was performed.
+    pub fn negotiated(&self) -> Option<&Negotiated> {
+        self.negotiated.as_ref()
     }
 
     /// The retry policy in use.

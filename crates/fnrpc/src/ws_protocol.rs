@@ -49,6 +49,10 @@ pub struct WsRequest {
     /// Opt into ack-based backpressure for this subscription call.
     #[serde(default)]
     pub ack_mode: bool,
+    /// Protocol negotiation: client offers subprotocol names (e.g.
+    /// `fnrpc.json.v1`). The server replies with `WsResponse::Hello`.
+    #[serde(default)]
+    pub hello: Option<Vec<String>>,
 }
 
 impl WsRequest {
@@ -75,9 +79,21 @@ impl WsRequest {
             ..Self::default()
         }
     }
+
+    /// Protocol negotiation frame.
+    pub fn hello(offer: impl Into<String>) -> Self {
+        Self {
+            hello: Some(vec![offer.into()]),
+            ..Self::default()
+        }
+    }
     /// Whether this is a control frame.
     pub fn is_control(&self) -> bool {
-        self.cancel || self.interrupt.is_some() || self.ack.is_some() || self.ping.is_some()
+        self.cancel
+            || self.interrupt.is_some()
+            || self.ack.is_some()
+            || self.ping.is_some()
+            || self.hello.is_some()
     }
 }
 
@@ -129,6 +145,12 @@ pub enum WsResponseKind {
     End,
     /// Heartbeat answer.
     Pong { nonce: u64 },
+    /// Server's protocol negotiation answer.
+    Hello {
+        codec: String,
+        max_frame: u32,
+        window: u32,
+    },
 }
 
 impl WsResponse {
@@ -167,6 +189,18 @@ impl WsResponse {
         Self {
             id: 0,
             kind: WsResponseKind::Pong { nonce },
+        }
+    }
+
+    /// Build the negotiation answer.
+    pub fn hello(codec: impl Into<String>, max_frame: u32, window: u32) -> Self {
+        Self {
+            id: 0,
+            kind: WsResponseKind::Hello {
+                codec: codec.into(),
+                max_frame,
+                window,
+            },
         }
     }
 
