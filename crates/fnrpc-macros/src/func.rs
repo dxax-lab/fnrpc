@@ -374,7 +374,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
             { #server_body }
 
             #[cfg(feature = "fnrpc-client")]
-            { #client_bind __fnrpc_client_call(#path_val, input).await }
+            { #client_bind __fnrpc_client_call(#path_val, #method_upper, input).await }
         }
     };
 

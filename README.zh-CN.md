@@ -153,7 +153,7 @@ pub async fn greet(name: String) -> String {
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
 
-宏的客户端分支会调用 `__fnrpc_client_call(key, input)`；在那里接入你的编解码器 + 传输层（完整可运行示例见 [`examples/same-name-poc`](./examples/same-name-poc)，开箱即用的 glue 与类型化传输见 `fnrpc-client`）。同一个 Rust 函数签名既是服务端 handler 也是客户端调用 —— 这是 fnrpc 的核心思想。
+宏的客户端分支会调用 `__fnrpc_client_call(key, method, input)`，`fnrpc-client` 提供 glue。首次调用前用 `fnrpc_client::set_raw_transport(...)` 安装自定义传输（Tauri IPC、WebSocket、进程内 mock）——默认是 `http::HttpTransport`。信封 wire 格式由 `fnrpc_client::envelope_codec::decode`（别名 `unpack_meta`）还原 `{ json, meta }`。自包含示例见 [`examples/same-name-poc`](./examples/same-name-poc)。同一个 Rust 函数签名既是服务端 handler 也是客户端调用 —— 这是 fnrpc 的核心思想。
 
 ### 5. 生成 TypeScript 类型
 
@@ -275,7 +275,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 | `fnrpc-web` | 独立 HTTP/1 + HTTP/2 服务器 |
 | `fnrpc-axum` / `fnrpc-xitca` | 框架集成（RPC + axum 上的 WS 适配器） |
 | `fnrpc-ws` | WebSocket 传输（多路复用调用、增量订阅） |
-| `fnrpc-client` | Rust 客户端：同名调用 glue、类型化 `call::<H, T>()`、信封 `unpack_meta` |
+| `fnrpc-client` | Rust 客户端：同名调用 glue + 自定义传输、类型化 `call::<H, T>()`、`envelope_codec`（客户端信封解码） |
 | `packages/plugins/codec-envelope` | `{ json, meta }` 编解码（可选） |
 | `packages/plugins/codec-json-schema` | JSON Schema 编解码 + 契约生成 |
 | `packages/plugins/codec-grpc` | gRPC/protobuf 编解码插件 |
