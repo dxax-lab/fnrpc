@@ -262,3 +262,32 @@ end-to-end call against `with-inventory-ctx` (greet → "Hello, world!").
 Not yet done: making the macro emit a same-named wrapper with cfg branches
 (i.e. literally calling `greet(...)` in Rust client code); matching fnrpc's
 codec plugins (bare vs envelope) and subscribe/SSE on the Rust client.
+
+
+## Same-named RPC functions (PoC, 2026-12-05)
+
+Dioxus's `#[server]` wrapper switches behavior inside one same-named function
+using `#[cfg(feature="server")]` blocks: client branch encodes args and
+fetches; server branch runs the original body. We agreed this is the right
+API shape for fnrpc too (better than a separate `call::<H,T>()`).
+
+`crates/fnrpc-same-name` (PoC proc-macro) proves the mechanism:
+
+```rust
+#[fnrpc_same_name::rpc("greet")]
+pub async fn greet(name: String) -> String { format!("Hello, {name}!") }
+```
+
+Generates one `pub async fn greet` whose body has two cfg'd blocks:
+`#[cfg(not(feature="client"))]` runs the original body; `#[cfg(feature="client")]`
+calls `__fnrpc_client_call::<token, _>(key, input)` (placeholder — wire to
+fnrpc-rust-client / transport). The same call `greet("world").await` returns
+"Hello, world!" in the server build and "REMOTE" in the client build; verified
+by `examples/same-name-poc` (run with/without `--features client`).
+
+Key detail: the generated type token must NOT be named `greet` — a unit
+struct `struct greet;` occupies the value namespace and collides with
+`fn greet`. It is named `__fnrpc_token_greet` instead.
+
+Not yet done: wire the client branch to fnrpc-rust-client's typed call and
+codec plugins, and make the transport selectable per Dioxus `IntoRequest`.

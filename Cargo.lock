@@ -1679,6 +1679,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fnrpc-same-name"
+version = "0.4.6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "fnrpc-tauri"
 version = "0.4.6"
 dependencies = [

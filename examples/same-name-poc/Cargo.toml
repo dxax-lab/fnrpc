@@ -1,0 +1,13 @@
+[package]
+name = "same_name_poc"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[features]
+client = []
+
+[dependencies]
+fnrpc-same-name = { path = "../../crates/fnrpc-same-name" }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
