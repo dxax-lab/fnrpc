@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc-codec-envelope.workspace = true
 fnrpc = { path = "../../../crates/fnrpc" }

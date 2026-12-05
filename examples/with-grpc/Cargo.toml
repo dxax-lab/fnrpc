@@ -3,6 +3,10 @@ name = "with-grpc"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
 fnrpc-codec-grpc = { path = "../../packages/plugins/codec-grpc" }

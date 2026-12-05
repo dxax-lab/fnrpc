@@ -21,7 +21,8 @@ specta-util = { workspace = true, optional = true }
 tracing = { version = "0.1", optional = true }
 
 [features]
-default = ["ts-bindings", "contract-gen"]
+fnrpc-server = []
+default = ["ts-bindings", "contract-gen", "fnrpc-server"]
 tracing = ["dep:tracing"]
 ts-bindings = []
 # specta type reflection + TS/Rust/JSON Schema contract generation.

@@ -138,13 +138,16 @@ ws.on_upgrade(move |socket| async move {
 
 ### 4. Call from Rust (primary)
 
-Import the **server's function definition** in the client crate — no generated bindings, no token types. The client crate depends on the server crate and enables the `fnrpc-client` feature on it; the same `#[rpc_query]` declaration then compiles to a typed RPC call on the client side:
+Import the **server's function definition** in the client crate — no generated bindings, no token types. Like Dioxus server functions, the default is the client stub: any crate that imports the function gets a typed RPC call. The server crate explicitly enables `fnrpc-server` to run the real function body:
 
 ```toml
-# Client's Cargo.toml — depend on the crate that defines the procedures,
-# and switch its functions into client mode:
+# Server crate Cargo.toml — opt into running procedure bodies:
+[features]
+fnrpc-server = []
+
+# Client crate Cargo.toml — just depend on the server API crate; no feature needed:
 [dependencies]
-my-api = { path = "../my-api", features = ["fnrpc-client"] }
+my-api = { path = "../my-api" }
 ```
 
 ```rust
@@ -154,12 +157,12 @@ pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
-// Client crate — import the server's definition and call it directly:
+// Client crate — import and call directly; the body is a typed RPC stub:
 use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
 
-This works for any Rust client (native, Tauri desktop, wasm) — the `fnrpc-client` feature is enabled manually, not inferred from the target. The macro swaps the function body for a call to `__fnrpc_client_call` (see `fnrpc-client` for transport setup).
+The client calls `__fnrpc_client_call` (set the transport via `fnrpc_client::set_raw_transport`). Works for any Rust client (native, Tauri desktop, wasm) — no wasm target detection required. See [`examples/same-name-poc`](./examples/same-name-poc) for a runnable two-mode demo.
 
 The macro's client branch calls `__fnrpc_client_call(key, method, input)`; `fnrpc-client` provides the glue. Install a custom transport (Tauri IPC, WebSocket, in-process mock) with `fnrpc_client::set_raw_transport(...)` before the first call — the default is `http::HttpTransport`. For the envelope wire format, `fnrpc_codec_envelope_client::decode` reverses `{ json, meta }`. See [`examples/same-name-poc`](./examples/same-name-poc) for a self-contained setup. The same Rust function signature is the server handler and the client call — this is fnrpc's core idea.
 

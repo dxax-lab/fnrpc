@@ -308,10 +308,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     let wrapper = quote! {
         #[allow(clippy::unused_async)]
         #fn_vis fn #fn_name #generics (#inputs) #output {
-            #[cfg(not(feature = "fnrpc-client"))]
+            #[cfg(feature = "fnrpc-server")]
             { #server_call }
 
-            #[cfg(feature = "fnrpc-client")]
+            #[cfg(not(feature = "fnrpc-server"))]
             { #client_bind __fnrpc_client_call(stringify!(#fn_name), "POST", input) }
         }
     };
@@ -321,8 +321,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             #impl_fn
 
             #[allow(non_camel_case_types, dead_code)]
+            #[cfg(feature = "fnrpc-server")]
             #fn_vis struct #struct_name;
 
+            #[cfg(feature = "fnrpc-server")]
             impl fnrpc::handler::RpcSubscribe<#ctx_ty> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
@@ -338,6 +340,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             }
 
             #wrapper
+            #[cfg(feature = "fnrpc-server")]
             #registration
         }
     } else {
@@ -345,8 +348,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             #impl_fn
 
             #[allow(non_camel_case_types, dead_code)]
+            #[cfg(feature = "fnrpc-server")]
             #fn_vis struct #struct_name;
 
+            #[cfg(feature = "fnrpc-server")]
             impl<T: Send + Sync + 'static> fnrpc::handler::RpcSubscribe<T> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
@@ -361,6 +366,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 }
             }
 
+            #[cfg(feature = "fnrpc-server")]
             fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
                 let builder = builder
                     .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
@@ -368,6 +374,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 builder.register_subscribe_in_place(#struct_name);
             }
 
+            #[cfg(feature = "fnrpc-server")]
             #[allow(non_upper_case_globals)]
             const #reg_ident: fnrpc::registry::RpcRegistration =
                 fnrpc::registry::RpcRegistration::new(
@@ -380,6 +387,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     #reg_fn_ident,
                 );
 
+            #[cfg(feature = "fnrpc-server")]
             fnrpc::inventory_submit! { #reg_ident }
 
             #wrapper

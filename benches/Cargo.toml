@@ -5,7 +5,8 @@ edition.workspace = true
 publish = false
 
 [features]
-default = ["fnrpc-variants"]
+fnrpc-server = []
+default = ["fnrpc-variants", "fnrpc-server"]
 fnrpc-variants = []
 xitca-web-plain = []
 axum-plain = []

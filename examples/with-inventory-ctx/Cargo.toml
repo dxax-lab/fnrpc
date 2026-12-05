@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 
 
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
 fnrpc-axum = { path = "../../crates/fnrpc-axum" }
