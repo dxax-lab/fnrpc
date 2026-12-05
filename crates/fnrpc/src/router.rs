@@ -14,7 +14,7 @@ use specta::Type;
 use xitca_router::Router;
 
 use crate::codec::{CodecPlugin, JsonCodecPlugin};
-use crate::codegen::{CodegenInput, CodegenPlugin};
+use crate::codegen::{ContractGenInput, ContractGenPlugin};
 use crate::error::RpcErr;
 use crate::gen_ts_client;
 use crate::handler::bytes_handler::BytesHandlerFn;
@@ -142,7 +142,7 @@ pub struct RpcRouter<Ctx: Send + Sync + 'static> {
     /// Shared specta type registry for codegen.
     pub(crate) types: specta::Types,
     /// Client code generators contributed by plugins.
-    pub(crate) codegen: Vec<Arc<dyn CodegenPlugin>>,
+    pub(crate) codegen: Vec<Arc<dyn ContractGenPlugin>>,
     /// Wire protocol name from the codec plugin, exposed to generators.
     pub protocol: &'static str,
 }
@@ -165,7 +165,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
     /// and is also registered as `"ts"` when a plugin enables it.
     pub fn generate_client(&self, name: &str) -> Option<String> {
         self.codegen.iter().find(|p| p.name() == name).map(|p| {
-            p.generate(&CodegenInput {
+            p.generate(&ContractGenInput {
                 procedures: &self.procedures,
                 types: &self.types,
                 protocol: self.protocol,
@@ -182,7 +182,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
             .map(|p| {
                 (
                     p.name(),
-                    p.generate(&CodegenInput {
+                    p.generate(&ContractGenInput {
                         procedures: &self.procedures,
                         types: &self.types,
                         protocol: self.protocol,
@@ -455,9 +455,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         self
     }
 
-    /// Register a client code generator (e.g. `TsCodegenPlugin`,
-    /// `RustCodegenPlugin`). Multiple backends can be registered on one router.
-    pub fn codegen<P: CodegenPlugin>(mut self, plugin: P) -> Self {
+    /// Register a client code generator (e.g. `TsContractGenPlugin`,
+    /// `RustContractGenPlugin`). Multiple backends can be registered on one router.
+    pub fn codegen<P: ContractGenPlugin>(mut self, plugin: P) -> Self {
         self.plugin_context.codegen(plugin);
         self
     }

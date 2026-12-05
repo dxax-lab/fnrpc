@@ -7,7 +7,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use fnrpc::codec::CodecPlugin;
-use fnrpc::codegen::{RustCodegenPlugin, TsCodegenPlugin};
+use fnrpc::codegen::{RustContractGenPlugin, TsContractGenPlugin};
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{CallResult, HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use fnrpc::direct::RpcSubscribeDirect;
@@ -163,8 +163,8 @@ fn multiple_codegen_plugins_and_order() {
     let router = RpcRouterBuilder::<()>::new()
         .plugin(LoggingPlugin(log.clone(), "first", &[]))
         .plugin(LoggingPlugin(log.clone(), "second", &["first"]))
-        .codegen(TsCodegenPlugin)
-        .codegen(RustCodegenPlugin)
+        .codegen(TsContractGenPlugin)
+        .codegen(RustContractGenPlugin)
         .route_fn(__fnrpc_token_echo)
         .build();
 
@@ -207,7 +207,7 @@ impl OrderablePlugin for MiddlewarePlugin {
 
 impl RpcPlugin<()> for MiddlewarePlugin {
     fn init(&self, ctx: &mut fnrpc::plugin::PluginContext<()>) {
-        ctx.codegen(RustCodegenPlugin);
+        ctx.codegen(RustContractGenPlugin);
         ctx.layer(
             fnrpc::middlewares::hook::HookLayer::new()
                 .before(|_ctx, _path, input, _is_get| Ok(input)),

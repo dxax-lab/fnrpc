@@ -13,7 +13,7 @@
 //!   `bind` method is monomorphized per handler at `route_fn` time, so a custom
 //!   protocol (protobuf, gRPC, CBOR, …) costs nothing at request time. Selected
 //!   with [`RpcRouterBuilder::codec`](crate::router::RpcRouterBuilder::codec).
-//! - [`CodegenPlugin`](crate::codegen::CodegenPlugin) — generates a client in a
+//! - [`ContractGenPlugin`](crate::codegen::ContractGenPlugin) — generates a client in a
 //!   target language. Object-safe, so several can be registered at once
 //!   (TypeScript, Rust, Python, …). Selected with
 //!   [`RpcRouterBuilder::plugin`](crate::router::RpcRouterBuilder::plugin) and
@@ -21,7 +21,7 @@
 
 use std::sync::Arc;
 
-use crate::codegen::CodegenPlugin;
+use crate::codegen::ContractGenPlugin;
 
 /// A plugin that can be ordered relative to other plugins by name.
 ///
@@ -96,7 +96,7 @@ pub fn sort_plugins<T: OrderablePlugin>(plugins: &[T]) -> Vec<usize> {
 pub struct PluginContext<Ctx: Send + Sync + 'static> {
     /// Client code generators. Empty means "no codegen" — the default TS
     /// generator is only used when no plugins are registered at all.
-    pub codegen: Vec<Arc<dyn CodegenPlugin>>,
+    pub codegen: Vec<Arc<dyn ContractGenPlugin>>,
     /// Middleware layers contributed by plugins, applied LIFO like
     /// [`layer`](crate::router::RpcRouterBuilder::layer).
     pub(crate) middleware: Vec<
@@ -113,7 +113,7 @@ pub struct PluginContext<Ctx: Send + Sync + 'static> {
 
 impl<Ctx: Send + Sync + 'static> PluginContext<Ctx> {
     /// Register a client code generator.
-    pub fn codegen<P: CodegenPlugin>(&mut self, plugin: P) {
+    pub fn codegen<P: ContractGenPlugin>(&mut self, plugin: P) {
         self.codegen.push(Arc::new(plugin));
     }
 
