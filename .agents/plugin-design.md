@@ -423,3 +423,26 @@ could stay under 0.5µs.
 
 Conclusion: adding a message-semantics layer (for gRPC trailers/status etc.)
 has a real but small cost if payloads stay typed; avoid a Value middle step.
+
+
+### We already have RPC message semantics (2026-12-05, correction)
+
+fnrpc does NOT need a new message-semantics layer: it already has one,
+transport-neutral:
+
+- `RpcErr { name, code, message, data }` — error semantics independent of HTTP
+- `RpcOutput { data: Cow<[u8]>, http: Option<HttpInfo> }` — payload separated
+  from transport-specific extras (status/headers); tauri/SSE use None
+- `CallResult { Once(Future), Stream }` — streaming semantics
+- SSE `data: ...\n\n` event framing
+
+This mirrors xitca's `Service<Req>` design: the core is transport-neutral,
+and each transport adapter (fnrpc-web / axum / tauri / ws) maps the protocol
+into these types. xitca handlers do not know HTTP either — `handler_service`
+wraps an async fn into `Service<Req>`, and `HttpServiceBuilder` adapts the
+protocol.
+
+Therefore gRPC does not need a new core layer: map gRPC path to procedure
+key (already have), `grpc-status` trailer to `RpcErr.code`, and message
+framing + protobuf to a codec plugin. The adapter lives in the transport
+layer, not the core.
