@@ -1,0 +1,200 @@
+//! Rust WebSocket client for fnrpc procedures.
+//!
+//! One connection multiplexes calls by id. Reconnect is handled by a
+//! [`RetryPolicy`]: when the socket drops, in-flight calls fail with a
+//! transport error and the client reconnects before accepting new calls.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
+use futures::{SinkExt, StreamExt};
+use tokio::net::TcpStream;
+use tokio::sync::{mpsc, oneshot};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite};
+
+type Socket = tokio_tungstenite::WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+/// How to retry a broken WebSocket connection.
+#[derive(Debug, Clone)]
+pub enum RetryPolicy {
+    /// Never reconnect; calls after a drop fail.
+    Never,
+    /// Reconnect up to `max` times with a fixed delay.
+    Fixed { max: usize, delay: Duration },
+    /// Reconnect up to `max` times with exponential backoff.
+    Exponential {
+        max: usize,
+        base: Duration,
+        cap: Duration,
+    },
+}
+
+impl Default for RetryPolicy {
+    fn default() -> Self {
+        Self::Fixed {
+            max: 3,
+            delay: Duration::from_millis(200),
+        }
+    }
+}
+
+impl RetryPolicy {
+    pub fn delay(&self, attempt: usize) -> Option<Duration> {
+        match self {
+            Self::Never => None,
+            Self::Fixed { max, delay } if attempt < *max => Some(*delay),
+            Self::Fixed { .. } => None,
+            Self::Exponential { max, base, cap } if attempt < *max => {
+                Some(base.saturating_mul(1u32 << attempt.min(10)).min(*cap))
+            }
+            Self::Exponential { .. } => None,
+        }
+    }
+}
+
+/// A connected fnrpc WebSocket client.
+pub struct WsClient {
+    url: String,
+    policy: RetryPolicy,
+    tx: mpsc::UnboundedSender<Outgoing>,
+    next_id: Arc<std::sync::atomic::AtomicU64>,
+}
+
+struct Outgoing {
+    frame: WsRequest,
+    reply: Option<oneshot::Sender<Result<WsResponse, String>>>,
+}
+
+impl WsClient {
+    /// Connect to `url` and start the driver task.
+    pub async fn connect(url: impl Into<String>) -> Result<Self, String> {
+        Self::connect_with(url, RetryPolicy::default()).await
+    }
+
+    /// Connect with a custom retry policy.
+    pub async fn connect_with(url: impl Into<String>, policy: RetryPolicy) -> Result<Self, String> {
+        let url = url.into();
+        let (socket, _) = connect_async(&url).await.map_err(|e| e.to_string())?;
+        let (tx, rx) = mpsc::unbounded_channel::<Outgoing>();
+        tokio::spawn(driver(url.clone(), policy.clone(), socket, rx));
+        Ok(Self {
+            url,
+            policy,
+            tx,
+            next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+        })
+    }
+
+    fn id(&self) -> u64 {
+        self.next_id
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Call a procedure and await its single response.
+    pub async fn call(&self, path: impl Into<String>, input: &str) -> Result<WsResponse, String> {
+        self.call_frame(WsRequest {
+            id: self.id(),
+            path: path.into(),
+            input: input.to_owned(),
+            ..Default::default()
+        })
+        .await
+    }
+
+    async fn call_frame(&self, frame: WsRequest) -> Result<WsResponse, String> {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        self.tx
+            .send(Outgoing {
+                frame,
+                reply: Some(reply_tx),
+            })
+            .map_err(|_| "ws client driver stopped".to_string())?;
+        reply_rx.await.map_err(|_| "ws call dropped".to_string())?
+    }
+
+    /// Send a heartbeat ping and await the pong.
+    pub async fn ping(&self, nonce: u64) -> Result<(), String> {
+        let resp = self.call_frame(WsRequest::ping(nonce)).await?;
+        match resp.kind {
+            WsResponseKind::Pong { nonce: n } if n == nonce => Ok(()),
+            _ => Err("unexpected pong".into()),
+        }
+    }
+
+    /// The retry policy in use.
+    pub fn policy(&self) -> &RetryPolicy {
+        &self.policy
+    }
+    /// The server URL.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+}
+
+fn fail_one(
+    waiting: &mut HashMap<u64, oneshot::Sender<Result<WsResponse, String>>>,
+    id: u64,
+    err: String,
+) {
+    if let Some(reply) = waiting.remove(&id) {
+        let _ = reply.send(Err(err));
+    }
+}
+
+/// Drive one socket: send outgoing frames, route responses to waiting calls.
+async fn driver(
+    url: String,
+    policy: RetryPolicy,
+    mut socket: Socket,
+    mut rx: mpsc::UnboundedReceiver<Outgoing>,
+) {
+    let mut waiting: HashMap<u64, oneshot::Sender<Result<WsResponse, String>>> = HashMap::new();
+    let mut attempt = 0usize;
+
+    loop {
+        tokio::select! {
+            outgoing = rx.recv() => {
+                let Some(outgoing) = outgoing else { break; };
+                if let Some(reply) = outgoing.reply {
+                    waiting.insert(outgoing.frame.id, reply);
+                }
+                let bytes = match serde_json::to_vec(&outgoing.frame) {
+                    Ok(b) => b,
+                    Err(e) => { fail_one(&mut waiting, outgoing.frame.id, e.to_string()); continue; }
+                };
+                if socket.send(Message::Binary(bytes.into())).await.is_err() { break; }
+            }
+            msg = socket.next() => {
+                let Some(msg) = msg else { break; };
+                let bytes = match msg {
+                    Ok(Message::Binary(b)) => b.to_vec(),
+                    Ok(Message::Text(t)) => t.as_bytes().to_vec(),
+                    Ok(_) => continue,
+                    Err(_) => break,
+                };
+                if let Ok(resp) = WsResponse::from_bytes(&bytes) {
+                    if let Some(reply) = waiting.remove(&resp.id) {
+                        let _ = reply.send(Ok(resp));
+                    }
+                }
+            }
+        }
+    }
+
+    // Socket dropped: fail all in-flight calls, then try to reconnect.
+    for (_, reply) in waiting.drain() {
+        let _ = reply.send(Err("socket closed".into()));
+    }
+
+    while let Some(delay) = policy.delay(attempt) {
+        attempt += 1;
+        tokio::time::sleep(delay).await;
+        if let Ok((new_socket, _)) = connect_async(&url).await {
+            attempt = 0;
+            return Box::pin(driver(url, policy, new_socket, rx)).await;
+        }
+    }
+}
