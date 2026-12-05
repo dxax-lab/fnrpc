@@ -505,3 +505,16 @@ adapter maps it to `grpc-status` trailers (future work).
 Verified: a `#[rpc_query] HelloRequest -> HelloRequest` handler registered via
 `route_grpc` and dispatched with a framed protobuf message round-trips
 correctly. Full suite and dhat (845B/6blks) pass.
+
+
+### serde_json in core: RpcFnExt is JSON-specific (2026-12-05)
+
+`serde_json::from_slice`/`to_vec` appear in core's `RpcFnExt::call*` helpers
+(handler/mod.rs:101 etc). These are direct-call helpers for tests and
+in-process use, NOT the router dispatch path (which goes through codec
+plugins). They hardcode JSON and include BigInt schema reflection.
+
+gRPC handlers registered via route_grpc dispatch through GrpcHandler (prost),
+never through RpcFnExt, so gRPC wire behavior is correct. But RpcFnExt's
+generic name is misleading — it is effectively the JSON codec's direct-call
+helper. Consider renaming/moving to codec module.
