@@ -14,7 +14,8 @@ use helloworld::{HelloReply, HelloRequest};
 
 fnrpc::define_ctx!();
 
-#[fnrpc::rpc_query("post", "helloworld.Greeter/SayHello")]
+// gRPC uses a standard method path, so specify it by name; method defaults to GET.
+#[fnrpc::rpc_query(path = "helloworld.Greeter/SayHello")]
 async fn say_hello(input: HelloRequest) -> HelloReply {
     HelloReply {
         message: format!("Hello, {}!", input.name),

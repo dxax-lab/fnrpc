@@ -8,7 +8,7 @@
 fnrpc::define_ctx!();
 
 // One declaration. Client imports it and calls it; server runs the body.
-#[fnrpc::rpc_query("get", "greet")]
+#[fnrpc::rpc_query]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

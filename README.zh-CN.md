@@ -53,6 +53,8 @@ fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpda
 }
 ```
 
+`method` 和 `path` 都是可选的：`method` 对 `#[rpc_query]` 默认 GET、`#[rpc_mutate]` 默认 POST；`path` 默认等于函数名。需要覆盖时用命名参数，例如 `#[rpc_query(path = "users.get")]` 或 `#[rpc_mutate("post")]`。
+
 `#[query]` 默认 GET（input 来自 `?input=<json>`），`#[mutate]` 使用 POST。订阅在 HTTP 上以 SSE 提供，在 WS 上以多路复用帧提供。
 
 ### 2. 构建路由
@@ -148,7 +150,7 @@ my-api = { path = "../my-api" }
 
 ```rust
 // my-api/src/lib.rs —— 一份定义，两端共用：
-#[fnrpc::rpc_query("get", "greet")]
+#[fnrpc::rpc_query]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

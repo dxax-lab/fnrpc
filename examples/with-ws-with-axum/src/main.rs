@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 fnrpc::define_ctx!();
 
-#[fnrpc::rpc_query("post", "greet")]
+#[fnrpc::rpc_query]
 async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

@@ -22,12 +22,28 @@ impl Parse for RpcFnAttr {
         let mut path = None;
         let mut extract = Vec::new();
 
-        // Optional leading string literals: method, then path.
-        if input.peek(LitStr) {
-            method = Some(input.parse::<LitStr>()?.value());
-            if input.peek(syn::Token![,]) && input.peek2(LitStr) {
+        // Optional named arguments: `method = "..."`, `path = "..."`.
+        // Also accept the legacy positional form: method, then path.
+        while !input.is_empty() {
+            if input.peek(syn::Ident) && input.fork().parse::<syn::Ident>().map(|i| i == "method" || i == "path").unwrap_or(false) {
+                let key: syn::Ident = input.parse()?;
+                input.parse::<syn::Token![=]>()?;
+                let val = input.parse::<LitStr>()?.value();
+                if key == "method" { method = Some(val); } else { path = Some(val); }
+            } else if input.peek(LitStr) && method.is_none() && path.is_none() {
+                // Legacy positional form: first string is method.
+                method = Some(input.parse::<LitStr>()?.value());
+                if input.peek(syn::Token![,]) && input.peek2(LitStr) {
+                    let _: syn::Token![,] = input.parse()?;
+                    path = Some(input.parse::<LitStr>()?.value());
+                }
+            } else {
+                break;
+            }
+            if input.peek(syn::Token![,]) {
                 let _: syn::Token![,] = input.parse()?;
-                path = Some(input.parse::<LitStr>()?.value());
+            } else {
+                break;
             }
         }
 

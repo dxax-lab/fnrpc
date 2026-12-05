@@ -54,6 +54,8 @@ fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpda
 }
 ```
 
+Both `method` and `path` are optional: `method` defaults to GET for `#[rpc_query]` / POST for `#[rpc_mutate]`, and `path` defaults to the function name. Override either with named arguments, e.g. `#[rpc_query(path = "users.get")]` or `#[rpc_mutate("post")]`.
+
 `#[query]` defaults to GET (input from `?input=<json>`); `#[mutate]` uses POST. Subscriptions are served as SSE over HTTP or as multiplexed frames over WS.
 
 ### 2. Build a router
@@ -152,7 +154,7 @@ my-api = { path = "../my-api" }
 
 ```rust
 // my-api/src/lib.rs — one definition, shared by both sides:
-#[fnrpc::rpc_query("get", "greet")]
+#[fnrpc::rpc_query]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

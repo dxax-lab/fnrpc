@@ -17,12 +17,22 @@ impl Parse for RpcSubscribeAttr {
         let mut method = None;
         let mut key = None;
 
-        if !input.is_empty() {
-            method = Some(input.parse::<LitStr>()?.value());
-            if input.peek(syn::Token![,]) {
-                let _: syn::Token![,] = input.parse()?;
-                key = Some(input.parse::<LitStr>()?.value());
-            }
+        while !input.is_empty() {
+            if input.peek(syn::Ident) {
+                let ident: syn::Ident = input.parse()?;
+                input.parse::<syn::Token![=]>()?;
+                let val = input.parse::<LitStr>()?.value();
+                if ident == "method" { method = Some(val); }
+                else if ident == "path" || ident == "key" { key = Some(val); }
+                else { return Err(syn::Error::new_spanned(ident, "expected method or path")); }
+            } else if input.peek(LitStr) && method.is_none() && key.is_none() {
+                method = Some(input.parse::<LitStr>()?.value());
+                if input.peek(syn::Token![,]) && input.peek2(LitStr) {
+                    let _: syn::Token![,] = input.parse()?;
+                    key = Some(input.parse::<LitStr>()?.value());
+                }
+            } else { break; }
+            if input.peek(syn::Token![,]) { let _: syn::Token![,] = input.parse()?; } else { break; }
         }
 
         Ok(RpcSubscribeAttr { method, key })
