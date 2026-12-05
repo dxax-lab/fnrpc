@@ -321,3 +321,30 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
         Err(e) => e.to_compile_error().into(),
     }
 }
+
+/// Build an `RpcRouter<Ctx>` from all compile-time registered procedures.
+///
+/// ```ignore
+/// // No context:
+/// let router = fnrpc::router!();
+/// // With a context type:
+/// let router = fnrpc::router!(MyCtx);
+/// ```
+///
+/// Equivalent to `RpcRouterBuilder::<Ctx>::new().build_from_registry()` but
+/// shorter. The Ctx type is written once, at the call site.
+#[proc_macro]
+pub fn router(input: TokenStream) -> TokenStream {
+    let ctx: syn::Type = if input.is_empty() {
+        syn::parse_quote! { () }
+    } else {
+        match syn::parse::<syn::Type>(input) {
+            Ok(t) => t,
+            Err(e) => return e.to_compile_error().into(),
+        }
+    };
+    quote::quote! {
+        fnrpc::router::RpcRouterBuilder::<#ctx>::new().build_from_registry()
+    }
+    .into()
+}

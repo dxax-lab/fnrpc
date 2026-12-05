@@ -20,7 +20,7 @@ fn auto_stream(input: u32) -> impl futures::Stream<Item = u32> {
 
 #[tokio::test]
 async fn inventory_discovers_all_auto_registered_procedures() {
-    let router = RpcRouterBuilder::<()>::new().build_from_registry();
+    let router = fnrpc::router!();
 
     // All three procedures from this test crate are in the registry.
     let keys: Vec<_> = router.procedures().iter().map(|p| p.key).collect();
@@ -72,7 +72,7 @@ async fn ctx_echo(ctx: &MyCtx, input: String) -> String {
 
 #[tokio::test]
 async fn ctx_bound_handlers_auto_register_into_matching_router() {
-    let router = RpcRouterBuilder::<MyCtx>::new().build_from_registry();
+    let router = fnrpc::router!(MyCtx);
     let keys: Vec<_> = router.procedures().iter().map(|p| p.key).collect();
     assert!(keys.contains(&"ctx_echo"), "keys: {keys:?}");
 
@@ -86,7 +86,7 @@ async fn ctx_bound_handlers_auto_register_into_matching_router() {
 
 #[tokio::test]
 async fn unit_router_does_not_pick_up_ctx_bound_handlers() {
-    let router = RpcRouterBuilder::<()>::new().build_from_registry();
+    let router = fnrpc::router!();
     let keys: Vec<_> = router.procedures().iter().map(|p| p.key).collect();
     assert!(
         !keys.contains(&"ctx_echo"),
