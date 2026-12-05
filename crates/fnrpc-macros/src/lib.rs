@@ -7,6 +7,7 @@ mod bytes_handler;
 mod func;
 mod raw_handler;
 mod state;
+mod params;
 mod subscribe;
 
 use proc_macro::TokenStream;

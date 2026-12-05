@@ -10,7 +10,7 @@ fnrpc::define_ctx!(MyCtx);
 use std::sync::Arc;
 
 use axum::{Router, routing::get};
-use fnrpc::state::{self, StateRef};
+use fnrpc::state::{StateOwn, StateRef};
 use fnrpc_axum::{FnrpcState, handle};
 
 /// The application context: shared state + per-request data.
@@ -29,10 +29,9 @@ async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
-// 3. A handler that needs state: take &MyCtx, extract typed fields inside.
+// 3. A handler that needs state: StateRef extractor as a direct parameter.
 #[fnrpc::rpc_query]
-async fn db_info(ctx: &MyCtx) -> String {
-    let StateRef(db) = state::state_ref::<_, Arc<String>>(ctx);
+async fn db_info(StateOwn(db): StateOwn<Arc<String>>) -> String {
     format!("db={db}")
 }
 

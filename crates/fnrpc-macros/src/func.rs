@@ -1,8 +1,9 @@
+use crate::params::{ParamKind, classify, extractor_bindings};
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{
-    FnArg, GenericArgument, ItemFn, LitStr, PathArguments, ReturnType, Type, TypeReference,
-    parse::Parse, parse::ParseStream, parse_macro_input,
+    FnArg, GenericArgument, ItemFn, LitStr, PathArguments, ReturnType, Type, parse::Parse,
+    parse::ParseStream, parse_macro_input,
 };
 
 struct RpcFnAttr {
@@ -53,25 +54,52 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     });
     let path_str = rpc_attr.path.unwrap_or_else(|| fn_name.to_string());
 
-    // --- Analyse parameters: infer Ctx from first param type ---
+    // --- Classify parameters: special extractors vs wire input ---
     let params: Vec<&FnArg> = impl_fn.sig.inputs.iter().collect();
+    let classified: Vec<(&FnArg, ParamKind)> =
+        params.iter().copied().map(|p| (p, classify(p))).collect();
 
-    let (has_ctx, ctx_ty) = if let Some(FnArg::Typed(pat)) = params.first() {
-        if let Type::Reference(TypeReference { elem, .. }) = pat.ty.as_ref() {
-            (true, quote! { #elem })
-        } else {
-            (false, quote! { () })
-        }
-    } else {
-        (false, quote! { () })
-    };
+    // Context type comes from the first `&Ctx` extractor, or the global alias.
+    let ctx_ty: proc_macro2::TokenStream = classified
+        .iter()
+        .find_map(|(_, kind)| match kind {
+            ParamKind::Ctx => {
+                if let FnArg::Typed(pat) = params.first().unwrap() {
+                    if let Type::Reference(r) = &*pat.ty {
+                        let elem = &r.elem;
+                        return Some(quote! { #elem });
+                    }
+                }
+                None
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| quote! { crate::__FnrpcCtx });
+    let has_ctx = classified.iter().any(|(_, k)| {
+        matches!(
+            k,
+            ParamKind::Ctx | ParamKind::StateRef(_) | ParamKind::StateOwn(_)
+        )
+    });
 
-    // Collect non-context parameters
-    let input_params: Vec<&FnArg> = if has_ctx {
-        params.iter().copied().skip(1).collect()
-    } else {
-        params.iter().copied().collect()
-    };
+    // Input params are all non-special parameters, in original order.
+    let input_params: Vec<&FnArg> = classified
+        .iter()
+        .filter(|(_, k)| matches!(k, ParamKind::Input))
+        .map(|(p, _)| *p)
+        .collect();
+    // Binding statements for extractor params (&Ctx, StateRef, StateOwn).
+    let extractor_stmts = extractor_bindings(classified.iter().map(|(p, k)| {
+        (
+            *p,
+            match k {
+                ParamKind::Ctx => ParamKind::Ctx,
+                ParamKind::StateRef(t) => ParamKind::StateRef(t.clone()),
+                ParamKind::StateOwn(t) => ParamKind::StateOwn(t.clone()),
+                ParamKind::Input => ParamKind::Input,
+            },
+        )
+    }));
 
     // --- Extract output type (auto-wrap non-Result in Ok) ---
     let (output_ty, is_result_return, is_rpc_err) = match &input_fn.sig.output {
@@ -104,30 +132,44 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     let is_async = input_fn.sig.asyncness.is_some();
 
     // --- Build the call expression to the renamed impl function ---
-    let call = if input_params.is_empty() {
-        if has_ctx {
-            quote! { #impl_fn_name(ctx) }
-        } else {
-            quote! { #impl_fn_name() }
-        }
-    } else if input_params.len() == 1 {
-        if has_ctx {
-            quote! { #impl_fn_name(ctx, input) }
-        } else {
-            quote! { #impl_fn_name(input) }
-        }
-    } else {
+    // Rebuild the call: pass original params in order. Extractor params are
+    // bound first; input params are read from the tuple `input`.
+    // All params are referenced by their original names in the call;
+    // extractor names are bound by extractor_stmts, input names are bound
+    // by the destructure statements below.
+    let call_args: Vec<proc_macro2::TokenStream> = classified
+        .iter()
+        .map(|(p, _)| {
+            let pat = match p {
+                FnArg::Typed(p) => p,
+                FnArg::Receiver(_) => unreachable!(),
+            };
+            let name = &pat.pat;
+            quote! { #name }
+        })
+        .collect();
+    let call = quote! { #impl_fn_name(#(#call_args),*) };
+    // Bind extractors before the call; destructure a multi-param input once.
+    let call = if input_params.len() > 1 {
         let destructure: Vec<_> = (0..input_params.len())
             .map(|i| {
+                let name = match input_params[i] {
+                    FnArg::Typed(p) => &p.pat,
+                    FnArg::Receiver(_) => unreachable!(),
+                };
                 let idx = syn::Index::from(i);
-                quote! { input.#idx }
+                quote! { let #name = input.#idx; }
             })
             .collect();
-        if has_ctx {
-            quote! { #impl_fn_name(ctx, #(#destructure),*) }
-        } else {
-            quote! { #impl_fn_name(#(#destructure),*) }
-        }
+        quote! { { #(#extractor_stmts)* #(#destructure)* #call } }
+    } else if input_params.len() == 1 {
+        let name = match input_params[0] {
+            FnArg::Typed(p) => &p.pat,
+            FnArg::Receiver(_) => unreachable!(),
+        };
+        quote! { { #(#extractor_stmts)* let #name = input; #call } }
+    } else {
+        quote! { { #(#extractor_stmts)* #call } }
     };
 
     // For async functions, the call returns a future that needs to be awaited
