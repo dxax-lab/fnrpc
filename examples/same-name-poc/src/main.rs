@@ -6,15 +6,53 @@ pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
-// Client-mode stub: the macro's generated client branch calls this.
+// ── Client-side plugins (feature "client") ──────────────────────────
+// Codec and transport are TWO separate things, both explicitly chosen here.
 #[cfg(feature = "client")]
-async fn __fnrpc_client_call<Token, Out>(key: &str, input: impl std::fmt::Debug) -> Out
-where
-    Out: From<&'static str>,
-{
-    assert_eq!(key, "greet");
-    let _ = (std::any::type_name::<Token>(), input);
-    "REMOTE".into()
+mod client_plugins {
+    /// Wire codec: bare JSON or envelope — explicit, never auto-detected.
+    pub trait Codec {
+        fn encode<T: serde::Serialize>(value: &T) -> String;
+        fn decode<T: serde::de::DeserializeOwned>(s: &str) -> T;
+    }
+    pub struct BareJson;
+    impl Codec for BareJson {
+        fn encode<T: serde::Serialize>(value: &T) -> String {
+            serde_json::to_string(value).unwrap()
+        }
+        fn decode<T: serde::de::DeserializeOwned>(s: &str) -> T {
+            serde_json::from_str(s).unwrap()
+        }
+    }
+
+    /// Transport: where/how bytes travel — independent of codec.
+    pub trait Transport {
+        fn send(key: &str, body: String) -> String;
+    }
+    pub struct MockHttp;
+    impl Transport for MockHttp {
+        fn send(key: &str, body: String) -> String {
+            assert_eq!(key, "greet");
+            // A real transport would hit the network; this just echoes.
+            format!("\"REMOTE:{}\"", body.trim_matches('"'))
+        }
+    }
+
+    pub type ActiveCodec = BareJson;
+    pub type ActiveTransport = MockHttp;
+
+    /// Entry point the macro's client branch calls. Explicit codec + transport.
+    pub async fn call(key: &str, input: impl serde::Serialize) -> String {
+        use serde::de::DeserializeOwned;
+        let body = <ActiveCodec as Codec>::encode(&input);
+        let response = <ActiveTransport as Transport>::send(key, body);
+        <ActiveCodec as Codec>::decode::<String>(&response)
+    }
+}
+
+#[cfg(feature = "client")]
+async fn __fnrpc_client_call(key: &str, input: impl serde::Serialize) -> String {
+    client_plugins::call(key, input).await
 }
 
 #[tokio::main]
@@ -24,7 +62,7 @@ async fn main() {
     assert_eq!(
         result,
         if cfg!(feature = "client") {
-            "REMOTE"
+            "REMOTE:world"
         } else {
             "Hello, world!"
         }

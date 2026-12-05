@@ -56,10 +56,9 @@ on the server. Codecs are **plugins** on both sides, passed explicitly to the
 transport. The default `BareCodecPlugin` is pure identity — the default client
 bundle contains no envelope logic at all (`serialize`/`deserialize` live only
 in `src/plugins/envelope-serializer.ts`, imported solely by
-`EnvelopeCodecPlugin`). Codegen emits `__protocol` (the server codec name)
-into `bindings.ts`; passing it as
-`fetchTransport({ url, protocol: __protocol, plugin: EnvelopeCodecPlugin })`
-makes a mismatch throw at startup.
+`EnvelopeCodecPlugin`). Codegen does NOT emit a codec name — TS clients
+must explicitly pass their plugin, never auto-detect or derive it from a
+generated constant.
 
 `RpcFnExt` (`call` / `call_value` / `call_bytes`) remains for direct calls and
 subscriptions; dispatch no longer goes through it, it goes through the codec.
@@ -248,10 +247,11 @@ via `IntoRequest` impls (`Json<T>` → HTTP JSON, `Form<T>`, `MultipartFormData`
 `Streaming<T>`, websocket, etc.). `ClientRequest` is a transport-neutral
 request description (url/headers/method/extensions).
 
-`crates/fnrpc-rust-client` (PoC) proves fnrpc can do the same typed call
-without codegen: a `#[rpc_query]` handler generates a zero-sized token struct
-named after the function, carrying `Input`/`Output`/`KEY`/`METHOD` via
-`RpcFn`. `call::<H, T>(input)` uses that type information to serialize the
+`crates/fnrpc-rust-client` (PoC) proves fnrpc can do typed calls without
+codegen: a `#[rpc_query]` handler generates a zero-sized token struct named
+after the function, carrying `Input`/`Output`/`KEY`/`METHOD` via `RpcFn`.
+NOTE: this token approach was superseded by the same-named function PoC below
+(no token; the client depends on the server crate). `call::<H, T>(input)` uses that type information to serialize the
 input and deserialize the output — no generated bindings, same Rust types on
 both sides. Transport is a compile-time type parameter (`Transport` trait),
 modeled after Dioxus `IntoRequest` rather than a runtime config object.
@@ -280,14 +280,22 @@ pub async fn greet(name: String) -> String { format!("Hello, {name}!") }
 
 Generates one `pub async fn greet` whose body has two cfg'd blocks:
 `#[cfg(not(feature="client"))]` runs the original body; `#[cfg(feature="client")]`
-calls `__fnrpc_client_call::<token, _>(key, input)` (placeholder — wire to
-fnrpc-rust-client / transport). The same call `greet("world").await` returns
-"Hello, world!" in the server build and "REMOTE" in the client build; verified
-by `examples/same-name-poc` (run with/without `--features client`).
+calls `__fnrpc_client_call(key, input)`. The same call `greet("world").await`
+returns "Hello, world!" in the server build and "REMOTE:world" in the client
+build; verified by `examples/same-name-poc` (with/without `--features client`).
 
-Key detail: the generated type token must NOT be named `greet` — a unit
-struct `struct greet;` occupies the value namespace and collides with
-`fn greet`. It is named `__fnrpc_token_greet` instead.
+Dioxus solves the name-collision question by not generating a type token at
+all — it deprecated its old generated struct ("the function itself is used
+directly"). fnrpc's PoC was revised to match: no token. The client branch
+binds arguments into one `input` and delegates to the client crate.
 
-Not yet done: wire the client branch to fnrpc-rust-client's typed call and
-codec plugins, and make the transport selectable per Dioxus `IntoRequest`.
+Design rules confirmed with the user:
+- The Rust client DEPENDS ON the server crate; the same function is imported
+  and switches behavior by feature. No codegen needed for Rust clients.
+- Codec plugin (bare/envelope wire format) and transport plugin
+  (HTTP/WS/Tauri) are SEPARATE concerns, both explicitly chosen by the client.
+- `__protocol` in TS bindings was WRONG and has been removed. Cross-language
+  clients (TS) must explicitly pass their codec plugin — never auto-detect,
+  never derive the plugin from a generated constant. TS `fetchTransport` no
+  longer accepts a `protocol` argument.
+

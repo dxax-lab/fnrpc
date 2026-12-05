@@ -28,14 +28,8 @@ function sleep(ms: number): Promise<void> {
  * const transport = fetchTransport({ url: "http://localhost:3000/fnrpc" });
  * ```
  */
-export const fetchTransport = (config: { url: string; plugin?: RpcCodecPlugin; protocol?: string }) => {
+export const fetchTransport = (config: { url: string; plugin?: RpcCodecPlugin }) => {
   const plugin = config.plugin ?? BareCodecPlugin;
-  if (config.protocol !== undefined && config.protocol !== plugin.name) {
-    throw new Error(
-      `fnrpc: codec mismatch — server protocol "${config.protocol}" but client plugin "${plugin.name}". ` +
-        `Register the matching client plugin (e.g. EnvelopeCodecPlugin for "json-envelope").`,
-    );
-  }
   return (
     path: string,
     input: unknown,

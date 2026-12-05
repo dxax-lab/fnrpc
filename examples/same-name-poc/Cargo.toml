@@ -11,3 +11,5 @@ client = []
 [dependencies]
 fnrpc-same-name = { path = "../../crates/fnrpc-same-name" }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

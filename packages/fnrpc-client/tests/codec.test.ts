@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  BareCodecPlugin,
-  EnvelopeCodecPlugin,
-  fetchTransport,
-} from "../src/index";
+import { BareCodecPlugin, EnvelopeCodecPlugin } from "../src/index";
 
 describe("paired codec plugins", () => {
   test("BareCodecPlugin is the identity and knows no envelope", () => {
@@ -26,15 +22,5 @@ describe("paired codec plugins", () => {
 
   test("EnvelopeCodecPlugin encodes BigInt fields as strings", () => {
     expect(EnvelopeCodecPlugin.encodeInput({ id: 1n })).toEqual({ id: "1" });
-  });
-
-  test("fetchTransport rejects a mismatched plugin name", () => {
-    expect(() =>
-      fetchTransport({ url: "http://x", protocol: "json-envelope" }),
-    ).toThrow(/mismatch/);
-    expect(() =>
-      fetchTransport({ url: "http://x", protocol: "json-envelope", plugin: EnvelopeCodecPlugin }),
-    ).not.toThrow();
-    expect(() => fetchTransport({ url: "http://x", protocol: "json" })).not.toThrow();
   });
 });

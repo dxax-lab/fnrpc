@@ -10,15 +10,14 @@ import {
   EnvelopeCodecPlugin,
 } from "../../../../packages/fnrpc-client/src";
 import type { Procedures } from "./bindings";
-import { __procedureMeta, __protocol } from "./bindings";
+import { __procedureMeta } from "./bindings";
 
-// The e2e server registers EnvelopeCodecPlugin, so the client must pair with
-// the same codec plugin by name (checked against __protocol at startup).
+// The e2e server registers EnvelopeCodecPlugin, so the client explicitly
+// pairs with the same codec plugin. TS clients must always pass their plugin.
 export const fnrpc = createClient<Procedures>(
   fetchTransport({
     url: "http://localhost:3000",
     plugin: EnvelopeCodecPlugin,
-    protocol: __protocol,
   }),
   __procedureMeta,
 );

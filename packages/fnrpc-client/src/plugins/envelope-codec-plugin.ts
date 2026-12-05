@@ -11,8 +11,8 @@ import type { RpcCodecPlugin } from "./index";
  *
  * `decodeOutput` simply delegates to `deserialize` and trusts that the
  * paired server produced an envelope. It does not guess from the response
- * shape — a mismatched pair is caught earlier by the `__protocol` name check
- * in the transport config (or surfaces as a bad payload in schema decoding).
+ * shape — a mismatched pair surfaces as a bad payload in schema decoding.
+ * The caller must explicitly pass this plugin to the transport.
  */
 export const EnvelopeCodecPlugin: RpcCodecPlugin = {
   name: "json-envelope",
