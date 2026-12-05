@@ -160,7 +160,7 @@ use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
 
-宏的客户端分支调用 `fnrpc-client` 的 `__fnrpc_client_call(key, method, input)`。首次调用前用 `fnrpc_client::set_raw_transport(...)` 安装自定义传输（Tauri IPC、WebSocket、进程内 mock）——默认是 `http::HttpTransport`。适用于任何 Rust 客户端（native、Tauri desktop、wasm），无需按 target 判断。信封 wire 格式由 `fnrpc_codec_envelope_client::decode` 还原 `{ json, meta }`。可运行的双模式演示见 [`examples/same-name-poc`](./examples/same-name-poc)。
+宏的客户端分支调用 `fnrpc-client` 的 `__fnrpc_client_call(key, method, input)`。首次调用前用 `fnrpc_client::set_raw_transport(...)` 安装自定义传输（Tauri IPC、WebSocket、进程内 mock）——默认是 `http::HttpTransport`。适用于任何 Rust 客户端（native、Tauri desktop、wasm），无需按 target 判断。和 Dioxus server functions 一样，Rust↔Rust 用普通 `serde_json` —— 不需要 BigInt 信封（信封编解码只给 JS/TS 客户端用）。可运行的双模式演示见 [`examples/same-name-poc`](./examples/same-name-poc)。
 
 ### 5. 生成 TypeScript 类型
 
@@ -256,7 +256,7 @@ const { data: last } = useQuery(client.watch_user.liveOptions(42));
 | 插件 | Wire 格式 | TS 对应 |
 |---|---|---|
 | `fnrpc::codec::JsonCodecPlugin`（默认） | 裸 JSON | 无需插件（`BareCodecPlugin`） |
-| `fnrpc-codec-envelope` | `{ json, meta }` | `EnvelopeCodecPlugin` (server) / `fnrpc-codec-envelope-client` (client decode) |
+| `fnrpc-codec-envelope` | `{ json, meta }`（仅 JS/TS 客户端） | `EnvelopeCodecPlugin` / `fnrpc-codec-envelope-client` |
 | `fnrpc-codec-json-schema` | 裸 JSON + JSON Schema 契约 | `createJsonSchemaCodecPlugin(__jsonSchemas)` |
 | `fnrpc-codec-grpc` | protobuf + 5 字节 gRPC 帧 | （专用 `route_grpc` 注册） |
 
@@ -284,7 +284,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 | `fnrpc-ws` | WebSocket 传输（多路复用调用、增量订阅） |
 | `fnrpc-client` | Rust 客户端：同名调用 glue + 自定义传输、类型化 `call::<H, T>()` |
 | `packages/plugins/codec-envelope` | `{ json, meta }` 服务端编解码（可选） |
-| `packages/plugins/codec-envelope-client` | 客户端 `{ json, meta }` 解码 |
+| `packages/plugins/codec-envelope-client` | 客户端 `{ json, meta }` 解码（面向 TS；Rust↔Rust 不需要） |
 | `packages/plugins/codec-json-schema` | JSON Schema 编解码 + 契约生成 |
 | `packages/plugins/codec-grpc` | gRPC/protobuf 编解码插件 |
 | `@fnrpc/client` | TypeScript 类型安全客户端，基于 Proxy；fetch、Tauri、WS 传输 |

@@ -6,3 +6,4 @@ pub mod fnrpc_xitca_web;
 pub mod utils;
 pub mod xitca_web;
 pub mod xitca_web_f;
+pub mod ws;

@@ -164,7 +164,7 @@ use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
 
-The macro's client branch calls `__fnrpc_client_call(key, method, input)` from the `fnrpc-client` crate. Install a custom transport (Tauri IPC, WebSocket, in-process mock) with `fnrpc_client::set_raw_transport(...)` before the first call — the default is `http::HttpTransport`. Works for any Rust client (native, Tauri desktop, wasm); no wasm target detection. For the envelope wire format, `fnrpc_codec_envelope_client::decode` reverses `{ json, meta }`. See [`examples/same-name-poc`](./examples/same-name-poc) for a runnable two-mode demo.
+The macro's client branch calls `__fnrpc_client_call(key, method, input)` from the `fnrpc-client` crate. Install a custom transport (Tauri IPC, WebSocket, in-process mock) with `fnrpc_client::set_raw_transport(...)` before the first call — the default is `http::HttpTransport`. Works for any Rust client (native, Tauri desktop, wasm); no wasm target detection. Like Dioxus server functions, Rust↔Rust uses plain `serde_json` — no BigInt envelope needed (the envelope codec is only for JS/TS clients). See [`examples/same-name-poc`](./examples/same-name-poc) for a runnable two-mode demo.
 
 ### 5. Generate TypeScript bindings
 
@@ -260,7 +260,7 @@ const { data: last } = useQuery(client.watch_user.liveOptions(42));
 | Plugin | Wire format | TS counterpart |
 |---|---|---|
 | `fnrpc::codec::JsonCodecPlugin` (default) | plain JSON | no plugin (`BareCodecPlugin`) |
-| `fnrpc-codec-envelope` | `{ json, meta }` | `EnvelopeCodecPlugin` (server) / `fnrpc-codec-envelope-client` (client decode) |
+| `fnrpc-codec-envelope` | `{ json, meta }` (JS/TS clients only) | `EnvelopeCodecPlugin` / `fnrpc-codec-envelope-client` |
 | `fnrpc-codec-json-schema` | plain JSON + JSON Schema contract | `createJsonSchemaCodecPlugin(__jsonSchemas)` |
 | `fnrpc-codec-grpc` | protobuf + 5-byte gRPC framing | `.proto` via prost-build, dedicated `route_grpc` registration |
 
@@ -288,7 +288,7 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 | `fnrpc-ws` | WebSocket transport (multiplexed calls, incremental subscriptions) |
 | `fnrpc-client` | Rust client: same-name call glue + custom transport, typed `call::<H, T>()` |
 | `packages/plugins/codec-envelope` | `{ json, meta }` server codec (opt-in) |
-| `packages/plugins/codec-envelope-client` | client-side `{ json, meta }` decoder |
+| `packages/plugins/codec-envelope-client` | client-side `{ json, meta }` decoder (TS-oriented; not needed for Rust↔Rust) |
 | `packages/plugins/codec-json-schema` | JSON Schema codec + contract generator |
 | `packages/plugins/codec-grpc` | gRPC/protobuf codec plugin |
 | `@fnrpc/client` | TS typed client, Proxy-based; fetch, Tauri, WS transports |

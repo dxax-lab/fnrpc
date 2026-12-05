@@ -27,6 +27,7 @@ fnrpc = { path = "../crates/fnrpc" }
 fnrpc-web = { path = "../crates/fnrpc-web", features = ["file"] }
 fnrpc-xitca = { path = "../crates/fnrpc-xitca" }
 fnrpc-axum = { path = "../crates/fnrpc-axum" }
+fnrpc-ws = { path = "../crates/fnrpc-ws" }
 
 # Framework deps for fnrpc variants (already transitive)
 xitca-web = { version = "0.8", features = ["json", "params", "urlencoded", "codegen", "file"] }
@@ -52,6 +53,7 @@ http-body-util = "0.1"
 bytes = "1"
 url = "2"
 futures = "0.3"
+tokio-tungstenite = "0.28"
 specta = { workspace = true, features = ["derive"] }
 
 # Optional: extra plain frameworks
