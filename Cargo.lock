@@ -6806,6 +6806,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "with-inventory-ctx"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "fnrpc",
+ "fnrpc-axum",
+ "futures",
+ "serde",
+ "specta",
+ "tokio",
+]
+
+[[package]]
 name = "with-xitca"
 version = "0.1.0"
 dependencies = [
