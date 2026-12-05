@@ -65,7 +65,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>, plugin: RpcCod
             } catch {
               val = msg;
             }
-            val = plugin.decodeOutput(val);
+            val = plugin.decodeOutput(val, path);
             if (resolveNext) {
               resolveNext({ done: false, value: val });
               resolveNext = null;
@@ -117,7 +117,7 @@ export function tauriTransport(getCore: () => Promise<TauriCore>, plugin: RpcCod
 
         await mod.invoke("__fnrpc_rpc_sub", {
           path,
-          input: plugin.encodeInput(input),
+          input: plugin.encodeInput(input, path),
           channel,
         });
 
@@ -130,10 +130,10 @@ export function tauriTransport(getCore: () => Promise<TauriCore>, plugin: RpcCod
       .then((mod) =>
         mod.invoke("__fnrpc_rpc_fn", {
           path,
-          input: plugin.encodeInput(input),
+          input: plugin.encodeInput(input, path),
         }),
       )
-      .then((result) => plugin.decodeOutput(result))
+      .then((result) => plugin.decodeOutput(result, path))
       .catch((err: unknown) => {
         const msg = typeof err === "string" ? err : String(err);
         throw parseError(msg);

@@ -43,7 +43,7 @@ export const fetchTransport = (config: { url: string; plugin?: RpcCodecPlugin })
 
     // query / mutate
     const isQuery = kind === "query"
-    const body = JSON.stringify(plugin.encodeInput(input))
+    const body = JSON.stringify(plugin.encodeInput(input, path))
 
     if (isQuery) {
       const params = new URLSearchParams({ input: body })
@@ -59,7 +59,7 @@ export const fetchTransport = (config: { url: string; plugin?: RpcCodecPlugin })
           }
           throw new RpcError("INTERNAL_SERVER_ERROR", `Request failed: ${r.status}`)
         }
-        return plugin.decodeOutput(await r.json())
+        return plugin.decodeOutput(await r.json(), path)
       })
     }
 
@@ -79,7 +79,7 @@ export const fetchTransport = (config: { url: string; plugin?: RpcCodecPlugin })
         }
         throw new RpcError("INTERNAL_SERVER_ERROR", `Request failed: ${r.status}`)
       }
-      return plugin.decodeOutput(await r.json())
+      return plugin.decodeOutput(await r.json(), path)
     })
   }
 }
@@ -92,7 +92,7 @@ function createSSEIterable(
   method: "GET" | "POST" = "GET",
   plugin: RpcCodecPlugin = BareCodecPlugin,
 ): Promise<AsyncIterable<unknown>> {
-  const rustJson = plugin.encodeInput(input)
+  const rustJson = plugin.encodeInput(input, path)
   let url: string
   let body: string | undefined
 
@@ -161,7 +161,7 @@ function createSSEIterable(
           } catch {
             continue
           }
-          val = plugin.decodeOutput(val)
+          val = plugin.decodeOutput(val, path)
 
           if (resolveNext) {
             resolveNext({ done: false, value: val })
