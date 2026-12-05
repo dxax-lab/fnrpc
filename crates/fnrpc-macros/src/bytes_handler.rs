@@ -1,6 +1,8 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{FnArg, ItemFn, LitStr, Type, TypeReference, parse_macro_input, parse::Parse, parse::ParseStream};
+use syn::{
+    FnArg, ItemFn, LitStr, Type, TypeReference, parse::Parse, parse::ParseStream, parse_macro_input,
+};
 
 struct BytesAttr {
     key: Option<String>,

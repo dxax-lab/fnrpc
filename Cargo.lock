@@ -1625,6 +1625,7 @@ name = "fnrpc"
 version = "0.4.6"
 dependencies = [
  "fnrpc-codec-envelope",
+ "fnrpc-codec-json-schema",
  "fnrpc-macros",
  "futures",
  "http 1.4.2",
@@ -6912,12 +6913,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "with-grpc"
+version = "0.1.0"
+dependencies = [
+ "fnrpc",
+ "fnrpc-codec-grpc",
+ "prost",
+ "serde",
+ "specta",
+ "tokio",
+]
+
+[[package]]
 name = "with-inventory-ctx"
 version = "0.1.0"
 dependencies = [
  "axum",
  "fnrpc",
  "fnrpc-axum",
+ "futures",
+ "serde",
+ "specta",
+ "tokio",
+]
+
+[[package]]
+name = "with-ws"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "fnrpc",
+ "fnrpc-axum",
+ "fnrpc-ws",
  "futures",
  "serde",
  "specta",

@@ -1,0 +1,12 @@
+[package]
+name = "with-grpc"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+fnrpc = { path = "../../crates/fnrpc" }
+fnrpc-codec-grpc = { path = "../../packages/plugins/codec-grpc" }
+tokio = { version = "1", features = ["full"] }
+prost = "0.14"
+serde = { version = "1", features = ["derive"] }
+specta = { version = "=2.0.0-rc.26", features = ["derive"] }

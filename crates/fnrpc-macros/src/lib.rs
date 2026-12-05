@@ -330,24 +330,94 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
 /// let router = fnrpc::router!();
 /// // With a context type:
 /// let router = fnrpc::router!(MyCtx);
+/// // With codegen/build-time plugins (each must implement Default):
+/// let router = fnrpc::router!(MyCtx,
+///     codegen = MyContractGenPlugin,
+///     plugin = MyBuildTimePlugin,
+/// );
+/// // Note: a non-default codec cannot be combined with inventory auto-registration
+/// // (the registration callback downcasts to the default-codec builder). Build the
+/// // router manually with `.codec(...)` and `.route_fn(...)` for that case.
 /// ```
 ///
-/// Equivalent to `RpcRouterBuilder::<Ctx>::new().build_from_registry()` but
-/// shorter. The Ctx type is written once, at the call site.
+/// Equivalent to `RpcRouterBuilder::<Ctx>::new().build_from_registry()` plus
+/// the selected plugin registrations. The Ctx type is written once, at the
+/// call site; inventory-registered procedures are collected automatically.
 #[proc_macro]
 pub fn router(input: TokenStream) -> TokenStream {
-    let ctx: syn::Type = if input.is_empty() {
-        syn::parse_quote! { crate::__FnrpcCtx }
-    } else {
-        match syn::parse::<syn::Type>(input) {
-            Ok(t) => t,
-            Err(e) => return e.to_compile_error().into(),
-        }
-    };
-    quote::quote! {
-        fnrpc::router::RpcRouterBuilder::<#ctx>::new().build_from_registry()
+    match syn::parse::<RouterInput>(input) {
+        Ok(parsed) => parsed.expand().into(),
+        Err(e) => e.to_compile_error().into(),
     }
-    .into()
+}
+
+struct RouterInput {
+    ctx: syn::Type,
+    codecs: Vec<syn::Type>,
+    codegens: Vec<syn::Type>,
+    plugins: Vec<syn::Type>,
+}
+
+impl syn::parse::Parse for RouterInput {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let ctx = if input.is_empty() {
+            syn::parse_quote! { crate::__FnrpcCtx }
+        } else {
+            input.parse::<syn::Type>()?
+        };
+        let mut out = Self {
+            ctx,
+            codecs: Vec::new(),
+            codegens: Vec::new(),
+            plugins: Vec::new(),
+        };
+        while !input.is_empty() {
+            input.parse::<syn::Token![,]>()?;
+            if input.is_empty() {
+                break;
+            }
+            let kind: syn::Ident = input.parse()?;
+            input.parse::<syn::Token![=]>()?;
+            let ty: syn::Type = input.parse()?;
+            match kind.to_string().as_str() {
+                "codec" => {
+                    return Err(syn::Error::new_spanned(
+                        kind,
+                        "codec = ... is not supported with router!() inventory registration; build the router manually with RpcRouterBuilder::codec() and route_fn()",
+                    ));
+                }
+                "codegen" => out.codegens.push(ty),
+                "plugin" => out.plugins.push(ty),
+                other => {
+                    return Err(syn::Error::new_spanned(
+                        kind,
+                        format!(
+                            "unknown router plugin kind `{other}`; expected codec, codegen or plugin"
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl RouterInput {
+    fn expand(&self) -> proc_macro2::TokenStream {
+        let ctx = &self.ctx;
+        let codecs = &self.codecs;
+        let codegens = &self.codegens;
+        let plugins = &self.plugins;
+        quote::quote! {
+            {
+                let mut builder = fnrpc::router::RpcRouterBuilder::<#ctx>::new();
+                #(let builder = builder.codec(<#codecs as ::core::default::Default>::default());)*
+                #(let builder = builder.codegen(<#codegens as ::core::default::Default>::default());)*
+                #(let builder = builder.plugin(<#plugins as ::core::default::Default>::default());)*
+                builder.build_from_registry()
+            }
+        }
+    }
 }
 
 /// Declare the single application-wide context type for fnrpc.

@@ -1,16 +1,18 @@
 # fnrpc
 
-**Type-safe RPC for Rust + TypeScript, with Axum and Tauri support.**
+**Type-safe RPC for Rust + TypeScript — define functions once, generate clients for any language.**
 
-Define your RPC functions once in Rust. TypeScript types are auto-generated. Call them from the frontend with full type safety.
+fnrpc is inspired by Next.js / TanStack Server Functions, not tRPC: each procedure is an independently importable Rust function. Routing exists only as a server-side collection for transports; clients just call functions.
 
 ## Features
 
-- **One source of truth** — Rust functions drive TypeScript types via specta codegen
-- **Dual runtime** — Axum (HTTP) and Tauri (IPC) backends from the same router
-- **Subscriptions** — Server-sent events (Axum) or `Channel<string>` (Tauri), typed as `AsyncIterable`
-- **Middleware** — HookLayer before/after, TracingLayer, custom FnLayer
-- **BigInt safe** — Automatic BigInt envelope across all transports
+- **One source of truth** — Rust functions + specta schema drive TypeScript types and JSON Schema contracts
+- **Pluggable wire codecs** — bare JSON (default), `{ json, meta }` envelope, JSON Schema, gRPC/protobuf
+- **Pluggable contract generators** — TypeScript, Rust, JSON Schema; several can coexist
+- **Multiple transports** — Axum, xitca-web, standalone HTTP/1 + HTTP/2, Tauri IPC, WebSocket
+- **Subscriptions** — SSE over HTTP, incremental frames over WS, typed as `AsyncIterable`
+- **Middleware** — `HookLayer`, `TracingLayer`, custom typed layers; monomorphized, zero-cost when absent
+- **BigInt-safe** — u64/i64 survive JS round-trips via schema-driven codecs (no runtime metadata needed)
 - **TanStack Query** — `@fnrpc/tanstack-query` for query/mutation/stream/live utilities
 
 ## Quick start
@@ -42,216 +44,226 @@ struct CreateUserInput {
 
 #[rpc_mutate]
 async fn create_user(ctx: &Ctx, input: CreateUserInput) -> Result<User, RpcErr> {
-    // INSERT INTO users (name, email) ...
     todo!()
 }
 
 // Subscription — sync fn returning a Stream
 #[rpc_subscribe]
-fn watch_user(ctx: &Ctx, id: i64) -> Pin<Box<dyn Stream<Item = Result<UserUpdate, RpcErr>> + Send + '_>> {
-    // ...
-}
-
-// Subscription with POST — input sent in body instead of URL query params
-#[rpc_subscribe("post")]
-fn large_stream(ctx: &Ctx, input: LargeInput) -> Pin<Box<dyn Stream<Item = Result<Output, RpcErr>> + Send + '_>> {
-    // ...
+fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpdate, RpcErr>> {
+    todo!()
 }
 ```
 
-### 2. Build router
+`#[query]` defaults to GET (input from `?input=<json>`); `#[mutate]` uses POST. Subscriptions are served as SSE over HTTP or as multiplexed frames over WS.
+
+### 2. Build a router
+
+With compile-time (inventory) registration, declare the context once and use the `router!` macro:
+
+```rust
+fnrpc::define_ctx!(Ctx);
+
+// Codegen plugins can be attached directly in the macro:
+let router = fnrpc::router!(Ctx, codegen = fnrpc::TsContractGenPlugin);
+```
+
+Or build explicitly, which also lets you select a codec plugin:
 
 ```rust
 use fnrpc::router::RpcRouterBuilder;
 
 let router = RpcRouterBuilder::<Ctx>::new()
-    .query(health_check)
-    .query(get_user)
-    .mutate(create_user)
+    .codec(fnrpc::codec::JsonCodecPlugin)   // default; alternatives below
+    .route_fn(health_check)
+    .route_fn(get_user)
+    .route_fn(create_user)
     .subscribe(watch_user)
-    .layer(HookLayer::new()
-        .before(|ctx, path, input| tracing::info!("{path} invoked")))
-    .layer(TracingLayer)
+    .layer(HookLayer::new().before(|ctx, path, input| tracing::info!("{path} invoked")))
+    .codegen(fnrpc::TsContractGenPlugin)
     .build();
 ```
 
-### 3. Serve with Axum
+> Note: `router!()` auto-registration is compatible with codegen/build-time
+> plugins, but not with a non-default codec (inventory callbacks downcast to
+> the default-codec builder). For a custom codec, register handlers explicitly
+> as shown above.
+
+### 3. Serve
+
+Axum:
 
 ```rust
 use std::sync::Arc;
 use axum::Router;
 use fnrpc_axum::{FnrpcState, handle};
 
-Router::new()
+let state = Arc::new(FnrpcState::new(router, |headers| Ctx {
+    db: db_pool.clone(),
+    user_id: extract_user_id(headers),
+}));
+let app = Router::new()
     .route("/fnrpc/{*path}", axum::routing::get(handle::<Ctx>).post(handle::<Ctx>))
-    .with_state(Arc::new(FnrpcState {
-        router: Arc::new(router),
-        ctx_from_headers: Arc::new(|headers| Ctx {
-            db: db_pool.clone(),
-            user_id: extract_user_id(&headers),
-        }),
-    }))
-    .layer(cors);
+    .with_state(state);
 ```
 
-### 4. Generate TypeScript types
+Standalone (`fnrpc-web`):
+
+```rust
+fnrpc_web::App::new(router, |_| ()).run("127.0.0.1:3000").await?;
+// HTTP/2 (h2c prior-knowledge), feature "http2":
+fnrpc_web::App::new(router, |_| ()).run_http2("127.0.0.1:3000").await?;
+```
+
+WebSocket (`fnrpc-ws`) — standalone, or mounted on an axum upgrade:
+
+```rust
+// standalone
+fnrpc_ws::handle_connection(router, ctx, fnrpc_ws::TungsteniteIo(ws)).await?;
+// on axum
+let router = state.router();
+ws.on_upgrade(move |socket| async move {
+    let _ = fnrpc_ws::handle_connection(router, ctx, fnrpc_axum::ws::AxumWsIo(socket)).await;
+});
+```
+
+### 4. Generate TypeScript bindings
 
 ```rust
 // scripts/gen_fnrpc.rs
 fn main() {
     let router = build_router();
-    fnrpc::gen_ts_client::write_ts_client(
-        &router,
-        "http://localhost:3000/fnrpc",
-        Path::new("../src/bindings.ts"),
-    )
-    .expect("codegen failed");
+    fnrpc::write_ts_client(&router, Path::new("../src/bindings.ts"))
+        .expect("codegen failed");
 }
+```
+
+With the JSON Schema codec plugin, also generate the schema contract:
+
+```rust
+use fnrpc_codec_json_schema::JsonSchemaContractGenPlugin;
+let router = RpcRouterBuilder::<Ctx>::new()
+    /* ... */
+    .codegen(JsonSchemaContractGenPlugin)
+    .build();
+let schema_ts = router.generate_client("json-schema").unwrap(); // __jsonSchemas
 ```
 
 ### 5. Call from TypeScript
 
 ```typescript
-import { createClient, fetchTransport, tauriTransport } from "@fnrpc/client";
+import { createClient, fetchTransport } from "@fnrpc/client";
 import type { Procedures } from "./bindings";
 import { __procedureMeta } from "./bindings";
-import { isTauri } from "@tauri-apps/api/core";
 
-const transport = (() => {
-  try {
-    if (isTauri()) {
-      return tauriTransport(() => import("@tauri-apps/api/core"));
-    }
-  } catch {}
-  return fetchTransport({ url: "http://localhost:19110/fnrpc" });
-})();
-
+// Plain JSON (default): no codec plugin needed.
+const transport = fetchTransport({ url: "http://localhost:3000/fnrpc" });
 export const fnrpc = createClient<Procedures>(transport, __procedureMeta);
+```
+
+With the JSON Schema codec, pass the generated contract explicitly (never auto-detected):
+
+```typescript
+import { createJsonSchemaCodecPlugin } from "@fnrpc/client";
+import { __jsonSchemas } from "./json-schema";
+
+const transport = fetchTransport({
+  url: "http://localhost:3000/fnrpc",
+  plugin: createJsonSchemaCodecPlugin(__jsonSchemas),
+});
 ```
 
 ## Client API
 
-### Single param
-
 ```typescript
-const user = await fnrpc.get_user(42);
-//        ^? User
-```
+const user = await fnrpc.get_user(42);                 // single param
+const sum = await fnrpc.add([1, 2]);                    // multi-param => tuple
+const created = await fnrpc.create_user({ name: "A", email: "a@b.c" });
 
-### Multi-param (tuple input)
-
-Rust functions with multiple params accept a tuple in TypeScript:
-
-```typescript
-const add = await fnrpc.add([1, 2]); // fn add(a: i32, b: i32)
-```
-
-For structured input, pass an object:
-
-```typescript
-const created = await fnrpc.create_user({ name: "Alice", email: "alice@example.com" });
-```
-
-### Subscription (AsyncIterable)
-
-```typescript
 const stream = await fnrpc.watch_user(42);
-for await (const update of stream) {
-    console.log("user updated:", update);
-}
+for await (const update of stream) console.log(update);
 ```
 
-For POST subscriptions (large inputs), the transport automatically sends the input in the request body.
-
-Abort a subscription via `AbortSignal`:
+POST subscriptions accept large inputs; abort via `AbortSignal`:
 
 ```typescript
 const controller = new AbortController();
 const stream = await fnrpc.watch_user(42, controller.signal);
-
 setTimeout(() => controller.abort(), 5000);
 ```
 
-### Error handling
+Errors:
 
 ```typescript
+import { isRpcError } from "@fnrpc/client";
 try {
-    await fnrpc.get_user(999);
+  await fnrpc.get_user(999);
 } catch (err) {
-    if (isRpcError(err)) {
-        // { code: "NOT_FOUND", message: "...", data: unknown }
-    }
+  if (isRpcError(err)) console.log(err.code, err.message, err.data);
 }
 ```
 
 ## TanStack Query integration
 
-Use `@fnrpc/tanstack-query` to create typed query/mutation/stream utilities for your RPCs.
-
-### Setup
-
 ```typescript
 import { createTanstackQueryUtils } from "@fnrpc/tanstack-query";
-
 export const client = createTanstackQueryUtils(fnrpc);
-```
 
-### React
-
-```typescript
-import { useQuery, useMutation } from "@tanstack/react-query";
-
-// Query
+// React
 const { data: user } = useQuery(client.get_user.queryOptions(42));
-
-// Mutation
 const mutation = useMutation(client.create_user.mutationOptions());
-mutation.mutate({ name: "Alice", email: "alice@example.com" });
-
-// Streamed — accumulates chunks into an array
 const { data: updates } = useQuery(client.watch_user.streamedOptions(42));
-
-// Live — each chunk updates the cache in real time
-const { data: lastUpdate } = useQuery(client.watch_user.liveOptions(42));
+const { data: last } = useQuery(client.watch_user.liveOptions(42));
 ```
 
-### Solid
+## Codec plugins
 
-```typescript
-import { createQuery, createMutation } from "@tanstack/solid-query";
+| Plugin | Wire format | TS counterpart |
+|---|---|---|
+| `fnrpc::codec::JsonCodecPlugin` (default) | plain JSON | no plugin (`BareCodecPlugin`) |
+| `fnrpc-codec-envelope` | `{ json, meta }` | `EnvelopeCodecPlugin` |
+| `fnrpc-codec-json-schema` | plain JSON + JSON Schema contract | `createJsonSchemaCodecPlugin(__jsonSchemas)` |
+| `fnrpc-codec-grpc` | protobuf + 5-byte gRPC framing | (dedicated `route_grpc` registration) |
 
-// Query
-const query = createQuery(() => client.get_user.queryOptions(42));
+The JSON Schema codec emits standard draft 2020-12 contracts where big integers are described by `format`:
 
-// Mutation
-const mutation = createMutation(() => client.create_user.mutationOptions());
-mutation.mutate({ name: "Alice", email: "alice@example.com" });
-
-// Streamed
-const streamed = createQuery(() => client.watch_user.streamedOptions(42));
-
-// Live
-const live = createQuery(() => client.watch_user.liveOptions(42));
+```json
+{
+  "type": "object",
+  "properties": {
+    "id":    { "type": "string", "format": "uint64", "pattern": "^[0-9]+$" },
+    "score": { "type": "string", "format": "int64",  "pattern": "^-?[0-9]+$" }
+  },
+  "required": ["id"]
+}
 ```
 
 ## Packages
 
 | Package | Description |
 |---------|-------------|
-| `fnrpc` | Rust core: macros, router, codegen, middleware, handler traits |
-| `fnrpc-axum` | Axum integration: `FnrpcState`, `handle` |
-| `fnrpc-macros` | Proc macros: `#[rpc_query]`, `#[rpc_mutate]`, `#[rpc_subscribe]` |
-| `@fnrpc/client` | TypeScript typed client, Proxy-based, fetch & Tauri transports |
-| `@fnrpc/tanstack-query` | TanStack Query utilities: `queryOptions`, `mutationOptions`, `streamedQuery`, `liveQuery` |
+| `fnrpc` | Core: traits, router, middleware, codegen, default JSON codec |
+| `fnrpc-macros` | `#[rpc_query]`, `#[rpc_mutate]`, `#[rpc_subscribe]`, `router!`, `define_ctx!` |
+| `fnrpc-web` | Standalone HTTP/1 + HTTP/2 server |
+| `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapter on axum) |
+| `fnrpc-ws` | WebSocket transport (multiplexed calls, incremental subscriptions) |
+| `fnrpc-rust-client` | Typed Rust client |
+| `packages/plugins/codec-envelope` | `{ json, meta }` codec (opt-in) |
+| `packages/plugins/codec-json-schema` | JSON Schema codec + contract generator |
+| `packages/plugins/codec-grpc` | gRPC/protobuf codec plugin |
+| `@fnrpc/client` | TS typed client, Proxy-based; fetch, Tauri, WS transports |
+| `@fnrpc/tanstack-query` | TanStack Query utilities |
 
 ## Examples
 
 - [tauri-solid-tanstack](./examples/tauri-solid-tanstack) — Tauri + SolidJS + TanStack Query
+- [with-inventory-ctx](./examples/with-inventory-ctx) — compile-time registration with `router!`
+- [with-ws](./examples/with-ws) — WebSocket transport on an axum upgrade
+- [with-grpc](./examples/with-grpc) — gRPC/protobuf codec with framed messages
 
 ## Architecture
 
-See [SUMMARY.md](./SUMMARY.md) for detailed architecture, proc macro reference, middleware docs, handler traits, and test index.
+See [SUMMARY.md](./SUMMARY.md) for architecture, module map, and test index. Plugin design notes: [.agents/plugin-design.md](./.agents/plugin-design.md).
 
 ## Roadmap
 
-See [Roadmap.md](./Roadmap.md).
+See [ROADMAP.md](./ROADMAP.md).

@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use crate::schema::convert;
 
+#[derive(Debug, Clone, Copy, Default)]
 /// Generates a TypeScript module of JSON Schema definitions so a JSON-Schema
 /// driven client can decode values (e.g. string -> BigInt via `format`).
 pub struct JsonSchemaContractGenPlugin;

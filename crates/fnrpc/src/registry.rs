@@ -68,9 +68,11 @@ pub fn registrations() -> impl Iterator<Item = &'static RpcRegistration> {
 ///
 /// - Procedures register only when their declared Ctx matches the router.
 /// - Explicitly registered procedures win on duplicate keys.
-pub fn build_from_registry<Ctx: Send + Sync + 'static>(
-    mut builder: RpcRouterBuilder<Ctx>,
-) -> RpcRouter<Ctx> {
+pub fn build_from_registry<Ctx, C>(mut builder: RpcRouterBuilder<Ctx, C>) -> RpcRouter<Ctx>
+where
+    Ctx: Send + Sync + 'static,
+    C: crate::codec::CodecPlugin<Ctx>,
+{
     let existing: Vec<_> = builder.procedures.iter().map(|p| p.key).collect();
     let wanted = TypeId::of::<Ctx>();
     for reg in registrations() {
@@ -83,6 +85,8 @@ pub fn build_from_registry<Ctx: Send + Sync + 'static>(
 }
 
 /// Build a unit-context router (convenience wrapper).
-pub fn build_unit_router(builder: RpcRouterBuilder<()>) -> RpcRouter<()> {
+pub fn build_unit_router<C: crate::codec::CodecPlugin<()>>(
+    builder: RpcRouterBuilder<(), C>,
+) -> RpcRouter<()> {
     build_from_registry(builder)
 }
