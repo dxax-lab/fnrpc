@@ -355,3 +355,24 @@ core and generated client code stay version-agnostic.
 `RpcClientConfig::transport` in id_effect_rpc only selects the **stream**
 transport (Http/Ws/Sse); unary calls always go over HTTP. For fnrpc, HTTP/1
 vs HTTP/2 should similarly be a server-builder config, not a core concept.
+
+
+### gRPC support requires three layers, not two (2026-12-05)
+
+gRPC is not just "codec plugin + transport plugin":
+- Codec: protobuf (`prost::Message`), NOT `serde::Serialize` — our `Codec`
+  trait signature would need to change or be generalized.
+- Wire protocol: gRPC path `/svc/method`, 5-byte length-prefixed message
+  frames, grpc-status trailers — this is a different wire protocol, not just
+  a different byte encoding.
+- Transport: HTTP/2 mandatory; plus gRPC-specific framing on top of h2.
+
+fnrpc's current `CodecPlugin` conflates codec + wire protocol: it binds a
+handler into a `HandlerFn` that owns the whole wire behavior. To support
+gRPC natively we'd need to split it into a pure `Codec` (bytes <-> T) and a
+`RpcTransport` (call <-> bytes/frames), with the wire protocol in between —
+matching id_effect_rpc's three-layer split. Otherwise a gRPC plugin must
+reimplement the whole `CodecPlugin::bind` surface, which is possible but
+duplicates transport concerns.
+
+HTTP/2 is the base layer prerequisite; it is NOT a new RPC transport concept.
