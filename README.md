@@ -269,7 +269,8 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 
 - [tauri-solid-tanstack](./examples/tauri-solid-tanstack) — Tauri + SolidJS + TanStack Query
 - [with-inventory-ctx](./examples/with-inventory-ctx) — compile-time registration with `router!`
-- [with-ws](./examples/with-ws) — WebSocket transport on an axum upgrade
+- [with-ws](./examples/with-ws) — standalone WebSocket server (no HTTP framework)
+- [with-ws-with-axum](./examples/with-ws-with-axum) — WebSocket mounted on an axum `WebSocketUpgrade`
 - [with-grpc](./examples/with-grpc) — gRPC/protobuf codec driven by a real `.proto` contract (prost-build)
 
 ## Architecture
