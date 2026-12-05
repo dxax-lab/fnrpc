@@ -1,0 +1,9 @@
+[package]
+name = "fnrpc-codec-envelope-client"
+version.workspace = true
+edition.workspace = true
+description = "Client-side envelope codec for fnrpc — decode { json, meta } wire format (pairs with fnrpc-codec-envelope)"
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true

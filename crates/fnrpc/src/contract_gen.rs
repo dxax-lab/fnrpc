@@ -56,7 +56,7 @@ impl ContractGenPlugin for TsContractGenPlugin {
 ///
 /// The generated module defines a transport trait (so it does not force a
 /// particular HTTP library) and a `Client` with one async method per
-/// procedure. It uses `fnrpc_client::unpack_meta` to reverse the response
+/// procedure. It uses `fnrpc-codec-envelope-client` to reverse the response
 /// BigInt envelope, matching the TypeScript client.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RustContractGenPlugin;
@@ -111,7 +111,7 @@ impl ContractGenPlugin for RustContractGenPlugin {
             out.push_str(
                 "        let value: serde_json::Value =\n\
                  \x20           serde_json::from_slice(&resp).map_err(|e| e.to_string())?;\n\
-                 \x20       let value = fnrpc_client::unpack_meta(value);\n\
+                 \x20       let value = fnrpc_codec_envelope_client::decode(value);\n\
                  \x20       serde_json::from_value(value).map_err(|e| e.to_string())\n\
                  \x20   }\n\n",
             );
@@ -153,7 +153,7 @@ mod tests {
         });
         assert!(src.contains("pub async fn greet"));
         assert!(src.contains("input: greet::GreetInput"));
-        assert!(src.contains("fnrpc_client::unpack_meta"));
+        assert!(src.contains("fnrpc_codec_envelope_client::decode"));
     }
 
     #[test]

@@ -9,12 +9,9 @@
 //! 2. **Typed `call::<H, T>()`** — call by handler token type with an explicit
 //!    [`Transport`], no bindings generated.
 //!
-//! [`envelope_codec`] reverses the envelope codec's `{ json, meta }` wire format.
 
-pub mod envelope_codec;
 pub mod http;
 
-pub use envelope_codec::decode as unpack_meta;
 
 use std::future::Future;
 
