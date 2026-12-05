@@ -330,3 +330,28 @@ a hidden implementor type (`__fnrpc_token_<name>`) is still required. It is
 `#[doc(hidden)]`, never named in user code, and users only call the
 same-named function. Fully removing it would mean hardcoding JSON codec and
 dropping codec plugins — a separate design decision.
+
+
+## Transport layering (from id_effect_rpc, 2026-12-05)
+
+id_effect_rpc puts the transport abstraction in the **base/service layer**,
+not in generated client code:
+
+- `TransportCall { tag, version, kind, payload }` — a transport-neutral call
+  description.
+- `RpcTransport` trait (`service.rs:450`) — `unary` is required; stream kinds
+  default to `Unsupported`. Implemented by `LocalTransport`, `HttpTransport`,
+  `WsTransport`, etc.
+- Generated `<Service>Client<T: RpcTransport>` — calls `call_unary(&self.transport, ...)`
+  without knowing the concrete protocol.
+
+**Conclusion for fnrpc**: transport plugins belong at the base layer, not in
+the generated same-named function. The generated function should delegate to
+an explicit transport chosen at client construction. HTTP/2 is not a new RPC
+transport — it is a version of the HTTP transport, configured at the base
+(ALPN/TLS on client, xitca `HttpServiceBuilder` config on server). The RPC
+core and generated client code stay version-agnostic.
+
+`RpcClientConfig::transport` in id_effect_rpc only selects the **stream**
+transport (Http/Ws/Sse); unary calls always go over HTTP. For fnrpc, HTTP/1
+vs HTTP/2 should similarly be a server-builder config, not a core concept.
