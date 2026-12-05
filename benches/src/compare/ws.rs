@@ -72,7 +72,13 @@ async fn drive_fnrpc(ws: &mut ClientWs, n: usize, name: &str) {
     for _ in 0..n {
         ws.send(frame.clone()).await.unwrap();
         while let Some(msg) = ws.next().await {
-            if let Ok(Message::Text(_)) | Ok(Message::Binary(_)) = msg {
+            if let Ok(Message::Text(t)) = msg {
+                if t.as_bytes() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {t:?}"); }
+                got += 1;
+                break;
+            }
+            if let Ok(Message::Binary(b)) = msg {
+                if b.as_ref() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {b:?}"); }
                 got += 1;
                 break;
             }
@@ -95,7 +101,13 @@ async fn drive_raw(ws: &mut ClientWs, n: usize, name: &str) {
     for _ in 0..n {
         ws.send(frame.clone()).await.unwrap();
         while let Some(msg) = ws.next().await {
-            if let Ok(Message::Text(_)) | Ok(Message::Binary(_)) = msg {
+            if let Ok(Message::Text(t)) = msg {
+                if t.as_bytes() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {t:?}"); }
+                got += 1;
+                break;
+            }
+            if let Ok(Message::Binary(b)) = msg {
+                if b.as_ref() != b"hello" { eprintln!("WARNING {name}: unexpected echo: {b:?}"); }
                 got += 1;
                 break;
             }
