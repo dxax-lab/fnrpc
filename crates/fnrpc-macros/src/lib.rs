@@ -6,6 +6,7 @@
 mod bytes_handler;
 mod func;
 mod raw_handler;
+mod state;
 mod subscribe;
 
 use proc_macro::TokenStream;
@@ -299,4 +300,24 @@ pub fn rpc_bytes(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn rpc_raw(attr: TokenStream, item: TokenStream) -> TokenStream {
     raw_handler::rpc_raw_impl(attr, item)
+}
+
+/// Derive `BorrowState<T>` for fields marked `#[borrow]`.
+///
+/// ```ignore
+/// #[derive(fnrpc::State, Clone)]
+/// struct AppState {
+///     #[borrow]
+///     db: Arc<Db>,
+///     #[borrow]
+///     config: Config,
+/// }
+/// ```
+#[proc_macro_derive(State, attributes(borrow))]
+pub fn derive_state(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+    match state::state(input) {
+        Ok(ts) => ts.into(),
+        Err(e) => e.to_compile_error().into(),
+    }
 }

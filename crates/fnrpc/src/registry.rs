@@ -85,3 +85,24 @@ pub fn build_unit_router(mut builder: RpcRouterBuilder<()>) -> RpcRouter<()> {
     }
     builder.build()
 }
+
+/// Register every auto-discovered **no-ctx** procedure into a builder of any
+/// Ctx. No-ctx handlers implement `RpcFn<Ctx>` for all `Ctx`, so this is safe
+/// for any router; ctx-bound handlers remain explicit.
+///
+/// The `register_ctx` closure is supplied by the caller (the proc macro
+/// generates a per-handler `register_ctx::<Ctx>` that calls
+/// [`RpcRouterBuilder::register_fn_in_place`]). This keeps Ctx compile-time
+/// typed — no `Box<dyn Any>` state lookup at request time.
+pub fn register_discovered<Ctx: Send + Sync + 'static>(
+    builder: &mut RpcRouterBuilder<Ctx>,
+    mut register_ctx: impl FnMut(&'static RpcRegistration, &mut RpcRouterBuilder<Ctx>),
+) {
+    let existing: Vec<_> = builder.procedures.iter().map(|p| p.key).collect();
+    for reg in registrations() {
+        if !reg.matches_unit_ctx() || existing.contains(&reg.key) {
+            continue;
+        }
+        register_ctx(reg, builder);
+    }
+}

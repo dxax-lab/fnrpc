@@ -148,6 +148,21 @@ Open questions before making this the default: Ctx type matching/erasure,
 multiple routers, duplicate detection across targets, and whether to deprecate
 explicit registration.
 
+## xitca-style context state extraction — 2026-12-04
+
+Added `fnrpc::state` with `BorrowState<T>` + `StateRef` / `StateOwn` and
+`#[derive(fnrpc::State)]` (`#[borrow]` fields), following xitca-web's design.
+A router still has one concrete `Ctx` type; handlers can extract typed pieces
+of it at compile time (blanket impl for `T`, `Box<T>`, `Rc<T>`, `Arc<T>`).
+No `Box<dyn Any>` lookup at request time — dhat unchanged.
+
+Fundamental constraint: inventory submissions are link-time type-erased, so a
+handler with a Ctx-specific `RpcFn<Ctx>` impl cannot be auto-registered by
+inventory while keeping Ctx compile-time typed. The PoC therefore auto-
+registers only no-ctx handlers (blanket `impl<T> RpcFn<T>`); ctx-bound
+handlers use explicit `route_fn`. xitca's state extraction API makes those
+handlers cleaner (typed extractors instead of raw `&Ctx`).
+
 ## WebSocket transport — 2026-12-04
 
 `fnrpc-ws` (`crates/fnrpc-ws/`) serves RPC over a multiplexed WS connection.
