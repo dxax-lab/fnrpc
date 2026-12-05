@@ -110,13 +110,23 @@ fnrpc_web::App::new(router, |_| ()).run("127.0.0.1:3000").await?;
 fnrpc_web::App::new(router, |_| ()).run_http2("127.0.0.1:3000").await?;
 ```
 
-WebSocket（`fnrpc-ws`）—— 独立服务，或挂到 axum 升级：
+WebSocket（`fnrpc-ws`）—— **独立服务，无需任何 HTTP 框架**：
 
 ```rust
-// 独立服务
-fnrpc_ws::handle_connection(router, ctx, fnrpc_ws::TungsteniteIo(ws)).await?;
-// 挂到 axum
-let router = state.router();
+let router = Arc::new(fnrpc::router!());
+let listener = TcpListener::bind("127.0.0.1:3001").await?;
+while let Ok((socket, _)) = listener.accept().await {
+    let router = Arc::clone(&router);
+    tokio::spawn(async move {
+        let ws = tokio_tungstenite::accept_async(socket).await.unwrap();
+        let _ = fnrpc_ws::handle_connection(router, (), fnrpc_ws::TungsteniteIo(ws)).await;
+    });
+}
+```
+
+要把同一套 RPC 协议挂到 axum 的 `WebSocketUpgrade` 上，改用 `AxumWsIo`（见 [with-ws-with-axum](./examples/with-ws-with-axum)）：
+
+```rust
 ws.on_upgrade(move |socket| async move {
     let _ = fnrpc_ws::handle_connection(router, ctx, fnrpc_axum::ws::AxumWsIo(socket)).await;
 });
@@ -124,15 +134,26 @@ ws.on_upgrade(move |socket| async move {
 
 ### 4. 使用 Rust 客户端（核心用法）
 
-`#[rpc_query]` 生成的 handler token 同时也是客户端的调用签名 —— 无需生成 bindings：
+客户端**直接导入同名函数** —— 无需生成 bindings，也无需写 token 类型。同一个 `#[rpc_query]` 声明在服务端和客户端都能用；启用 `fnrpc-client` feature 后，函数体从服务端实现切换为类型安全的客户端调用：
 
-```rust
-use fnrpc_rust_client::{call, http::HttpTransport};
-
-let user: User = call::<__fnrpc_token_get_user, HttpTransport>(42).await?;
+```toml
+# Cargo.toml —— 共享 crate，客户端启用这个 feature
+[features]
+fnrpc-client = []
 ```
 
-`HttpTransport` 用 token 的 `KEY`/`METHOD` 实现 `Transport`；Tauri 或自定义传输只需另一个 `Transport` 实现。同一个 Rust 类型既是服务端 handler 也是客户端签名 —— 这是 fnrpc 的核心思想。
+```rust
+// 与服务端完全相同的声明：
+#[fnrpc::rpc_query("get", "greet")]
+pub async fn greet(name: String) -> String {
+    format!("Hello, {name}!")
+}
+
+// 客户端（启用 feature "fnrpc-client"）：
+let msg = greet("world".to_string()).await;   // -> "Hello, world!"
+```
+
+宏的客户端分支会调用 `__fnrpc_client_call(key, input)`；在那里接入你的编解码器 + 传输层（完整可运行示例见 [`examples/same-name-poc`](./examples/same-name-poc)，类型化传输见 `fnrpc-rust-client`）。同一个 Rust 函数签名既是服务端 handler 也是客户端调用 —— 这是 fnrpc 的核心思想。
 
 ### 5. 生成 TypeScript 类型
 
