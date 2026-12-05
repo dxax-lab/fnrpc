@@ -107,10 +107,7 @@ pub fn type_ts<T: Type>() -> TsTypeInfo {
     let mut types = specta::Types::default();
     let data_type = T::definition(&mut types);
     let ts_ref = resolve_ts_ref(&data_type, &types);
-    TsTypeInfo {
-        ts_ref,
-        bigint_paths: Vec::new(),
-    }
+    TsTypeInfo { ts_ref }
 }
 
 /// fnrpc's codegen `Format`.
@@ -238,29 +235,6 @@ pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> Str
         out.push_str(&format!(
             "  {}: {{ kind: \"{kind}\", method: \"{method}\" }},\n",
             meta.key,
-        ));
-    }
-    out.push_str("} as const;\n");
-
-    // Runtime BigInt paths for schema-driven JSON codecs. Each path is a
-    // list of wire-level segments (field names / indices / "*" wildcard).
-    out.push_str("\nexport const __bigintPaths = {\n");
-    for meta in procedures {
-        let paths_to_ts = |paths: &Vec<Vec<String>>| -> String {
-            let inner: Vec<String> = paths
-                .iter()
-                .map(|p| {
-                    let segs: Vec<String> = p.iter().map(|s| format!("\"{s}\"")).collect();
-                    format!("[{}]", segs.join(", "))
-                })
-                .collect();
-            format!("[{}]", inner.join(", "))
-        };
-        out.push_str(&format!(
-            "  {}: {{ in: {}, out: {} }},\n",
-            meta.key,
-            paths_to_ts(&meta.input.bigint_paths),
-            paths_to_ts(&meta.output.bigint_paths),
         ));
     }
     out.push_str("} as const;\n");

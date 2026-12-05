@@ -5,7 +5,7 @@ export {
   EnvelopeCodecPlugin,
   createJsonSchemaCodecPlugin,
   type RpcCodecPlugin,
-  type BigintPaths,
+  type JsonSchemas,
 } from "./plugins";
 export { tauriTransport } from "./tauri";
 export {

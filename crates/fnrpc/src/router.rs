@@ -510,15 +510,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             method: H::METHOD,
             input: TsTypeInfo {
                 ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
-                bigint_paths: crate::serializer::bigint_path_strings::<H::Input>(
-                    crate::serializer::Phase::Deserialize,
-                ),
             },
             output: TsTypeInfo {
                 ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
-                bigint_paths: crate::serializer::bigint_path_strings::<H::Output>(
-                    crate::serializer::Phase::Serialize,
-                ),
             },
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
@@ -723,15 +717,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             method: H::METHOD,
             input: TsTypeInfo {
                 ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
-                bigint_paths: crate::serializer::bigint_path_strings::<H::Input>(
-                    crate::serializer::Phase::Deserialize,
-                ),
             },
             output: TsTypeInfo {
                 ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
-                bigint_paths: crate::serializer::bigint_path_strings::<H::Output>(
-                    crate::serializer::Phase::Serialize,
-                ),
             },
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),

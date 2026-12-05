@@ -1,21 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import { createJsonSchemaCodecPlugin } from "../src/index";
+import type { JsonSchemas } from "../src/index";
 
-const paths = {
-  big_echo: {
-    in: [["id"], ["list", "*"]],
-    out: [["id"], ["list", "*"]],
+const schemas: JsonSchemas = {
+  definitions: {
+    BigEcho: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uint64", pattern: "^[0-9]+$" },
+        list: {
+          type: "array",
+          items: { type: "string", format: "uint64", pattern: "^[0-9]+$" },
+        },
+        other: { type: "string" },
+      },
+    },
+  },
+  procedures: {
+    big_echo: { input: "BigEcho", output: "BigEcho" },
   },
 };
 
 describe("JSON Schema codec plugin", () => {
-  const plugin = createJsonSchemaCodecPlugin(paths);
+  const plugin = createJsonSchemaCodecPlugin(schemas);
 
   test("pairs by name", () => {
     expect(plugin.name).toBe("json-schema");
   });
 
-  test("encodes BigInt fields as strings along schema paths", () => {
+  test("encodes BigInt fields as strings along schema formats", () => {
     const input = { id: 42n, list: [1n, 2n], other: "x" };
     expect(plugin.encodeInput(input, "big_echo")).toEqual({
       id: "42",
@@ -24,7 +37,7 @@ describe("JSON Schema codec plugin", () => {
     });
   });
 
-  test("decodes BigInt strings back along schema paths", () => {
+  test("decodes BigInt strings back along schema formats", () => {
     const value = { id: "42", list: ["1", "2"], other: "x" };
     expect(plugin.decodeOutput(value, "big_echo")).toEqual({
       id: 42n,

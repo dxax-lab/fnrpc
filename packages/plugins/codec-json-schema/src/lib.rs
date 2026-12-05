@@ -13,7 +13,10 @@
 //! carries no metadata — the schema is the single source of truth on both
 //! sides.
 
+pub mod contract_gen;
 pub mod schema;
+
+pub use contract_gen::JsonSchemaContractGenPlugin;
 
 use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 

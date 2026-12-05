@@ -26,8 +26,6 @@ pub use rpc_output::{RpcOutputFn, RpcOutputHandlerFn};
 pub struct TsTypeInfo {
     /// TypeScript type reference name (e.g. `"HealthCheckOutput"`) or inline expression.
     pub ts_ref: String,
-    /// Serde-resolved paths to BigInt leaves, for runtime schema-driven codecs.
-    pub bigint_paths: Vec<Vec<String>>,
 }
 
 // ── RpcFn (typed, serde-based) ────────────────────────────

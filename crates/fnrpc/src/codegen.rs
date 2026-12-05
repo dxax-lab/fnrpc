@@ -133,11 +133,9 @@ mod tests {
             method: "GET",
             input: crate::handler::TsTypeInfo {
                 ts_ref: "GreetInput".into(),
-                bigint_paths: Vec::new(),
             },
             output: crate::handler::TsTypeInfo {
                 ts_ref: "GreetOutput".into(),
-                bigint_paths: Vec::new(),
             },
             input_rust: "greet::GreetInput",
             output_rust: "greet::GreetOutput",

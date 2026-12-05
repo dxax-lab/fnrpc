@@ -30,4 +30,4 @@ export const BareCodecPlugin: RpcCodecPlugin = {
 
 export { EnvelopeCodecPlugin } from "./envelope-codec-plugin";
 export { createJsonSchemaCodecPlugin } from "./json-schema-codec-plugin";
-export type { BigintPaths } from "./json-schema-codec-plugin";
+export type { JsonSchemas } from "./json-schema-codec-plugin";
