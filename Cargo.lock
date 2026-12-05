@@ -1670,7 +1670,10 @@ dependencies = [
 name = "fnrpc-client"
 version = "0.4.6"
 dependencies = [
+ "fnrpc",
+ "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -1718,16 +1721,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "fnrpc-rust-client"
-version = "0.4.6"
-dependencies = [
- "fnrpc",
- "serde",
- "serde_json",
- "tokio",
 ]
 
 [[package]]
