@@ -78,6 +78,20 @@ struct Outgoing {
 }
 
 impl WsClient {
+    /// Connect to a `wss://` URL using the platform root certificates.
+    /// Requires the `tls` feature.
+    #[cfg(feature = "tls")]
+    pub async fn connect_wss(url: impl Into<String>) -> Result<Self, String> {
+        let url = url.into();
+        let (socket, _) = connect_async(&url).await.map_err(|e| e.to_string())?;
+        let (tx, rx) = mpsc::unbounded_channel::<Outgoing>();
+        tokio::spawn(driver(url.clone(), RetryPolicy::default(), socket, rx));
+        Ok(Self {
+            url, policy: RetryPolicy::default(), tx,
+            next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)), negotiated: None,
+        })
+    }
+
     /// Connect to `url` and start the driver task.
     pub async fn connect(url: impl Into<String>) -> Result<Self, String> {
         Self::connect_with(url, RetryPolicy::default()).await

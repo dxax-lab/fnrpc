@@ -9,10 +9,13 @@ repository = "https://github.com/dxax-lab/fnrpc"
 [features]
 default = ["fnrpc-server"]
 fnrpc-server = []
+tls = ["tokio-tungstenite/rustls-tls-native-roots", "dep:rustls", "dep:rustls-pki-types"]
 
 [dependencies]
 fnrpc.workspace = true
 tokio-tungstenite = "0.28"
+rustls = { version = "0.23", optional = true }
+rustls-pki-types = { version = "1", optional = true }
 tokio = { version = "1", features = ["net", "rt", "macros", "sync", "time"] }
 futures = "0.3"
 serde_json.workspace = true
