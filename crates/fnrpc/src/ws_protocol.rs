@@ -53,6 +53,9 @@ pub struct WsRequest {
     /// `fnrpc.json.v1`). The server replies with `WsResponse::Hello`.
     #[serde(default)]
     pub hello: Option<Vec<String>>,
+    /// Bidirectional stream item: payload for an open call.
+    #[serde(default)]
+    pub item: Option<String>,
 }
 
 impl WsRequest {
@@ -87,6 +90,15 @@ impl WsRequest {
             ..Self::default()
         }
     }
+    /// Send a bidirectional stream item to an open call.
+    pub fn item(id: u64, data: impl Into<String>) -> Self {
+        Self {
+            id,
+            item: Some(data.into()),
+            ..Self::default()
+        }
+    }
+
     /// Whether this is a control frame.
     pub fn is_control(&self) -> bool {
         self.cancel
@@ -94,6 +106,7 @@ impl WsRequest {
             || self.ack.is_some()
             || self.ping.is_some()
             || self.hello.is_some()
+            || self.item.is_some()
     }
 }
 

@@ -259,3 +259,153 @@ async fn serve_request<Ctx>(
         }
     }
 }
+
+// ── Bidirectional streams ─────────────────────────────────────────────────
+
+use std::future::Future;
+use std::pin::Pin;
+
+/// A procedure whose input is a stream of items from the client.
+///
+/// Bidi handlers are registered separately from the normal router; they
+/// receive an item receiver and produce a stream of output items.
+pub trait BidiFn: Send + Sync + 'static {
+    /// Start this call with the item stream supplied by the client.
+    fn exec(
+        &self,
+        id: u64,
+        items: mpsc::Receiver<Vec<u8>>,
+        tx: mpsc::UnboundedSender<Vec<u8>>,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send>>;
+}
+
+/// A collection of bidi handlers keyed by procedure path.
+#[derive(Clone, Default)]
+pub struct BidiRegistry {
+    handlers: HashMap<String, Arc<dyn BidiFn>>,
+}
+
+impl BidiRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register(mut self, path: impl Into<String>, handler: impl BidiFn) -> Self {
+        self.handlers.insert(path.into(), Arc::new(handler));
+        self
+    }
+}
+
+/// Like [`handle_connection`], but also serves bidirectional procedures.
+///
+/// For a call whose path is registered in `bidi`, the server creates an item
+/// channel; subsequent `WsRequest::item(id, …)` frames feed that channel.
+/// The handler owns the channel and decides when to finish (it sends its own
+/// `Chunk`/`End` frames through the shared response sink it captures).
+pub async fn handle_connection_bidi<Ctx, W>(
+    router: Arc<RpcRouter<Ctx>>,
+    ctx: Ctx,
+    ws: W,
+    bidi: BidiRegistry,
+) -> Result<(), String>
+where
+    Ctx: Send + Sync + Clone + 'static,
+    W: WsIo + 'static,
+{
+    // The bidi path shares the normal driver with item routing layered on top.
+    handle_connection_impl(router, ctx, ws, Some(bidi)).await
+}
+
+/// Internal driver with optional bidi support.
+async fn handle_connection_impl<Ctx, W>(
+    router: Arc<RpcRouter<Ctx>>,
+    ctx: Ctx,
+    mut ws: W,
+    bidi: Option<BidiRegistry>,
+) -> Result<(), String>
+where
+    Ctx: Send + Sync + Clone + 'static,
+    W: WsIo + 'static,
+{
+    let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
+    let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
+    let mut acks: HashMap<u64, mpsc::Sender<()>> = HashMap::new();
+    let mut bidi_items: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
+
+    loop {
+        tokio::select! {
+            frame = ws.recv() => {
+                let bytes = match frame {
+                    Some(Ok(bytes)) => bytes,
+                    Some(Err(_)) | None => break,
+                };
+                let req = match WsRequest::from_bytes(&bytes) {
+                    Ok(req) => req,
+                    Err(err) => {
+                        if let Ok(bytes) = WsResponse::err(0, err).to_bytes() { let _ = tx.send(bytes); }
+                        continue;
+                    }
+                };
+                if let Some(data) = req.item {
+                    if let Some(sender) = bidi_items.get(&req.id) { let _ = sender.try_send(data.into_bytes()); }
+                    continue;
+                }
+                if let Some(offers) = req.hello {
+                    let codec = offers.iter().find(|o| o.as_str() == "fnrpc.json.v1")
+                        .cloned().unwrap_or_else(|| "fnrpc.json.v1".to_string());
+                    if let Ok(bytes) = WsResponse::hello(codec, MAX_FRAME_BYTES, DEFAULT_WINDOW).to_bytes() {
+                        let _ = tx.send(bytes);
+                    }
+                    continue;
+                }
+                if let Some(nonce) = req.ping {
+                    if let Ok(bytes) = WsResponse::pong(nonce).to_bytes() { let _ = tx.send(bytes); }
+                    continue;
+                }
+                if let Some(acked_id) = req.ack {
+                    if let Some(sender) = acks.get(&acked_id) { let _ = sender.try_send(()); }
+                    continue;
+                }
+                if req.cancel || req.interrupt.is_some() {
+                    cancels.remove(&req.id);
+                    acks.remove(&req.id);
+                    bidi_items.remove(&req.id);
+                    continue;
+                }
+
+                // Bidi path: start the registered handler with an item channel.
+                if let Some(handler) = bidi.as_ref().and_then(|r| r.handlers.get(&req.path)) {
+                    let (item_tx, item_rx) = mpsc::channel::<Vec<u8>>(32);
+                    bidi_items.insert(req.id, item_tx);
+                    let handler = Arc::clone(handler);
+                    let tx = tx.clone();
+                    let id = req.id;
+                    tokio::spawn(async move {
+                        handler.exec(id, item_rx, tx).await;
+                    });
+                    continue;
+                }
+
+                let router = Arc::clone(&router);
+                let ctx = ctx.clone();
+                let tx = tx.clone();
+                let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
+                cancels.insert(req.id, cancel_tx);
+                let ack_rx = if req.ack_mode {
+                    let (ack_tx, ack_rx) = mpsc::channel::<()>(1);
+                    acks.insert(req.id, ack_tx);
+                    Some(ack_rx)
+                } else { None };
+                tokio::spawn(async move {
+                    serve_request(router, ctx, req, tx, cancel_rx, ack_rx).await;
+                });
+            }
+            Some(bytes) = rx.recv() => {
+                if ws.send(bytes).await.is_err() { break; }
+            }
+        }
+    }
+    cancels.clear();
+    let _ = ws.close().await;
+    Ok(())
+}

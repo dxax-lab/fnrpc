@@ -134,6 +134,17 @@ impl WsClient {
         }
     }
 
+    /// Open a bidirectional call. Items can be pushed with
+    /// [`WsCall::send`](WsCall::send); the server streams responses back.
+    pub async fn bidi(&self, path: impl Into<String>) -> Result<WsCall, String> {
+        let id = self.id();
+        Ok(WsCall {
+            id,
+            path: path.into(),
+            tx: self.tx.clone(),
+        })
+    }
+
     /// Negotiate protocol parameters with the server. Cached after the first call.
     pub async fn negotiate(&mut self, offer: impl Into<String>) -> Result<Negotiated, String> {
         if let Some(n) = &self.negotiated {
@@ -235,5 +246,44 @@ async fn driver(
             attempt = 0;
             return Box::pin(driver(url, policy, new_socket, rx)).await;
         }
+    }
+}
+
+/// An open bidirectional call. Dropping it does not close the call; send an
+/// explicit interrupt via the client if needed.
+pub struct WsCall {
+    id: u64,
+    path: String,
+    tx: mpsc::UnboundedSender<Outgoing>,
+}
+
+impl WsCall {
+    /// The call id.
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// Start the call on the server.
+    pub fn start(&self) -> Result<(), String> {
+        self.tx
+            .send(Outgoing {
+                frame: WsRequest {
+                    id: self.id,
+                    path: self.path.clone(),
+                    ..Default::default()
+                },
+                reply: None,
+            })
+            .map_err(|_| "ws client driver stopped".to_string())
+    }
+
+    /// Push one item to the server.
+    pub fn send(&self, data: impl Into<String>) -> Result<(), String> {
+        self.tx
+            .send(Outgoing {
+                frame: WsRequest::item(self.id, data),
+                reply: None,
+            })
+            .map_err(|_| "ws client driver stopped".to_string())
     }
 }
