@@ -159,12 +159,13 @@ No `Box<dyn Any>` lookup at request time — dhat unchanged.
 **Measured cost of runtime lookup** (`benches/src/bin/ctx_bench.rs`, 2M calls):
 compile-time generic context access = 41-55ms; runtime `http::Extensions::get::<T>()` = 778-786ms (~15-19x slower). Erased context is CPU-expensive even though heap allocation is identical. This is why the xitca-style compile-time approach was chosen.
 
-Fundamental constraint: inventory submissions are link-time type-erased, so a
-handler with a Ctx-specific `RpcFn<Ctx>` impl cannot be auto-registered by
-inventory while keeping Ctx compile-time typed. The PoC therefore auto-
-registers only no-ctx handlers (blanket `impl<T> RpcFn<T>`); ctx-bound
-handlers use explicit `route_fn`. xitca's state extraction API makes those
-handlers cleaner (typed extractors instead of raw `&Ctx`).
+**ctx-bound handlers now auto-register too.** The proc macro reads the
+`ctx: &MyCtx` parameter and generates a register function that downcasts the
+builder to `RpcRouterBuilder<MyCtx>`; `build_from_registry::<Ctx>` matches by
+`TypeId` at build time. The downcast happens once at router build — never per
+request — so dispatch remains compile-time typed (xitca-style, zero runtime
+state lookup). No-ctx handlers blanket-register into unit routers (and can be
+explicitly `route_fn`'d into any Ctx router).
 
 ## WebSocket transport — 2026-12-04
 

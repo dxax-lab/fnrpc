@@ -5,18 +5,14 @@
 //! with [`RpcRouterBuilder::build_from_registry`] collects them all — no
 //! central list of `route_fn(...)` calls needed.
 //!
-//! This mirrors Dioxus `ServerFunction::collect()` and Next.js / TanStack
-//! Start server functions: the function declares itself as a server function,
-//! and the router discovers it at build time.
-//!
-//! # PoC scope
-//!
-//! Auto-registration currently supports `Ctx = ()` only. Handlers with a
-//! custom context must still be registered explicitly with `route_fn`.
-//! Each registration is idempotent by procedure key — a duplicate key from
-//! explicit and automatic registration is ignored (explicit wins).
+//! Ctx handling: the proc macro reads the handler's `ctx: &MyCtx` parameter
+//! and generates a register function that downcasts the builder to
+//! `RpcRouterBuilder<MyCtx>`. At build time, registrations are matched by
+//! `TypeId` against the router's Ctx. The downcast happens **once at router
+//! build**, never per request — request dispatch stays compile-time typed
+//! (xitca-style) with no runtime state lookup.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 
 use crate::router::{RpcRouter, RpcRouterBuilder};
 
@@ -27,10 +23,12 @@ pub struct RpcRegistration {
     pub method: &'static str,
     pub input_rust: &'static str,
     pub output_rust: &'static str,
-    /// Register this procedure into a unit-context router.
-    pub register: fn(&mut RpcRouterBuilder<()>),
-    /// TypeId of the registration's context (`()` for PoC).
+    /// The Ctx type this handler was declared with (`()` for no-ctx handlers).
     pub ctx_type: fn() -> TypeId,
+    /// Register into the builder (downcasts to the declared Ctx type).
+    pub register: fn(&mut dyn Any),
+    /// No-ctx handlers can register into a router of any Ctx.
+    pub no_ctx: bool,
 }
 
 inventory::collect!(RpcRegistration);
@@ -43,8 +41,9 @@ impl RpcRegistration {
         method: &'static str,
         input_rust: &'static str,
         output_rust: &'static str,
-        register: fn(&mut RpcRouterBuilder<()>),
         ctx_type: fn() -> TypeId,
+        register: fn(&mut dyn Any),
+        no_ctx: bool,
     ) -> Self {
         Self {
             key,
@@ -52,14 +51,15 @@ impl RpcRegistration {
             method,
             input_rust,
             output_rust,
-            register,
             ctx_type,
+            register,
+            no_ctx,
         }
     }
 
-    /// True when this registration can be added to a `Ctx = ()` router.
-    pub fn matches_unit_ctx(&self) -> bool {
-        (self.ctx_type)() == TypeId::of::<()>()
+    /// Whether this registration is compatible with a router of Ctx type `wanted`.
+    pub fn supports(&self, wanted: TypeId) -> bool {
+        self.no_ctx || (self.ctx_type)() == wanted
     }
 }
 
@@ -68,17 +68,24 @@ pub fn registrations() -> impl Iterator<Item = &'static RpcRegistration> {
     inventory::iter::<RpcRegistration>.into_iter()
 }
 
-/// Build a unit-context router from every auto-registered procedure.
+/// Build a router of any Ctx from compatible auto-registered procedures.
 ///
-/// Explicitly registered procedures on the builder are kept; auto-registered
-/// ones with a duplicate key are skipped.
-pub fn build_unit_router(mut builder: RpcRouterBuilder<()>) -> RpcRouter<()> {
+/// - No-ctx procedures (blanket `impl<T> RpcFn<T>`) always register.
+/// - Ctx-bound procedures register only when their declared Ctx matches.
+/// - Explicitly registered procedures win on duplicate keys.
+pub fn build_from_registry<Ctx: Send + Sync + 'static>(
+    mut builder: RpcRouterBuilder<Ctx>,
+) -> RpcRouter<Ctx> {
     let existing: Vec<_> = builder.procedures.iter().map(|p| p.key).collect();
+    let wanted = TypeId::of::<Ctx>();
     for reg in registrations() {
-        if !reg.matches_unit_ctx() {
+        if !reg.supports(wanted) || existing.contains(&reg.key) {
             continue;
         }
-        if existing.contains(&reg.key) {
+        // No-ctx handlers are generated to downcast to `RpcRouterBuilder<()>`
+        // (their blanket impl makes them usable with any Ctx via explicit
+        // route_fn). Skip them for non-unit routers to avoid a downcast panic.
+        if reg.no_ctx && wanted != TypeId::of::<()>() {
             continue;
         }
         (reg.register)(&mut builder);
@@ -86,23 +93,7 @@ pub fn build_unit_router(mut builder: RpcRouterBuilder<()>) -> RpcRouter<()> {
     builder.build()
 }
 
-/// Register every auto-discovered **no-ctx** procedure into a builder of any
-/// Ctx. No-ctx handlers implement `RpcFn<Ctx>` for all `Ctx`, so this is safe
-/// for any router; ctx-bound handlers remain explicit.
-///
-/// The `register_ctx` closure is supplied by the caller (the proc macro
-/// generates a per-handler `register_ctx::<Ctx>` that calls
-/// [`RpcRouterBuilder::register_fn_in_place`]). This keeps Ctx compile-time
-/// typed — no `Box<dyn Any>` state lookup at request time.
-pub fn register_discovered<Ctx: Send + Sync + 'static>(
-    builder: &mut RpcRouterBuilder<Ctx>,
-    mut register_ctx: impl FnMut(&'static RpcRegistration, &mut RpcRouterBuilder<Ctx>),
-) {
-    let existing: Vec<_> = builder.procedures.iter().map(|p| p.key).collect();
-    for reg in registrations() {
-        if !reg.matches_unit_ctx() || existing.contains(&reg.key) {
-            continue;
-        }
-        register_ctx(reg, builder);
-    }
+/// Build a unit-context router (convenience wrapper).
+pub fn build_unit_router(builder: RpcRouterBuilder<()>) -> RpcRouter<()> {
+    build_from_registry(builder)
 }

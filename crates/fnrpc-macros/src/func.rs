@@ -182,6 +182,33 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     let reg_fn_ident = syn::Ident::new(&format!("__fnrpc_register_{}", fn_name), fn_name.span());
 
     let method_upper = method_str.to_uppercase();
+    // Registration code is generated in both branches. The register fn
+    // downcasts to the handler's concrete Ctx type (known from the signature
+    // at macro-expansion time), so no runtime state lookup is needed.
+    let registration = quote! {
+        fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
+            let builder = builder
+                .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty>>()
+                .expect("fnrpc: inventory registration Ctx mismatch");
+            builder.register_fn_in_place(#struct_name);
+        }
+
+        #[allow(non_upper_case_globals)]
+        const #reg_ident: fnrpc::registry::RpcRegistration =
+            fnrpc::registry::RpcRegistration::new(
+                #path_val,
+                #kind,
+                #method_upper,
+                ::std::stringify!(#input_ty),
+                ::std::stringify!(#output_ty),
+                ::std::any::TypeId::of::<#ctx_ty>,
+                #reg_fn_ident,
+                false,
+            );
+
+        fnrpc::inventory_submit! { #reg_ident }
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
@@ -203,6 +230,8 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     Box::pin(async move { #exec_body })
                 }
             }
+
+            #registration
         }
     } else {
         quote! {
@@ -226,9 +255,13 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 }
             }
 
-            // Compile-time registration: the router can discover this
-            // procedure without an explicit `route_fn(...)` call.
-            fn #reg_fn_ident(builder: &mut fnrpc::router::RpcRouterBuilder<()>) {
+            // No-ctx handler: registered into unit-context routers.
+            // For custom-Ctx routers these can still be added explicitly
+            // with `route_fn` (their blanket impl works for any Ctx).
+            fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
+                let builder = builder
+                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<()>>()
+                    .expect("fnrpc: no-ctx inventory registration into unit router");
                 builder.register_fn_in_place(#struct_name);
             }
 
@@ -240,13 +273,12 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     #method_upper,
                     ::std::stringify!(#input_ty),
                     ::std::stringify!(#output_ty),
-                    #reg_fn_ident,
                     ::std::any::TypeId::of::<()>,
+                    #reg_fn_ident,
+                    true,
                 );
 
-            fnrpc::inventory_submit! {
-                #reg_ident
-            }
+            fnrpc::inventory_submit! { #reg_ident }
         }
     };
 

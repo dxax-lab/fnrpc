@@ -400,17 +400,15 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
     codec: C,
 }
 
-impl RpcRouterBuilder<(), JsonCodecPlugin> {
-    /// Build a router whose procedures were all discovered at link time via
-    /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` inventory
-    /// submissions. Explicitly registered procedures are kept; auto-registered
-    /// duplicates are skipped.
-    pub fn build_from_registry(self) -> RpcRouter<()> {
-        crate::registry::build_unit_router(self)
-    }
-}
-
 impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx, JsonCodecPlugin> {
+    /// Build a router whose procedures were discovered at link time via
+    /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` inventory
+    /// submissions. No-ctx procedures join any router; ctx-bound ones join
+    /// only their declared Ctx. Explicit registrations win on duplicates.
+    pub fn build_from_registry(self) -> RpcRouter<Ctx> {
+        crate::registry::build_from_registry(self)
+    }
+
     /// Create an empty router builder with the default JSON codec.
     pub fn new() -> Self {
         let mut types = specta::Types::default();

@@ -57,3 +57,39 @@ async fn explicit_registration_is_kept_and_wins_over_duplicates() {
     // No duplicate auto_echo entry.
     assert_eq!(keys.iter().filter(|&&k| k == "auto_echo").count(), 1);
 }
+
+// ── Ctx-bound handlers auto-register into their declared Ctx router ──
+
+#[derive(Clone)]
+struct MyCtx {
+    prefix: &'static str,
+}
+
+#[fnrpc::rpc_query("get", "ctx_echo")]
+async fn ctx_echo(ctx: &MyCtx, input: String) -> String {
+    format!("{}{}", ctx.prefix, input)
+}
+
+#[tokio::test]
+async fn ctx_bound_handlers_auto_register_into_matching_router() {
+    let router = RpcRouterBuilder::<MyCtx>::new().build_from_registry();
+    let keys: Vec<_> = router.procedures().iter().map(|p| p.key).collect();
+    assert!(keys.contains(&"ctx_echo"), "keys: {keys:?}");
+
+    let ctx = MyCtx { prefix: "X" };
+    let out = router
+        .dispatch(&ctx, "ctx_echo", br#""hi""#, false)
+        .await
+        .unwrap();
+    assert_eq!(out.data.as_ref(), br#""Xhi""#);
+}
+
+#[tokio::test]
+async fn unit_router_does_not_pick_up_ctx_bound_handlers() {
+    let router = RpcRouterBuilder::<()>::new().build_from_registry();
+    let keys: Vec<_> = router.procedures().iter().map(|p| p.key).collect();
+    assert!(
+        !keys.contains(&"ctx_echo"),
+        "unit router must skip ctx handlers"
+    );
+}
