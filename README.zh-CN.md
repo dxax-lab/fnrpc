@@ -134,24 +134,27 @@ ws.on_upgrade(move |socket| async move {
 
 ### 4. 使用 Rust 客户端（核心用法）
 
-客户端**直接导入同名函数** —— 无需生成 bindings，也无需写 token 类型。同一个 `#[rpc_query]` 声明在服务端和客户端都能用；启用 `fnrpc-client` feature 后，函数体从服务端实现切换为类型安全的客户端调用：
+客户端**导入服务端的函数定义** —— 无需生成 bindings，也无需写 token 类型。客户端 crate 依赖服务端 crate 并为其开启 `fnrpc-client` feature；同一个 `#[rpc_query]` 声明在客户端就编译成类型安全的 RPC 调用：
 
 ```toml
-# Cargo.toml —— 共享 crate，客户端启用这个 feature
-[features]
-fnrpc-client = []
+# 客户端的 Cargo.toml —— 依赖定义 procedure 的 crate，并切换到客户端模式：
+[dependencies]
+my-api = { path = "../my-api", features = ["fnrpc-client"] }
 ```
 
 ```rust
-// 与服务端完全相同的声明：
+// my-api/src/lib.rs —— 一份定义，两端共用：
 #[fnrpc::rpc_query("get", "greet")]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
-// 客户端（启用 feature "fnrpc-client"）：
+// 客户端 crate —— 导入服务端定义，直接调用：
+use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
+
+这适用于任何 Rust 客户端（native、Tauri desktop、wasm）—— `fnrpc-client` feature 是手动开启的，不从 target 推断。宏会把函数体换成对 `__fnrpc_client_call` 的调用（transport 配置见 `fnrpc-client`）。
 
 宏的客户端分支会调用 `__fnrpc_client_call(key, method, input)`，`fnrpc-client` 提供 glue。首次调用前用 `fnrpc_client::set_raw_transport(...)` 安装自定义传输（Tauri IPC、WebSocket、进程内 mock）——默认是 `http::HttpTransport`。信封 wire 格式由 `fnrpc_codec_envelope_client::decode` 还原 `{ json, meta }`。自包含示例见 [`examples/same-name-poc`](./examples/same-name-poc)。同一个 Rust 函数签名既是服务端 handler 也是客户端调用 —— 这是 fnrpc 的核心思想。
 

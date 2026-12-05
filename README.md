@@ -138,24 +138,28 @@ ws.on_upgrade(move |socket| async move {
 
 ### 4. Call from Rust (primary)
 
-Import the **same function** on the client — no bindings, no token type. A single `#[rpc_query]` declaration works on both sides; the `fnrpc-client` feature switches its body from the server implementation to a typed client call:
+Import the **server's function definition** in the client crate — no generated bindings, no token types. The client crate depends on the server crate and enables the `fnrpc-client` feature on it; the same `#[rpc_query]` declaration then compiles to a typed RPC call on the client side:
 
 ```toml
-# Cargo.toml — shared crate, the client enables this feature
-[features]
-fnrpc-client = []
+# Client's Cargo.toml — depend on the crate that defines the procedures,
+# and switch its functions into client mode:
+[dependencies]
+my-api = { path = "../my-api", features = ["fnrpc-client"] }
 ```
 
 ```rust
-// Same declaration as on the server:
+// my-api/src/lib.rs — one definition, shared by both sides:
 #[fnrpc::rpc_query("get", "greet")]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
-// Client side (feature "fnrpc-client" enabled):
+// Client crate — import the server's definition and call it directly:
+use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
+
+This works for any Rust client (native, Tauri desktop, wasm) — the `fnrpc-client` feature is enabled manually, not inferred from the target. The macro swaps the function body for a call to `__fnrpc_client_call` (see `fnrpc-client` for transport setup).
 
 The macro's client branch calls `__fnrpc_client_call(key, method, input)`; `fnrpc-client` provides the glue. Install a custom transport (Tauri IPC, WebSocket, in-process mock) with `fnrpc_client::set_raw_transport(...)` before the first call — the default is `http::HttpTransport`. For the envelope wire format, `fnrpc_codec_envelope_client::decode` reverses `{ json, meta }`. See [`examples/same-name-poc`](./examples/same-name-poc) for a self-contained setup. The same Rust function signature is the server handler and the client call — this is fnrpc's core idea.
 
