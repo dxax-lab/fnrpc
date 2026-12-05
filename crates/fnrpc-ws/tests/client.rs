@@ -81,3 +81,24 @@ async fn negotiate_hello() {
     assert!(n.window > 0);
     assert_eq!(client.negotiated(), Some(&n));
 }
+
+#[tokio::test]
+async fn heartbeat_keeps_healthy_connection_alive() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    spawn_server(listener).await;
+    let hb = fnrpc_ws::client::Heartbeat {
+        interval: Duration::from_millis(20),
+        timeout: Duration::from_millis(50),
+        enabled: true,
+    };
+    let client = WsClient::connect_with_all(&url, RetryPolicy::Never, hb)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(120)).await;
+    let resp = client.call("echo", r#""still alive""#).await.unwrap();
+    match resp.kind {
+        WsResponseKind::Ok { data } => assert_eq!(data, r#""still alive""#),
+        _ => panic!(),
+    }
+}

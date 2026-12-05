@@ -55,6 +55,30 @@ impl RetryPolicy {
     }
 }
 
+/// Application-level heartbeat settings.
+///
+/// Mirrors Effect RPC's `makePinger`: a ping is sent every `interval`; any
+/// received frame refreshes liveness. If no frame arrives within `timeout`
+/// after a ping was sent, the connection is declared dead and the driver
+/// reconnects (in-flight calls fail).
+#[derive(Debug, Clone)]
+pub struct Heartbeat {
+    pub interval: Duration,
+    pub timeout: Duration,
+    /// Send a `WsRequest::ping` frame each tick. Disable for no heartbeats.
+    pub enabled: bool,
+}
+
+impl Default for Heartbeat {
+    fn default() -> Self {
+        Self {
+            interval: Duration::from_secs(5),
+            timeout: Duration::from_secs(5),
+            enabled: false,
+        }
+    }
+}
+
 /// A connected fnrpc WebSocket client.
 pub struct WsClient {
     url: String,
@@ -62,6 +86,7 @@ pub struct WsClient {
     tx: mpsc::UnboundedSender<Outgoing>,
     next_id: Arc<std::sync::atomic::AtomicU64>,
     negotiated: Option<Negotiated>,
+    heartbeat: Heartbeat,
 }
 
 /// Protocol parameters agreed with the server during the hello exchange.
@@ -86,13 +111,20 @@ impl WsClient {
         let url = url.into();
         let (socket, _) = connect_async(&url).await.map_err(|e| e.to_string())?;
         let (tx, rx) = mpsc::unbounded_channel::<Outgoing>();
-        tokio::spawn(driver(url.clone(), RetryPolicy::default(), socket, rx));
+        tokio::spawn(driver(
+            url.clone(),
+            RetryPolicy::default(),
+            Heartbeat::default(),
+            socket,
+            rx,
+        ));
         Ok(Self {
             url,
             policy: RetryPolicy::default(),
             tx,
             next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
             negotiated: None,
+            heartbeat: Heartbeat::default(),
         })
     }
 
@@ -106,14 +138,52 @@ impl WsClient {
         let url = url.into();
         let (socket, _) = connect_async(&url).await.map_err(|e| e.to_string())?;
         let (tx, rx) = mpsc::unbounded_channel::<Outgoing>();
-        tokio::spawn(driver(url.clone(), policy.clone(), socket, rx));
+        tokio::spawn(driver(
+            url.clone(),
+            policy.clone(),
+            Heartbeat::default(),
+            socket,
+            rx,
+        ));
         Ok(Self {
             url,
             policy,
             tx,
             next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
             negotiated: None,
+            heartbeat: Heartbeat::default(),
         })
+    }
+
+    /// Connect with full control over retry and heartbeat settings.
+    pub async fn connect_with_all(
+        url: impl Into<String>,
+        policy: RetryPolicy,
+        heartbeat: Heartbeat,
+    ) -> Result<Self, String> {
+        let url = url.into();
+        let (socket, _) = connect_async(&url).await.map_err(|e| e.to_string())?;
+        let (tx, rx) = mpsc::unbounded_channel::<Outgoing>();
+        tokio::spawn(driver(
+            url.clone(),
+            policy.clone(),
+            heartbeat.clone(),
+            socket,
+            rx,
+        ));
+        Ok(Self {
+            url,
+            policy,
+            tx,
+            next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            negotiated: None,
+            heartbeat,
+        })
+    }
+
+    /// Heartbeat settings in use.
+    pub fn heartbeat(&self) -> &Heartbeat {
+        &self.heartbeat
     }
 
     fn id(&self) -> u64 {
@@ -231,11 +301,20 @@ fn fail_one(
 async fn driver(
     url: String,
     policy: RetryPolicy,
+    heartbeat: Heartbeat,
     mut socket: Socket,
     mut rx: mpsc::UnboundedReceiver<Outgoing>,
 ) {
     let mut waiting: HashMap<u64, oneshot::Sender<Result<WsResponse, String>>> = HashMap::new();
     let mut attempt = 0usize;
+
+    // Effect-RPC-style heartbeat: any decoded frame refreshes liveness; a
+    // ping is sent each tick and a missing frame within `timeout` kills the
+    // socket (which triggers reconnect via the policy below).
+    let mut last_seen = tokio::time::Instant::now();
+    let mut awaiting_pong = false;
+    let mut ticker = tokio::time::interval(heartbeat.interval);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     loop {
         tokio::select! {
@@ -250,6 +329,18 @@ async fn driver(
                 };
                 if socket.send(Message::Binary(bytes.into())).await.is_err() { break; }
             }
+            _ = ticker.tick(), if heartbeat.enabled => {
+                // A late tick must send a ping before declaring the socket silent.
+                if awaiting_pong && last_seen.elapsed() > heartbeat.timeout {
+                    break;
+                }
+                awaiting_pong = true;
+                let bytes = match serde_json::to_vec(&WsRequest::ping(0)) {
+                    Ok(b) => b,
+                    Err(_) => continue,
+                };
+                if socket.send(Message::Binary(bytes.into())).await.is_err() { break; }
+            }
             msg = socket.next() => {
                 let Some(msg) = msg else { break; };
                 let bytes = match msg {
@@ -258,6 +349,9 @@ async fn driver(
                     Ok(_) => continue,
                     Err(_) => break,
                 };
+                // Any decoded frame counts as liveness (not just pong).
+                last_seen = tokio::time::Instant::now();
+                awaiting_pong = false;
                 if let Ok(resp) = WsResponse::from_bytes(&bytes) {
                     if let Some(reply) = waiting.remove(&resp.id) {
                         let _ = reply.send(Ok(resp));
@@ -277,7 +371,7 @@ async fn driver(
         tokio::time::sleep(delay).await;
         if let Ok((new_socket, _)) = connect_async(&url).await {
             attempt = 0;
-            return Box::pin(driver(url, policy, new_socket, rx)).await;
+            return Box::pin(driver(url, policy, heartbeat, new_socket, rx)).await;
         }
     }
 }

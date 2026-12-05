@@ -371,3 +371,21 @@ async fn read_ws_response(
         }
     }
 }
+
+#[tokio::test]
+async fn oversized_frame_is_rejected() {
+    let url = spawn_server().await;
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    let big = "x".repeat(fnrpc_ws::MAX_FRAME_BYTES as usize + 1);
+    let req = WsRequest {
+        id: 3,
+        path: "echo".into(),
+        input: big,
+        ..Default::default()
+    };
+    ws.send(Message::Binary(serde_json::to_vec(&req).unwrap().into()))
+        .await
+        .unwrap();
+    let resp = read_response(&mut ws).await;
+    assert!(matches!(resp.kind, WsResponseKind::Err { .. }));
+}

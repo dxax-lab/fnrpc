@@ -267,6 +267,11 @@ where
                     Some(Ok(bytes)) => bytes,
                     Some(Err(_)) | None => break,
                 };
+                if bytes.len() > MAX_FRAME_BYTES as usize {
+                    let err = fnrpc::error::RpcErr::new("FRAME_TOO_LARGE", "frame exceeds MAX_FRAME_BYTES");
+                    if let Ok(b) = WsResponse::err(0, err).to_bytes() { let _ = tx.send(b); }
+                    continue;
+                }
                 let req = match WsRequest::from_bytes(&bytes) {
                     Ok(req) => req,
                     Err(err) => {

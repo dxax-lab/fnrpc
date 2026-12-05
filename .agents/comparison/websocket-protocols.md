@@ -16,14 +16,14 @@ Sources (local checkouts):
 | Client backpressure | `Ack` per chunk (`supportsAck`) | credit window (`Hello.window`, `Grant`) | `ack_mode` + `WsRequest::ack` |
 | Interrupt | `Interrupt` + interruptors | `Cancel` | `cancel` / `interrupt(reason)` |
 | Half-close | `Eof` | `End` | no |
-| Heartbeat | `Ping`/`Pong` + timeout | application `Ping`/`Pong` | `ping`/`Pong` (no timeout yet) |
+| Heartbeat | `Ping`/`Pong` + timeout | application `Ping`/`Pong` | `ping`/`Pong` + liveness timeout (`Heartbeat`) |
 | Reconnect | `retryTransientErrors` + `retryPolicy` | no client-side retry in WS client | `RetryPolicy` (Never/Fixed/Exponential) |
 | Protocol negotiation | no | `Hello` (codec/max_frame/window/session) + subprotocol | `hello` -> `Hello{codec,max_frame,window,session}` |
 | Bidirectional stream | no | yes (`WsCall::send`/`next`) | `WsRequest::item` + `BidiFn`/`BidiRegistry` |
 | Resume | no | `Resume{session, calls:[{id,cursor}]}` + `Cursor` | `resume(session, calls)` with in-memory chunk buffer |
 | Binary codec | via `RpcSerialization` pluggable | postcard (`idrpc.postcard.v1`, typed codecs) | codec bytes carried as JSON string; postcard not implemented |
 | TLS | via `Socket` layer | built-in rustls + custom CA + platform verifier | `tls` feature + `connect_wss` (platform roots) |
-| Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` constant (not enforced) |
+| Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` enforced on recv |
 
 ## Effect RPC (TS) heartbeat implementation
 
@@ -42,8 +42,9 @@ Sources (local checkouts):
 
 Key insight: "any decoded frame counts as liveness" — a server that keeps
 pushing data is never declared dead even if it never answers a ping explicitly.
-fnrpc currently only implements the request/response ping, not the timeout
-detection.
+fnrpc now implements the same liveness model in `Heartbeat`: any decoded
+frame refreshes `last_seen`, and a missing frame within `timeout` after a
+ping breaks the socket and triggers reconnect.
 
 ## id_effect_rpc resume model
 
@@ -60,8 +61,9 @@ shared session store; TS Effect RPC does not have this either.
 
 ## Gaps worth closing (in rough priority order)
 
-1. Ping **timeout** detection (liveness from any frame), per TS Effect RPC.
-2. Enforce `MAX_FRAME_BYTES` on incoming frames.
-3. `Eof` / half-close frame.
-4. Cross-connection session store for resume (only id_effect_rpc has it).
-5. postcard codec plugin (codec-layer concern, not WS transport).
+1. `Eof` / half-close frame.
+2. Cross-connection session store for resume (only id_effect_rpc has it).
+3. postcard codec plugin (codec-layer concern, not WS transport).
+
+Done since this note was written: ping timeout detection (liveness from any
+frame, per TS Effect RPC) and `MAX_FRAME_BYTES` enforcement on recv.
