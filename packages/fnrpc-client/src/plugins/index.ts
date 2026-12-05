@@ -13,9 +13,9 @@ export interface RpcCodecPlugin {
   /** Equal to the server `CodecPlugin::name()` this plugin pairs with. */
   readonly name: string;
   /** Encode a JS value into the request body sent to the server. */
-  encodeInput(input: unknown): unknown;
+  encodeInput(input: unknown, path?: string): unknown;
   /** Decode a server response body into a JS value. */
-  decodeOutput(value: unknown): unknown;
+  decodeOutput(value: unknown, path?: string): unknown;
 }
 
 /**
@@ -29,3 +29,5 @@ export const BareCodecPlugin: RpcCodecPlugin = {
 };
 
 export { EnvelopeCodecPlugin } from "./envelope-codec-plugin";
+export { createJsonSchemaCodecPlugin } from "./json-schema-codec-plugin";
+export type { BigintPaths } from "./json-schema-codec-plugin";

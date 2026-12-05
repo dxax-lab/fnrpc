@@ -3,7 +3,9 @@ export { fetchTransport, consumeEventIterator } from "./UntypedClient";
 export {
   BareCodecPlugin,
   EnvelopeCodecPlugin,
+  createJsonSchemaCodecPlugin,
   type RpcCodecPlugin,
+  type BigintPaths,
 } from "./plugins";
 export { tauriTransport } from "./tauri";
 export {

@@ -150,9 +150,11 @@ mod envelope;
 /// client codecs are paired: the TS side must use a matching transport.
 // ── Codec implementations ─────────────────────────────────
 mod json;
+mod json_schema;
 
 pub use self::envelope::EnvelopeCodecPlugin;
 pub use self::json::{JsonCodecPlugin, is_unit_type};
+pub use self::json_schema::JsonSchemaCodecPlugin;
 
 /// Parse the `input` query parameter as JSON.
 

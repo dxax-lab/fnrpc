@@ -38,7 +38,8 @@ use specta::datatype::{
     UnnamedFields,
 };
 use specta::{Format as _, Type, Types};
-use specta_serde::{Phase, PhasesFormat, select_phase_datatype};
+pub use specta_serde::Phase;
+use specta_serde::{PhasesFormat, select_phase_datatype};
 
 /// Convert a bigint-typed JSON value from its wire (string) form into a JSON
 /// number, using the server's own schema rather than a client `meta` envelope.
@@ -115,15 +116,7 @@ fn bigint_paths<T: Type + 'static>(phase: Phase) -> Arc<Vec<Vec<Segment>>> {
 
     let (types, dt) = wire_type::<T>(phase);
     let mut paths: Vec<Vec<Segment>> = Vec::new();
-    collect_bigint_paths(
-        &dt,
-        &mut Vec::new(),
-        &mut paths,
-        &types,
-        phase,
-        &[],
-        0,
-    );
+    collect_bigint_paths(&dt, &mut Vec::new(), &mut paths, &types, phase, &[], 0);
     let paths = Arc::new(paths);
     guard.insert(key, Arc::clone(&paths));
     paths
@@ -155,7 +148,10 @@ pub(crate) type MetaItem = (u8, Vec<Segment>);
 /// any such heuristic is untrustworthy and forces the client to sniff for the
 /// envelope. A constant structure lets the client always parse `{ json, meta }`
 /// and rebuild `BigInt`s from `meta` without guessing.
-pub fn encode_bigint_by_schema<T: Type + Serialize + 'static>(output: &T) -> Value {
+/// Convert BigInt leaves to strings according to T's schema, returning the
+/// plain (non-enveloped) JSON value. Both JSON Schema codec and envelope codec
+/// use this; the latter additionally wraps the result with `meta`.
+pub fn bigint_to_string_by_schema<T: Type + Serialize + 'static>(output: &T) -> Value {
     let mut json = match serde_json::to_value(output) {
         Ok(v) => v,
         Err(_) => return Value::Null,
@@ -167,10 +163,14 @@ pub fn encode_bigint_by_schema<T: Type + Serialize + 'static>(output: &T) -> Val
         to_string_at(&mut json, path, 0);
     }
 
-    let meta: Vec<MetaItem> = paths
-        .iter()
-        .map(|p| (BIGINT_TYPE_ID, p.clone()))
-        .collect();
+    json
+}
+
+pub fn encode_bigint_by_schema<T: Type + Serialize + 'static>(output: &T) -> Value {
+    let json = bigint_to_string_by_schema(output);
+
+    let paths = bigint_paths::<T>(Phase::Serialize);
+    let meta: Vec<MetaItem> = paths.iter().map(|p| (BIGINT_TYPE_ID, p.clone())).collect();
 
     let mut envelope = serde_json::Map::new();
     envelope.insert("json".to_string(), json);
@@ -673,4 +673,22 @@ mod tests {
         );
         assert_eq!(decoded["list"], json!([1, 2, 18446744073709551615u64]));
     }
+}
+
+/// Export BigInt leaf paths as TS-friendly segments for runtime codecs.
+/// `Field`/`Index` become strings; `AnyElem`/`AnyKey` become `"*"`
+/// (matching the TS serializer's wildcard segment).
+pub fn bigint_path_strings<T: Type + 'static>(phase: Phase) -> Vec<Vec<String>> {
+    bigint_paths::<T>(phase)
+        .iter()
+        .map(|path| {
+            path.iter()
+                .map(|seg| match seg {
+                    Segment::Field(name) => name.clone(),
+                    Segment::Index(i) => i.to_string(),
+                    Segment::AnyElem | Segment::AnyKey => "*".to_string(),
+                })
+                .collect()
+        })
+        .collect()
 }
