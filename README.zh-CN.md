@@ -160,9 +160,7 @@ use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
 
-客户端调用 `__fnrpc_client_call`（用 `fnrpc_client::set_raw_transport` 设置传输）。适用于任何 Rust 客户端（native、Tauri desktop、wasm）—— 无需按 target 判断。可运行的双模式演示见 [`examples/same-name-poc`](./examples/same-name-poc)。
-
-宏的客户端分支会调用 `__fnrpc_client_call(key, method, input)`，`fnrpc-client` 提供 glue。首次调用前用 `fnrpc_client::set_raw_transport(...)` 安装自定义传输（Tauri IPC、WebSocket、进程内 mock）——默认是 `http::HttpTransport`。信封 wire 格式由 `fnrpc_codec_envelope_client::decode` 还原 `{ json, meta }`。自包含示例见 [`examples/same-name-poc`](./examples/same-name-poc)。同一个 Rust 函数签名既是服务端 handler 也是客户端调用 —— 这是 fnrpc 的核心思想。
+宏的客户端分支调用 `fnrpc-client` 的 `__fnrpc_client_call(key, method, input)`。首次调用前用 `fnrpc_client::set_raw_transport(...)` 安装自定义传输（Tauri IPC、WebSocket、进程内 mock）——默认是 `http::HttpTransport`。适用于任何 Rust 客户端（native、Tauri desktop、wasm），无需按 target 判断。信封 wire 格式由 `fnrpc_codec_envelope_client::decode` 还原 `{ json, meta }`。可运行的双模式演示见 [`examples/same-name-poc`](./examples/same-name-poc)。
 
 ### 5. 生成 TypeScript 类型
 

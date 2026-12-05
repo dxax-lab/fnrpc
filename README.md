@@ -164,9 +164,7 @@ use my_api::greet;
 let msg = greet("world".to_string()).await;   // -> "Hello, world!"
 ```
 
-The client calls `__fnrpc_client_call` (set the transport via `fnrpc_client::set_raw_transport`). Works for any Rust client (native, Tauri desktop, wasm) — no wasm target detection required. See [`examples/same-name-poc`](./examples/same-name-poc) for a runnable two-mode demo.
-
-The macro's client branch calls `__fnrpc_client_call(key, method, input)`; `fnrpc-client` provides the glue. Install a custom transport (Tauri IPC, WebSocket, in-process mock) with `fnrpc_client::set_raw_transport(...)` before the first call — the default is `http::HttpTransport`. For the envelope wire format, `fnrpc_codec_envelope_client::decode` reverses `{ json, meta }`. See [`examples/same-name-poc`](./examples/same-name-poc) for a self-contained setup. The same Rust function signature is the server handler and the client call — this is fnrpc's core idea.
+The macro's client branch calls `__fnrpc_client_call(key, method, input)` from the `fnrpc-client` crate. Install a custom transport (Tauri IPC, WebSocket, in-process mock) with `fnrpc_client::set_raw_transport(...)` before the first call — the default is `http::HttpTransport`. Works for any Rust client (native, Tauri desktop, wasm); no wasm target detection. For the envelope wire format, `fnrpc_codec_envelope_client::decode` reverses `{ json, meta }`. See [`examples/same-name-poc`](./examples/same-name-poc) for a runnable two-mode demo.
 
 ### 5. Generate TypeScript bindings
 
