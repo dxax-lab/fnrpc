@@ -88,3 +88,72 @@ async fn bidi_echo() {
     }
     assert_eq!(chunks, vec!["one".to_string(), "two".to_string()]);
 }
+
+#[tokio::test]
+async fn eof_half_closes_bidi_input() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let router = Arc::new(fnrpc::router::RpcRouterBuilder::<()>::new().build());
+    let bidi = BidiRegistry::new().register("echo_bidi", EchoBidi);
+    let bidi_for_server = bidi.clone();
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            let ws = accept_async(socket).await.unwrap();
+            let r = router.clone();
+            tokio::spawn(handle_connection_bidi(
+                r,
+                (),
+                fnrpc_ws::TungsteniteIo(ws),
+                bidi_for_server.clone(),
+            ));
+        }
+    });
+
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    let start = WsRequest {
+        id: 5,
+        path: "echo_bidi".into(),
+        ..Default::default()
+    };
+    ws.send(Message::Binary(serde_json::to_vec(&start).unwrap().into()))
+        .await
+        .unwrap();
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest::item(5, "x")).unwrap().into(),
+    ))
+    .await
+    .unwrap();
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest::eof(5)).unwrap().into(),
+    ))
+    .await
+    .unwrap();
+
+    let chunk = loop {
+        let msg = ws.next().await.unwrap().unwrap();
+        let bytes = match msg {
+            Message::Binary(b) => b.to_vec(),
+            Message::Text(t) => t.as_bytes().to_vec(),
+            _ => continue,
+        };
+        let resp = fnrpc::ws_protocol::WsResponse::from_bytes(&bytes).unwrap();
+        if let WsResponseKind::Chunk { data, .. } = resp.kind {
+            break data;
+        }
+    };
+    assert_eq!(chunk, "x");
+    // After eof the handler ends normally.
+    let end = loop {
+        let msg = ws.next().await.unwrap().unwrap();
+        let bytes = match msg {
+            Message::Binary(b) => b.to_vec(),
+            Message::Text(t) => t.as_bytes().to_vec(),
+            _ => continue,
+        };
+        let resp = fnrpc::ws_protocol::WsResponse::from_bytes(&bytes).unwrap();
+        if matches!(resp.kind, WsResponseKind::End) {
+            break;
+        }
+    };
+    let _ = end;
+}

@@ -15,7 +15,7 @@ Sources (local checkouts):
 | Server streaming | yes | yes | yes (`Chunk`/`End`) |
 | Client backpressure | `Ack` per chunk (`supportsAck`) | credit window (`Hello.window`, `Grant`) | `ack_mode` + `WsRequest::ack` |
 | Interrupt | `Interrupt` + interruptors | `Cancel` | `cancel` / `interrupt(reason)` |
-| Half-close | `Eof` | `End` | no |
+| Half-close | `Eof` | `End` | `WsRequest::eof` (per-call + connection-level) |
 | Heartbeat | `Ping`/`Pong` + timeout | application `Ping`/`Pong` | `ping`/`Pong` + liveness timeout (`Heartbeat`) |
 | Reconnect | `retryTransientErrors` + `retryPolicy` | no client-side retry in WS client | `RetryPolicy` (Never/Fixed/Exponential) |
 | Protocol negotiation | no | `Hello` (codec/max_frame/window/session) + subprotocol | `hello` -> `Hello{codec,max_frame,window,session}` |
@@ -61,9 +61,10 @@ shared session store; TS Effect RPC does not have this either.
 
 ## Gaps worth closing (in rough priority order)
 
-1. `Eof` / half-close frame.
-2. Cross-connection session store for resume (only id_effect_rpc has it).
+1. Cross-connection session store for resume (only id_effect_rpc has it).
 3. postcard codec plugin (codec-layer concern, not WS transport).
 
 Done since this note was written: ping timeout detection (liveness from any
-frame, per TS Effect RPC) and `MAX_FRAME_BYTES` enforcement on recv.
+frame, per TS Effect RPC), `MAX_FRAME_BYTES` enforcement on recv, and `Eof`
+half-close (per-call drops the bidi item sender so the handler ends normally;
+id=0 marks the connection closed to new calls while existing ones finish).

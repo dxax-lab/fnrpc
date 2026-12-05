@@ -59,6 +59,10 @@ pub struct WsRequest {
     /// Resume request: (session_id, [(call_id, cursor)]).
     #[serde(default)]
     pub resume: Option<(u64, Vec<(u64, u64)>)>,
+    /// Half-close: the client will send no more items for this call.
+    /// `id = 0` means the client will open no more calls on this connection.
+    #[serde(default)]
+    pub eof: bool,
 }
 
 impl WsRequest {
@@ -93,6 +97,15 @@ impl WsRequest {
             ..Self::default()
         }
     }
+    /// Half-close a call's input stream (or the whole connection with id 0).
+    pub fn eof(id: u64) -> Self {
+        Self {
+            id,
+            eof: true,
+            ..Self::default()
+        }
+    }
+
     /// Resume calls from a previous session at their cursors.
     pub fn resume(session: u64, calls: Vec<(u64, u64)>) -> Self {
         Self {

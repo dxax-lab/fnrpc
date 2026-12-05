@@ -259,6 +259,17 @@ impl WsClient {
         }
     }
 
+    /// Half-close the connection: no new calls will be opened, but existing
+    /// calls continue.
+    pub fn eof(&self) -> Result<(), String> {
+        self.tx
+            .send(Outgoing {
+                frame: WsRequest::eof(0),
+                reply: None,
+            })
+            .map_err(|_| "ws client driver stopped".to_string())
+    }
+
     /// Ask the server to replay chunks of `calls` after the given cursors.
     pub fn resume(&self, calls: Vec<(u64, u64)>) -> Result<(), String> {
         let Some(n) = &self.negotiated else {
@@ -399,6 +410,17 @@ impl WsCall {
                     path: self.path.clone(),
                     ..Default::default()
                 },
+                reply: None,
+            })
+            .map_err(|_| "ws client driver stopped".to_string())
+    }
+
+    /// Half-close this call's input stream. The server still processes the
+    /// items already sent and finishes the call normally.
+    pub fn eof(&self) -> Result<(), String> {
+        self.tx
+            .send(Outgoing {
+                frame: WsRequest::eof(self.id),
                 reply: None,
             })
             .map_err(|_| "ws client driver stopped".to_string())

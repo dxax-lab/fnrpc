@@ -259,6 +259,7 @@ where
     let mut bidi_items: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
     // Per-session resume buffer: call id -> (sequence, frames).
     let mut buffer: HashMap<u64, Vec<(u64, Vec<u8>)>> = HashMap::new();
+    let mut client_eof = false;
 
     loop {
         tokio::select! {
@@ -291,6 +292,19 @@ where
                     }
                     continue;
                 }
+                if req.eof {
+                    if req.id == 0 {
+                        // Connection-level half-close: no more calls will be
+                        // opened, but existing ones continue to completion.
+                        client_eof = true;
+                    } else {
+                        // Per-call half-close: dropping the sender makes the
+                        // bidi handler's item stream end normally. The handler
+                        // still sends its own End frame.
+                        bidi_items.remove(&req.id);
+                    }
+                    continue;
+                }
                 if let Some(data) = req.item {
                     if let Some(sender) = bidi_items.get(&req.id) { let _ = sender.try_send(data.into_bytes()); }
                     continue;
@@ -315,6 +329,12 @@ where
                     cancels.remove(&req.id);
                     acks.remove(&req.id);
                     bidi_items.remove(&req.id);
+                    continue;
+                }
+
+                if client_eof {
+                    let err = fnrpc::error::RpcErr::new("CLIENT_EOF", "client half-closed the connection");
+                    if let Ok(b) = WsResponse::err(req.id, err).to_bytes() { let _ = tx.send(b); }
                     continue;
                 }
 
