@@ -27,7 +27,7 @@ than an ordering problem.
 
 ## 1. Codec plugin — user-controlled serialization
 
-`crates/fnrpc/src/codec.rs`:
+`crates/fnrpc/src/codec/mod.rs`:
 
 ```rust
 pub trait CodecPlugin<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
