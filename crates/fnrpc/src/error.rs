@@ -7,6 +7,7 @@ use std::fmt;
 
 use serde::Serialize;
 use serde_json::Value;
+#[cfg(feature = "contract-gen")]
 use specta::Type;
 
 /// An RPC error returned by any handler (query, mutate, subscribe).
@@ -24,7 +25,8 @@ use specta::Type;
 ///   data: unknown;
 /// }
 /// ```
-#[derive(Debug, Clone, Serialize, Type)]
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "contract-gen", derive(Type))]
 pub struct RpcErr {
     pub name: &'static str,
     pub code: String,
@@ -34,7 +36,7 @@ pub struct RpcErr {
     // into `_Serialize`/`_Deserialize` variants, and the resulting union breaks
     // TanStack Query's nominal typing. `RpcErr` is never deserialized server-side,
     // so requiring the field costs nothing.
-    #[specta(type = specta_typescript::Unknown)]
+    #[cfg_attr(feature = "contract-gen", specta(type = specta_typescript::Unknown))]
     pub data: Value,
 }
 

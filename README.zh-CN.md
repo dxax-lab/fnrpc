@@ -6,7 +6,7 @@ fnrpc 借鉴 Next.js / TanStack Server Functions 而非 tRPC：每个 procedure 
 
 ## 特性
 
-- **单一数据源** — Rust 函数 + specta schema 驱动 TypeScript 类型与 JSON Schema 契约
+- **单一数据源** — Rust 函数 + specta schema 驱动 TypeScript 类型与 JSON Schema 契约（契约生成可关闭；`default-features = false` 时 core 完全不依赖 specta）
 - **可插拔编解码插件** — 裸 JSON（默认）、`{ json, meta }` 信封、JSON Schema、gRPC/protobuf
 - **可插拔契约生成** — TypeScript、Rust、JSON Schema，可同时注册多个
 - **多种传输** — Axum、xitca-web、独立 HTTP/1 + HTTP/2、Tauri IPC、WebSocket
