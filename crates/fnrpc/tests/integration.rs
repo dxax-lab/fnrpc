@@ -615,7 +615,7 @@ async fn test_bigint_decoded_by_schema_end_to_end() {
     let wire = br#"{"id":"18446744073709551615","signed":"170141183460469231731687303715884105727","list":["1","2","18446744073709551615"]}"#;
 
     let router = RpcRouterBuilder::<()>::new()
-        .codec(fnrpc::codec::EnvelopeCodecPlugin)
+        .codec(fnrpc_codec_envelope::EnvelopeCodecPlugin)
         .route_fn(BigId)
         .build();
     let out = router.dispatch(&(), "big_id", wire, false).await.unwrap();

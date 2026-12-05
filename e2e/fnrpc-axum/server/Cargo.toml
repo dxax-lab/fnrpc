@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+fnrpc-codec-envelope.workspace = true
 fnrpc = { path = "../../../crates/fnrpc" }
 fnrpc-axum = { path = "../../../crates/fnrpc-axum" }
 axum = "0.8"

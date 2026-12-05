@@ -1,3 +1,5 @@
+//! fnrpc-codec-json-schema: plain JSON with schema-driven BigInt handling.
+//!
 //! JSON Schema codec plugin.
 //!
 //! Wire format: plain JSON (no `{ json, meta }` envelope). BigInt-style
@@ -11,6 +13,11 @@
 //! carries no metadata — the schema is the single source of truth on both
 //! sides.
 
+pub mod contract_gen;
+pub mod schema;
+
+pub use contract_gen::JsonSchemaContractGenPlugin;
+
 use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 
 use futures::StreamExt;
@@ -18,10 +25,10 @@ use http::{HeaderMap, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use super::{CodecPlugin, query_input};
-use crate::error::RpcErr;
-use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
-use crate::output::{HttpInfo, RpcOutput};
+use fnrpc::codec::{CodecPlugin, query_input};
+use fnrpc::error::RpcErr;
+use fnrpc::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
+use fnrpc::output::{HttpInfo, RpcOutput};
 
 /// Codec plugin that uses schema-driven BigInt conversion over plain JSON.
 pub struct JsonSchemaCodecPlugin;
@@ -63,13 +70,13 @@ fn decode_input<T: specta::Type + DeserializeOwned + 'static>(
     } else {
         serde_json::from_slice(bytes).map_err(|e| RpcErr::bad_request(format!("decode: {e}")))?
     };
-    serde_json::from_value(crate::serializer::decode_bigint_by_schema::<T>(value))
+    serde_json::from_value(fnrpc::codec::schema::decode_bigint_by_schema::<T>(value))
         .map_err(|e| RpcErr::bad_request(format!("decode: {e}")))
 }
 
 /// Encode output: schema-driven BigInt encoding into plain JSON bytes.
 fn encode_output<T: specta::Type + Serialize + 'static>(value: &T) -> Result<Vec<u8>, RpcErr> {
-    let json = crate::serializer::bigint_to_string_by_schema(value);
+    let json = fnrpc::codec::schema::bigint_to_string_by_schema(value);
     serde_json::to_vec(&json).map_err(|e| RpcErr::internal(format!("encode: {e}")))
 }
 

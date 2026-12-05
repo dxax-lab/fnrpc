@@ -135,7 +135,7 @@ pub trait CodecPlugin<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
     }
 }
 
-mod envelope;
+mod json;
 /// Default codec plugin: **bare JSON**, no envelope, no schema reflection.
 ///
 /// The wire is just the serde value: `echo("hi")` sends `"hi"` and receives
@@ -149,16 +149,14 @@ mod envelope;
 /// automatically), register [`EnvelopeCodecPlugin`] instead. Server and
 /// client codecs are paired: the TS side must use a matching transport.
 // ── Codec implementations ─────────────────────────────────
-mod json;
-mod json_schema;
+pub mod schema;
 
-pub use self::envelope::EnvelopeCodecPlugin;
 pub use self::json::{JsonCodecPlugin, is_unit_type};
-pub use self::json_schema::JsonSchemaCodecPlugin;
+pub use self::schema::*;
 
 /// Parse the `input` query parameter as JSON.
 
-fn query_input(input: &[u8]) -> Value {
+pub fn query_input(input: &[u8]) -> Value {
     let query = std::str::from_utf8(input).unwrap_or("");
     query
         .split('&')

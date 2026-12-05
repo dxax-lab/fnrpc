@@ -10,7 +10,8 @@ pub mod output;
 pub mod plugin;
 pub mod registry;
 pub mod router;
-pub mod serializer;
+/// BigInt schema reflection (re-exported from codec for compatibility).
+pub use codec::schema as serializer;
 pub mod state;
 pub mod ws_protocol;
 

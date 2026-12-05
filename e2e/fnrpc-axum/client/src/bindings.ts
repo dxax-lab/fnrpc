@@ -125,21 +125,3 @@ export const __procedureMeta = {
   zh_input: { kind: "query", method: "GET" },
   zh_input_post: { kind: "query", method: "POST" },
 } as const;
-
-export const __bigintPaths = {
-  big_echo: { in: [["id"], ["big"], ["list", "*"]], out: [["id"], ["big"], ["list", "*"]] },
-  big_echo_primitive: { in: [[]], out: [] },
-  big_echo_primitive_post: { in: [[]], out: [] },
-  big_echo_primitive_mutate: { in: [[]], out: [] },
-  big_echo_mutate: { in: [["id"], ["big"], ["list", "*"]], out: [["id"], ["big"], ["list", "*"]] },
-  big_out: { in: [], out: [["id"], ["big"], ["list", "*"]] },
-  camel_echo: { in: [["userId"], ["total"]], out: [["userId"], ["total"]] },
-  flat_echo: { in: [["big"]], out: [["big"]] },
-  wrapper_echo: { in: [["v"]], out: [["v"]] },
-  payload_echo: { in: [["Small"], ["Named", "big"]], out: [["Small"], ["Named", "big"]] },
-  newtype_echo: { in: [["id"]], out: [["id"]] },
-  tick_seq: { in: [["start"], ["count"]], out: [["n"]] },
-  tick_seq_post: { in: [["start"], ["count"]], out: [["n"]] },
-  zh_input: { in: [], out: [] },
-  zh_input_post: { in: [], out: [] },
-} as const;
