@@ -54,14 +54,7 @@ fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpda
 }
 ```
 
-All macro arguments are optional. `method` defaults to GET for `#[rpc_query]` / POST for `#[rpc_mutate]`. The procedure key (wire path) is built as `<namespace>/<name>`, where `name` defaults to the Rust function name and `namespace` defaults to empty (so the default key is just the function name). `path` overrides the whole key:
-
-```rust
-#[rpc_query]                                        // key = "greet"
-#[rpc_query(namespace = "users")]                   // key = "users/greet"
-#[rpc_query(namespace = "users", name = "get")]     // key = "users/get"
-#[rpc_query(path = "custom.path")]                  // key = "custom.path"
-```
+Both `method` and `path` are optional: `method` defaults to GET for `#[rpc_query]` / POST for `#[rpc_mutate]`, and `path` defaults to the function name. Override either with named arguments, e.g. `#[rpc_query(path = "users.get")]` or `#[rpc_mutate("post")]`.
 
 `#[query]` defaults to GET (input from `?input=<json>`); `#[mutate]` uses POST. Subscriptions are served as SSE over HTTP or as multiplexed frames over WS.
 

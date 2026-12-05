@@ -8,42 +8,34 @@ use syn::{
 
 struct RpcSubscribeAttr {
     method: Option<String>,
-    path: Option<String>,
-    namespace: Option<String>,
-    name: Option<String>,
+    #[allow(dead_code)]
+    key: Option<String>,
 }
 
 impl Parse for RpcSubscribeAttr {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut method = None;
-        let mut path = None;
-        let mut namespace = None;
-        let mut name = None;
+        let mut key = None;
 
         while !input.is_empty() {
             if input.peek(syn::Ident) {
                 let ident: syn::Ident = input.parse()?;
                 input.parse::<syn::Token![=]>()?;
                 let val = input.parse::<LitStr>()?.value();
-                match ident.to_string().as_str() {
-                    "method" => method = Some(val),
-                    "path" | "key" => path = Some(val),
-                    "namespace" => namespace = Some(val),
-                    "name" => name = Some(val),
-                    other => return Err(syn::Error::new_spanned(ident,
-                        format!("unknown rpc_subscribe argument `{other}`; expected method, path, namespace, name"))),
-                }
-            } else if input.peek(LitStr) && method.is_none() && path.is_none() {
+                if ident == "method" { method = Some(val); }
+                else if ident == "path" || ident == "key" { key = Some(val); }
+                else { return Err(syn::Error::new_spanned(ident, "expected method or path")); }
+            } else if input.peek(LitStr) && method.is_none() && key.is_none() {
                 method = Some(input.parse::<LitStr>()?.value());
                 if input.peek(syn::Token![,]) && input.peek2(LitStr) {
                     let _: syn::Token![,] = input.parse()?;
-                    path = Some(input.parse::<LitStr>()?.value());
+                    key = Some(input.parse::<LitStr>()?.value());
                 }
             } else { break; }
             if input.peek(syn::Token![,]) { let _: syn::Token![,] = input.parse()?; } else { break; }
         }
 
-        Ok(RpcSubscribeAttr { method, path, namespace, name })
+        Ok(RpcSubscribeAttr { method, key })
     }
 }
 
@@ -144,14 +136,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     // Parse attribute
     let sub_attr: RpcSubscribeAttr = parse_macro_input!(attr as RpcSubscribeAttr);
     let method_str = sub_attr.method.as_deref().unwrap_or("get");
-    let path_str = sub_attr.path.clone().unwrap_or_else(|| {
-        let name = sub_attr.name.clone().unwrap_or_else(|| fn_name.to_string());
-        match &sub_attr.namespace {
-            Some(ns) if !ns.is_empty() => format!("{ns}/{name}"),
-            _ => name,
-        }
-    });
-    let path_val = path_str.as_str();
+    // let path_str = sub_attr.key.unwrap_or_else(|| fn_name.to_string());
     let http_method = if method_str == "post" { "POST" } else { "GET" };
 
     // --- Classify parameters: special extractors vs wire input ---
@@ -353,7 +338,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             impl fnrpc::handler::RpcSubscribe<#ctx_ty> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
-                const KEY: &'static str = #path_val;
+                const KEY: &'static str = stringify!(#fn_name);
                 const METHOD: &'static str = #http_method;
 
                 fn exec(
@@ -380,7 +365,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             impl<T: Send + Sync + 'static> fnrpc::handler::RpcSubscribe<T> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
-                const KEY: &'static str = #path_val;
+                const KEY: &'static str = stringify!(#fn_name);
                 const METHOD: &'static str = #http_method;
 
                 fn exec(

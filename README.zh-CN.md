@@ -53,14 +53,7 @@ fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpda
 }
 ```
 
-所有宏参数都是可选的。`method` 对 `#[rpc_query]` 默认 GET、`#[rpc_mutate]` 默认 POST。procedure key（wire 路径）按 `<namespace>/<name>` 生成：`name` 默认是 Rust 函数名，`namespace` 默认为空（所以默认 key 就是函数名）。`path` 直接覆盖整个 key：
-
-```rust
-#[rpc_query]                                        // key = "greet"
-#[rpc_query(namespace = "users")]                   // key = "users/greet"
-#[rpc_query(namespace = "users", name = "get")]     // key = "users/get"
-#[rpc_query(path = "custom.path")]                  // key = "custom.path"
-```
+`method` 和 `path` 都是可选的：`method` 对 `#[rpc_query]` 默认 GET、`#[rpc_mutate]` 默认 POST；`path` 默认等于函数名。需要覆盖时用命名参数，例如 `#[rpc_query(path = "users.get")]` 或 `#[rpc_mutate("post")]`。
 
 `#[query]` 默认 GET（input 来自 `?input=<json>`），`#[mutate]` 使用 POST。订阅在 HTTP 上以 SSE 提供，在 WS 上以多路复用帧提供。
 

@@ -14,8 +14,8 @@ use helloworld::{HelloReply, HelloRequest};
 
 fnrpc::define_ctx!();
 
-// gRPC path = "<namespace>/<name>"; namespace = package.Service, name = RPC method.
-#[fnrpc::rpc_query(namespace = "helloworld.Greeter", name = "SayHello")]
+// gRPC uses a standard method path, so specify it by name; method defaults to GET.
+#[fnrpc::rpc_query(path = "helloworld.Greeter/SayHello")]
 async fn say_hello(input: HelloRequest) -> HelloReply {
     HelloReply {
         message: format!("Hello, {}!", input.name),
