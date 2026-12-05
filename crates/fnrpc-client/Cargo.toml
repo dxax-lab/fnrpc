@@ -6,4 +6,9 @@ description = "Rust client-side BigInt envelope codec for fnrpc"
 license.workspace = true
 
 [dependencies]
+fnrpc.workspace = true
 serde_json.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }

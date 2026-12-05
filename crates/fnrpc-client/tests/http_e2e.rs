@@ -2,12 +2,12 @@
 //!
 //! Run the `with-inventory-ctx` example first:
 //!   cargo run -p with-inventory-ctx
-//! then: cargo test -p fnrpc-rust-client --test http_e2e -- --ignored
+//! then: cargo test -p fnrpc-client --test http_e2e -- --ignored
 
 use fnrpc::error::RpcErr;
 use fnrpc::handler::RpcFn;
-use fnrpc_rust_client::call;
-use fnrpc_rust_client::http::HttpTransport;
+use fnrpc_client::call;
+use fnrpc_client::http::HttpTransport;
 use std::future::Future;
 use std::pin::Pin;
 

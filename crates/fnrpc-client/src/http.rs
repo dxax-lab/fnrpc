@@ -20,11 +20,9 @@ impl Default for HttpTransport {
     }
 }
 
-impl Transport for HttpTransport {
-    async fn call<H>(&self, key: &str, method: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
-    where
-        H: fnrpc::handler::RpcFn<()>,
-    {
+impl HttpTransport {
+    /// Send a raw HTTP request to a fnrpc path and return the response body.
+    pub async fn send(&self, key: &str, method: &str, input: Vec<u8>) -> Result<Vec<u8>, String> {
         let mut stream = TcpStream::connect(&self.addr).map_err(|e| e.to_string())?;
         let (path, body, content_type) = if method == "GET" {
             let encoded = urlencode(&input);
@@ -53,6 +51,15 @@ impl Transport for HttpTransport {
             .map(|i| i + 4)
             .ok_or("no HTTP header terminator")?;
         Ok(resp[body_start..].to_vec())
+    }
+}
+
+impl Transport for HttpTransport {
+    async fn call<H>(&self, key: &str, method: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
+    where
+        H: fnrpc::handler::RpcFn<()>,
+    {
+        self.send(key, method, input).await
     }
 }
 
