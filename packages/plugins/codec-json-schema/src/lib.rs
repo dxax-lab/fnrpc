@@ -13,6 +13,8 @@
 //! carries no metadata — the schema is the single source of truth on both
 //! sides.
 
+pub mod schema;
+
 use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 
 use futures::StreamExt;
