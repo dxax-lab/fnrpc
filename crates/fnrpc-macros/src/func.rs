@@ -9,22 +9,58 @@ use syn::{
 struct RpcFnAttr {
     method: Option<String>,
     path: Option<String>,
+    /// `extract(name: Type, ...)` — context extractors declared in the
+    /// attribute instead of the handler signature. Injected by the macro
+    /// as extra parameters bound from `BorrowState<T>` at compile time.
+    /// (name, type, clone?) — clone=true injects an owned T, else a &T borrow.
+    extract: Vec<(syn::Ident, Type, bool)>,
 }
 
 impl Parse for RpcFnAttr {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut method = None;
         let mut path = None;
+        let mut extract = Vec::new();
 
-        if !input.is_empty() {
+        // Optional leading string literals: method, then path.
+        if input.peek(LitStr) {
             method = Some(input.parse::<LitStr>()?.value());
-            if input.peek(syn::Token![,]) {
+            if input.peek(syn::Token![,]) && input.peek2(LitStr) {
                 let _: syn::Token![,] = input.parse()?;
                 path = Some(input.parse::<LitStr>()?.value());
             }
         }
 
-        Ok(RpcFnAttr { method, path })
+        // Optional `extract(name: Type, ...)`.
+        if input.peek(syn::Ident) && input.fork().parse::<syn::Ident>()?.to_string() == "extract" {
+            let _: syn::Ident = input.parse()?;
+            let content;
+            syn::parenthesized!(content in input);
+            while !content.is_empty() {
+                let name: syn::Ident = content.parse()?;
+                let _: syn::Token![:] = content.parse()?;
+                // Optional `clone` keyword before the type.
+                let clone = if content.peek(syn::Ident)
+                    && content.fork().parse::<syn::Ident>()?.to_string() == "clone"
+                {
+                    let _: syn::Ident = content.parse()?;
+                    true
+                } else {
+                    false
+                };
+                let ty: Type = content.parse()?;
+                extract.push((name, ty, clone));
+                if content.peek(syn::Token![,]) {
+                    let _: syn::Token![,] = content.parse()?;
+                }
+            }
+        }
+
+        Ok(RpcFnAttr {
+            method,
+            path,
+            extract,
+        })
     }
 }
 
@@ -54,10 +90,31 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     });
     let path_str = rpc_attr.path.unwrap_or_else(|| fn_name.to_string());
 
+    // Attribute-declared extractors: names listed in `extract(...)` are
+    // bound from ctx (via BorrowState<T>) instead of the wire input. The
+    // user's function signature stays unchanged.
+    let attr_extract = rpc_attr.extract;
+    let attr_extract_names: Vec<&syn::Ident> = attr_extract.iter().map(|(n, _, _)| n).collect();
+
     // --- Classify parameters: special extractors vs wire input ---
     let params: Vec<&FnArg> = impl_fn.sig.inputs.iter().collect();
-    let classified: Vec<(&FnArg, ParamKind)> =
-        params.iter().copied().map(|p| (p, classify(p))).collect();
+    let mut classified: Vec<(&FnArg, ParamKind)> = params
+        .iter()
+        .copied()
+        .map(|p| {
+            // A param named in `extract(name: T)` is a context extractor.
+            if let FnArg::Typed(pat) = p {
+                if let syn::Pat::Ident(pat_ident) = &*pat.pat {
+                    if let Some((_, ty, _)) =
+                        attr_extract.iter().find(|(n, _, _)| n == &pat_ident.ident)
+                    {
+                        return (p, ParamKind::StateRef(Box::new(ty.clone())));
+                    }
+                }
+            }
+            (p, classify(p))
+        })
+        .collect();
 
     // Context type comes from any `&Ctx` extractor (not necessarily the first
     // parameter), or the global alias when the handler omits it.
@@ -90,8 +147,18 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         .map(|(p, _)| *p)
         .collect();
     // Binding statements for extractor params (&Ctx, StateRef, StateOwn).
-    let extractor_stmts = extractor_bindings(classified.iter().map(|(p, k)| {
-        (
+    // Normal extractor params (pattern may be `StateRef(x)` etc.).
+    let mut extractor_stmts = extractor_bindings(classified.iter().filter_map(|(p, k)| {
+        // Attribute extractors get their own binding below so we can
+        // destructure into the user's plain identifier pattern.
+        if let FnArg::Typed(pat) = p {
+            if let syn::Pat::Ident(pat_ident) = &*pat.pat {
+                if attr_extract_names.contains(&&pat_ident.ident) {
+                    return None;
+                }
+            }
+        }
+        Some((
             *p,
             match k {
                 ParamKind::Ctx => ParamKind::Ctx,
@@ -99,8 +166,23 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 ParamKind::StateOwn(t) => ParamKind::StateOwn(t.clone()),
                 ParamKind::Input => ParamKind::Input,
             },
-        )
+        ))
     }));
+    // Attribute-declared extractors: destructure StateRef into the user's
+    // plain identifier so the handler sees the borrowed value directly.
+    for (name, ty, clone) in &attr_extract {
+        if *clone {
+            extractor_stmts.push(quote! {
+                let ::fnrpc::state::StateOwn(#name) =
+                    ::fnrpc::state::state_owned::<_, #ty>(ctx);
+            });
+        } else {
+            extractor_stmts.push(quote! {
+                let ::fnrpc::state::StateRef(#name) =
+                    ::fnrpc::state::state_ref::<_, #ty>(ctx);
+            });
+        }
+    }
 
     // --- Extract output type (auto-wrap non-Result in Ok) ---
     let (output_ty, is_result_return, is_rpc_err) = match &input_fn.sig.output {
@@ -138,7 +220,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     // All params are referenced by their original names in the call;
     // extractor names are bound by extractor_stmts, input names are bound
     // by the destructure statements below.
-    let call_args: Vec<proc_macro2::TokenStream> = classified
+    let mut call_args: Vec<proc_macro2::TokenStream> = classified
         .iter()
         .map(|(p, _)| {
             let pat = match p {
@@ -290,7 +372,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 const METHOD: &'static str = #method_upper;
 
                 fn exec(
-                    _ctx: &T,
+                    ctx: &T,
                     input: Self::Input,
                 ) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_>> {
                     Box::pin(async move { #exec_body })

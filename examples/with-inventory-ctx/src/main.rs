@@ -37,6 +37,15 @@ async fn db_info(StateRef(db): StateRef<'_, Arc<String>>) -> String {
     format!("db={db}")
 }
 
+// 3b. Same thing with an attribute-declared extractor — the handler signature
+//     stays free of context/extractor params (Dioxus-style, but compile-time
+//     BorrowState extraction, so no runtime lookup). `extract(db: T)` injects
+//     a `&T`; use `extract(db: clone T)` to inject an owned `T`.
+#[fnrpc::rpc_query(extract(db: Arc<String>))]
+async fn db_info_attr(db: &Arc<String>) -> String {
+    format!("db-attr={db}")
+}
+
 // 4. A handler with an explicit Ctx parameter (also works).
 #[fnrpc::rpc_query]
 async fn whoami(ctx: &MyCtx) -> u64 {

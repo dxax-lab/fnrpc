@@ -207,3 +207,31 @@ abstraction as HTTP and no HTTP concepts leak in.
 subscribe), multiple codegen backends, ordering, plugin-contributed middleware,
 and unified `CallResult` dispatch.
 Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`.
+
+
+## Attribute-declared extractors (Dioxus-style signature, compile-time extraction)
+
+`#[fnrpc::rpc_query(extract(name: T, ...))]` / `extract(name: clone T)` lets
+a handler keep context/extractor params out of its signature, like Dioxus
+server functions where `#[server(..., headers: HeaderMap)]` injects values:
+
+```rust
+#[fnrpc::rpc_query(extract(db: Arc<String>))]
+async fn db_info(db: &Arc<String>) -> String { ... }
+
+#[fnrpc::rpc_query(extract(user: clone User))]
+async fn greet(user: User) -> String { ... }
+```
+
+The macro marks named params as extractors: `extract(name: T)` injects a
+`&T` borrowed via `BorrowState<T>`; `extract(name: clone T)` injects a cloned
+`T` via `state_owned`. Unlike Dioxus, which uses a task-local and clones
+request parts per extraction (`FullstackContext::extract`), fnrpc resolves
+the borrow at compile time — no task-local, no `Box<dyn Any>` lookup, no
+clone unless `clone` is requested. The handler signature stays clean while
+dispatch allocation is unchanged.
+
+Three ways to access context now coexist:
+1. `ctx: &MyCtx` parameter (raw context)
+2. `StateRef<'_, T>` / `StateOwn<T>` parameter (xitca-style extractor param)
+3. `extract(...)` attribute (Dioxus-style signature, compile-time bound)

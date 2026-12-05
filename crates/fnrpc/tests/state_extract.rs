@@ -45,11 +45,17 @@ fnrpc::define_ctx!(StateCtx);
 #[derive(Clone)]
 struct StateCtx {
     value: u32,
+    db: Arc<String>,
 }
 
 impl BorrowState<u32> for StateCtx {
     fn borrow_state(&self) -> &u32 {
         &self.value
+    }
+}
+impl BorrowState<Arc<String>> for StateCtx {
+    fn borrow_state(&self) -> &Arc<String> {
+        &self.db
     }
 }
 
@@ -63,7 +69,10 @@ async fn borrow_across_await(StateRef(n): StateRef<'_, u32>) -> u32 {
 #[tokio::test]
 async fn state_ref_is_held_across_await_in_handler() {
     let router = fnrpc::router!();
-    let ctx = StateCtx { value: 41 };
+    let ctx = StateCtx {
+        value: 41,
+        db: Arc::new("x".into()),
+    };
     let out = router
         .dispatch(&ctx, "borrow_across_await", b"null", false)
         .await
@@ -131,4 +140,61 @@ async fn subscribe_ctx_from_non_first_parameter_registers_correctly() {
         secondary_keys.contains(&"sub_ctx_second"),
         "SecondCtx router must contain the subscription: {secondary_keys:?}"
     );
+}
+
+// ── Attribute-declared extractors (ctx not in handler signature) ─────
+// A Ctx that can lend out an Arc<String>.
+#[derive(Clone)]
+struct AttrCtx {
+    db: Arc<String>,
+}
+impl BorrowState<Arc<String>> for AttrCtx {
+    fn borrow_state(&self) -> &Arc<String> {
+        &self.db
+    }
+}
+
+// `extract(db: Arc<String>)` injects a borrow of that type into the handler.
+#[fnrpc::rpc_query(extract(db: Arc<String>))]
+async fn attr_extract(db: &Arc<String>) -> String {
+    tokio::task::yield_now().await;
+    format!("attr:{db}")
+}
+
+#[tokio::test]
+async fn attribute_extractors_are_injected_without_ctx_param() {
+    // The handler's Ctx comes from define_ctx!(StateCtx), so register it
+    // against that Ctx by adding a BorrowState<Arc<String>> impl for StateCtx.
+    let router = fnrpc::router!();
+    let keys: Vec<_> = router.procedures().iter().map(|p| p.key).collect();
+    assert!(keys.contains(&"attr_extract"), "keys: {keys:?}");
+
+    let ctx = StateCtx {
+        value: 0,
+        db: Arc::new("postgres".to_string()),
+    };
+    let out = router
+        .dispatch(&ctx, "attr_extract", b"null", false)
+        .await
+        .unwrap();
+    assert_eq!(out.data.as_ref(), br#""attr:postgres""#);
+}
+
+#[fnrpc::rpc_query(extract(db: clone Arc<String>))]
+async fn attr_clone(db: Arc<String>) -> String {
+    format!("clone:{db}")
+}
+
+#[tokio::test]
+async fn attribute_clone_extractor_injects_owned_value() {
+    let router = fnrpc::router!();
+    let ctx = StateCtx {
+        value: 0,
+        db: Arc::new("owned".to_string()),
+    };
+    let out = router
+        .dispatch(&ctx, "attr_clone", b"null", false)
+        .await
+        .unwrap();
+    assert_eq!(out.data.as_ref(), br#""clone:owned""#);
 }
