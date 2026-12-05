@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 description = "Type-safe RPC for Rust + TypeScript — define functions once, get typed clients everywhere"
 license = "MIT"
-repository = "https://github.com/Nahida-aa/fnrpc"
+repository = "https://github.com/dxax-lab/fnrpc"
 
 [dependencies]
 inventory = "0.3"

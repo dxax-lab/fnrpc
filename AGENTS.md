@@ -1,17 +1,19 @@
 # fnrpc
 
-- specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives codegen so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
-- Workspace: `crates/*`, examples excluded
+- specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
+- Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
 - Tests:
-  - `cargo test -p fnrpc` — 24 unit + integration tests
+  - `cargo test -p fnrpc` — core unit + integration tests (78 assertions)
   - `cargo test -p fnrpc --features tracing` — +1 TracingLayer test
   - `cargo test -p fnrpc-web` — 6 integration tests (single/multi router)
   - `cargo test -p fnrpc-web --features file` — +2 static file tests
   - `cargo test -p fnrpc-xitca` — 2 integration tests
   - `cargo test -p fnrpc-axum` — 3 integration tests
+  - `cargo test -p fnrpc-ws` — 4 integration tests
+  - `cargo test -p fnrpc-codec-envelope` / `fnrpc-codec-json-schema` / `fnrpc-codec-grpc` — plugin tests
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`
 - Release process (Changesets-driven, Rust versions derived from the TS package — do NOT hand-publish): see [`.agents/release.md`](.agents/release.md)
-- Architecture, API, patterns → `SUMMARY.md` (may be outdated)
+- Architecture, API, patterns → `SUMMARY.md`
 - Benchmark guide → `.agents/benchmark-guide.md`
 - Roadmap → `ROADMAP.md`
 - Local reference notes → `.agents/learn.local.md` (oRPC / orpc-rs / specta source paths, wire protocol)

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 description = "Axum integration for fnrpc — FnrpcState, handler, and utilities for serving RPC over HTTP"
 license = "MIT"
-repository = "https://github.com/Nahida-aa/fnrpc"
+repository = "https://github.com/dxax-lab/fnrpc"
 
 [dependencies]
 fnrpc.workspace = true

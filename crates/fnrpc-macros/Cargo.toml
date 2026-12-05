@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 description = "Proc macros for fnrpc — attribute macros for defining typed RPC functions"
 license = "MIT"
-repository = "https://github.com/Nahida-aa/fnrpc"
+repository = "https://github.com/dxax-lab/fnrpc"
 
 [lib]
 proc-macro = true
