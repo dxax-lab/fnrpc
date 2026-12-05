@@ -12,23 +12,33 @@ use futures::StreamExt;
 use futures::stream::Stream;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use specta::Type;
 pub mod bytes_handler;
 pub mod rpc_output;
 use crate::{error::RpcErr, handler::bytes_handler::BytesHandlerFn, output::RpcOutput};
 pub use rpc_output::{RpcOutputFn, RpcOutputHandlerFn};
 
 /// TypeScript type reference info for a single type (input or output).
-///
-/// Produced by [`type_ts`](crate::gen_ts_client::type_ts) and used during codegen to determine the
-/// TypeScript type name for a given Rust type.
+#[cfg(feature = "contract-gen")]
 #[derive(Debug, Clone)]
 pub struct TsTypeInfo {
     /// TypeScript type reference name (e.g. `"HealthCheckOutput"`) or inline expression.
     pub ts_ref: String,
 }
 
-// ── RpcFn (typed, serde-based) ────────────────────────────
+/// Marker trait for procedure input/output types.
+///
+/// With the `contract-gen` feature this additionally requires `specta::Type`
+/// so the type can be reflected into a contract; without the feature it is
+/// satisfied by every `'static` type.
+#[cfg(feature = "contract-gen")]
+pub trait RpcType: specta::Type + 'static {}
+#[cfg(feature = "contract-gen")]
+impl<T: specta::Type + 'static> RpcType for T {}
+
+#[cfg(not(feature = "contract-gen"))]
+pub trait RpcType: 'static {}
+#[cfg(not(feature = "contract-gen"))]
+impl<T: 'static> RpcType for T {}
 
 /// Typed RPC function trait using serde serialization.
 ///
@@ -39,8 +49,8 @@ pub struct TsTypeInfo {
 ///
 /// Override these constants to register as a mutate (POST) procedure.
 pub trait RpcFn<Ctx>: Send + Sync {
-    type Input: DeserializeOwned + Type + 'static;
-    type Output: Serialize + Type + 'static;
+    type Input: DeserializeOwned + RpcType;
+    type Output: Serialize + RpcType;
     const KEY: &'static str;
     /// HTTP method: "GET" (default, input from query string) or "POST" (input from body).
     const METHOD: &'static str = "GET";
@@ -70,8 +80,8 @@ pub trait RawRpcFn<Ctx>: Send + Sync {
 
 /// Typed RPC subscribe trait.
 pub trait RpcSubscribe<Ctx>: Send + Sync {
-    type Input: DeserializeOwned + Type + 'static;
-    type Output: Serialize + Type + 'static;
+    type Input: DeserializeOwned + RpcType;
+    type Output: Serialize + RpcType;
     const KEY: &'static str;
     const METHOD: &'static str = "GET";
 

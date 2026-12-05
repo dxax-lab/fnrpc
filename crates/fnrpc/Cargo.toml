@@ -14,16 +14,19 @@ http.workspace = true
 serde.workspace = true
 xitca-router.workspace = true
 serde_json.workspace = true
-specta.workspace = true
-specta-typescript.workspace = true
-specta-serde.workspace = true
-specta-util.workspace = true
+specta = { workspace = true, optional = true }
+specta-typescript = { workspace = true, optional = true }
+specta-serde = { workspace = true, optional = true }
+specta-util = { workspace = true, optional = true }
 tracing = { version = "0.1", optional = true }
 
 [features]
-default = ["ts-bindings"]
+default = ["ts-bindings", "contract-gen"]
 tracing = ["dep:tracing"]
 ts-bindings = []
+# specta type reflection + TS/Rust/JSON Schema contract generation.
+# Default on; disable with default-features = false for a runtime-only core.
+contract-gen = ["dep:specta", "dep:specta-typescript", "dep:specta-serde", "dep:specta-util"]
 
 [dev-dependencies]
 fnrpc-codec-envelope.workspace = true

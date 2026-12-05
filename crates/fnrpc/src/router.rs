@@ -10,31 +10,43 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use http::Extensions;
-use specta::Type;
 use xitca_router::Router;
 
 use crate::codec::{CodecPlugin, JsonCodecPlugin};
+#[cfg(feature = "contract-gen")]
 use crate::contract_gen::{ContractGenInput, ContractGenPlugin};
 use crate::error::RpcErr;
+#[cfg(feature = "contract-gen")]
 use crate::gen_ts_client;
 use crate::handler::bytes_handler::BytesHandlerFn;
-use crate::handler::{
-    CallResult, Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, SubscribeFn, TsTypeInfo,
-};
+use crate::handler::{CallResult, Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, SubscribeFn};
 use crate::middleware::RpcLayer;
 use crate::output::RpcOutput;
-use crate::plugin::{PluginContext, RpcPlugin};
+use crate::plugin::PluginContext;
+#[cfg(feature = "contract-gen")]
+use crate::plugin::RpcPlugin;
 
-/// Metadata for a single procedure, used by TypeScript contract generation.
+/// Metadata for a single procedure.
+#[cfg(feature = "contract-gen")]
 #[derive(Debug, Clone)]
 pub struct ProcedureMeta {
     pub key: &'static str,
     pub kind: &'static str,
     pub method: &'static str,
-    pub input: TsTypeInfo,
-    pub output: TsTypeInfo,
-    /// Fully-qualified Rust type name, used by non-TS contract-gen backends
-    /// (e.g. the Rust client generator).
+    pub input: crate::handler::TsTypeInfo,
+    pub output: crate::handler::TsTypeInfo,
+    /// Fully-qualified Rust type name, used by non-TS contract-gen backends.
+    pub input_rust: &'static str,
+    pub output_rust: &'static str,
+}
+
+/// Metadata for a single procedure (minimal form without contract generation).
+#[cfg(not(feature = "contract-gen"))]
+#[derive(Debug, Clone)]
+pub struct ProcedureMeta {
+    pub key: &'static str,
+    pub kind: &'static str,
+    pub method: &'static str,
     pub input_rust: &'static str,
     pub output_rust: &'static str,
 }
@@ -139,9 +151,11 @@ pub struct RpcRouter<Ctx: Send + Sync + 'static> {
     /// Subscribe handlers, keyed by path. Bound through the same codec plugin
     /// as unary handlers, so a custom protocol covers streaming too.
     subscribe_handlers: Vec<(&'static str, Arc<dyn SubscribeFn<Ctx>>)>,
-    /// Shared specta type registry for codegen.
+    /// Shared specta type registry for contract generation.
+    #[cfg(feature = "contract-gen")]
     pub(crate) types: specta::Types,
     /// Client code generators contributed by plugins.
+    #[cfg(feature = "contract-gen")]
     pub(crate) contract_gen: Vec<Arc<dyn ContractGenPlugin>>,
     /// Wire protocol name from the codec plugin, exposed to generators.
     pub protocol: &'static str,
@@ -154,6 +168,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
     }
 
     /// Generate TypeScript client code (the default generator, always available).
+    #[cfg(feature = "contract-gen")]
     pub fn generate_ts_client(&self) -> String {
         gen_ts_client::generate_ts_client(self)
     }
@@ -163,6 +178,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
     /// Returns `None` if no plugin with that name was registered. The default
     /// TypeScript generator is available via [`generate_ts_client`](Self::generate_ts_client)
     /// and is also registered as `"ts"` when a plugin enables it.
+    #[cfg(feature = "contract-gen")]
     pub fn generate_client(&self, name: &str) -> Option<String> {
         self.contract_gen
             .iter()
@@ -179,6 +195,7 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
     /// Generate clients for every registered backend.
     ///
     /// Returns `(plugin name, generated source)` pairs.
+    #[cfg(feature = "contract-gen")]
     pub fn generate_all(&self) -> Vec<(&'static str, String)> {
         self.contract_gen
             .iter()
@@ -390,7 +407,8 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
     pub(crate) procedures: Vec<ProcedureMeta>,
     /// Mutable router — routes and their (handler + middleware) are inserted during build.
     router: Router<HandlerSlot<Ctx>>,
-    /// Shared specta type registry for codegen.
+    /// Shared specta type registry for contract generation.
+    #[cfg(feature = "contract-gen")]
     types: specta::Types,
     /// Pending middleware layers to apply to each handler.
     middlewares:
@@ -416,11 +434,14 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
 impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx, JsonCodecPlugin> {
     /// Create an empty router builder with the default JSON codec.
     pub fn new() -> Self {
+        #[cfg(feature = "contract-gen")]
         let mut types = specta::Types::default();
-        crate::error::RpcErr::definition(&mut types);
+        #[cfg(feature = "contract-gen")]
+        <crate::error::RpcErr as specta::Type>::definition(&mut types);
         Self {
             procedures: Vec::new(),
             router: Router::new(),
+            #[cfg(feature = "contract-gen")]
             types,
             middlewares: Vec::new(),
             subscribe_handlers: Vec::new(),
@@ -440,6 +461,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         RpcRouterBuilder {
             procedures: self.procedures,
             router: self.router,
+            #[cfg(feature = "contract-gen")]
             types: self.types,
             middlewares: self.middlewares,
             subscribe_handlers: self.subscribe_handlers,
@@ -453,6 +475,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// The plugin's `init` runs once, immediately, and may register client code
     /// generators or middleware layers. Unlike middleware, it never runs per
     /// request.
+    #[cfg(feature = "contract-gen")]
     pub fn plugin<P: RpcPlugin<Ctx>>(mut self, plugin: P) -> Self {
         plugin.init(&mut self.plugin_context);
         let contributed = std::mem::take(&mut self.plugin_context.middleware);
@@ -462,6 +485,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
 
     /// Register a client code generator (e.g. `TsContractGenPlugin`,
     /// `RustContractGenPlugin`). Multiple backends can be registered on one router.
+    #[cfg(feature = "contract-gen")]
     pub fn contract_gen<P: ContractGenPlugin>(mut self, plugin: P) -> Self {
         self.plugin_context.contract_gen(plugin);
         self
@@ -489,7 +513,8 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     ///     .route_fn(list_todos)
     ///     .build();
     /// ```
-    pub fn register_type<T: Type>(mut self) -> Self {
+    #[cfg(feature = "contract-gen")]
+    pub fn register_type<T: specta::Type>(mut self) -> Self {
         gen_ts_client::register_type::<T>(&mut self.types);
         self
     }
@@ -506,19 +531,29 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// In-place variant of [`route_fn`](Self::route_fn), used by the
     /// compile-time inventory registry where the builder is behind `&mut`.
     pub fn register_fn_in_place<H: RpcFn<Ctx> + 'static>(&mut self, handler: H) {
-        let input_dt = H::Input::definition(&mut self.types);
-        let output_dt = H::Output::definition(&mut self.types);
-
+        #[cfg(feature = "contract-gen")]
+        {
+            let input_dt = <H::Input as specta::Type>::definition(&mut self.types);
+            let output_dt = <H::Output as specta::Type>::definition(&mut self.types);
+            self.procedures.push(ProcedureMeta {
+                key: H::KEY,
+                kind: H::KIND,
+                method: H::METHOD,
+                input: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
+                },
+                output: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
+                },
+                input_rust: std::any::type_name::<H::Input>(),
+                output_rust: std::any::type_name::<H::Output>(),
+            });
+        }
+        #[cfg(not(feature = "contract-gen"))]
         self.procedures.push(ProcedureMeta {
             key: H::KEY,
             kind: H::KIND,
             method: H::METHOD,
-            input: TsTypeInfo {
-                ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
-            },
-            output: TsTypeInfo {
-                ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
-            },
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
         });
@@ -714,18 +749,29 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         // Register input/output types into the shared registry so they get
         // emitted as `export type ...` definitions (subscribe handlers were
         // previously skipped, leaving a dangling reference in `Procedures`).
-        let input_dt = H::Input::definition(&mut self.types);
-        let output_dt = H::Output::definition(&mut self.types);
+        #[cfg(feature = "contract-gen")]
+        {
+            let input_dt = <H::Input as specta::Type>::definition(&mut self.types);
+            let output_dt = <H::Output as specta::Type>::definition(&mut self.types);
+            self.procedures.push(ProcedureMeta {
+                key: H::KEY,
+                kind: "subscribe",
+                method: H::METHOD,
+                input: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
+                },
+                output: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
+                },
+                input_rust: std::any::type_name::<H::Input>(),
+                output_rust: std::any::type_name::<H::Output>(),
+            });
+        }
+        #[cfg(not(feature = "contract-gen"))]
         self.procedures.push(ProcedureMeta {
             key: H::KEY,
             kind: "subscribe",
             method: H::METHOD,
-            input: TsTypeInfo {
-                ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
-            },
-            output: TsTypeInfo {
-                ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
-            },
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
         });
@@ -814,7 +860,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             procedures: self.procedures,
             handler_router: Arc::new(self.router),
             subscribe_handlers: self.subscribe_handlers,
+            #[cfg(feature = "contract-gen")]
             types: self.types,
+            #[cfg(feature = "contract-gen")]
             contract_gen: self.plugin_context.contract_gen,
             protocol,
         }

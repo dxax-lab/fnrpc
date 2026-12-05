@@ -1,6 +1,7 @@
 # fnrpc
 
 - specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
+- Features: default = `ts-bindings` + `contract-gen` (specta type reflection + contract generation). `default-features = false` gives a runtime-only core with zero specta dependencies.
 - Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
 - Tests:
   - `cargo test -p fnrpc` — core unit + integration tests (78 assertions)
