@@ -299,3 +299,34 @@ Design rules confirmed with the user:
   never derive the plugin from a generated constant. TS `fetchTransport` no
   longer accepts a `protocol` argument.
 
+
+
+## Same-named functions unified into #[rpc_query] / #[rpc_subscribe] (2026-12-05)
+
+Dioxus generates no struct token: its registry stores `fn() -> MethodRouter`
+function pointers, so the function itself is the only interface. fnrpc needs
+a concrete `RpcFn` implementor for its codec-bound router, so it keeps a
+hidden token — but **renamed to `__fnrpc_token_<name>`** and no longer exposed
+as the value `name`. Both macros now generate a same-named wrapper function:
+
+- default build: `greet(...)` runs the original body locally
+- `--features fnrpc-client`: `greet(...)` delegates to `__fnrpc_client_call(key, input)`
+
+Because the token moved out of the value namespace, explicit registrations
+changed from `route_fn(greet)` to `route_fn(__fnrpc_token_greet)`
+(inventory-based `router!()` users are unaffected). The standalone
+`#[rpc_same_name]` attribute was removed; everything uses the main macros.
+`examples/same-name-poc` verifies both builds.
+
+
+### Why fnrpc cannot fully drop the token (unlike Dioxus)
+
+Dioxus stores `fn() -> MethodRouter` function pointers and has no pluggable
+codec — its wire encoding is hardcoded in the generated client/server code.
+fnrpc has a runtime `CodecPlugin` object whose `bind::<H>()` needs
+`H: RpcFn<Ctx>` with `Input`/`Output` associated types to wire serde to the
+transport. A plain function pointer cannot carry those associated types, so
+a hidden implementor type (`__fnrpc_token_<name>`) is still required. It is
+`#[doc(hidden)]`, never named in user code, and users only call the
+same-named function. Fully removing it would mean hardcoding JSON codec and
+dropping codec plugins — a separate design decision.

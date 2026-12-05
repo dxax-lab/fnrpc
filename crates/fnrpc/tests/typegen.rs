@@ -86,10 +86,10 @@ fn assert_contains(generated: &str, needle: &str) {
 
 fn build_router() -> fnrpc::router::RpcRouter<()> {
     RpcRouterBuilder::<()>::new()
-        .route_fn(scalars_get)
-        .route_fn(scalars_post)
-        .route_fn(scalars_mutate)
-        .subscribe(scalars_stream)
+        .route_fn(__fnrpc_token_scalars_get)
+        .route_fn(__fnrpc_token_scalars_post)
+        .route_fn(__fnrpc_token_scalars_mutate)
+        .subscribe(__fnrpc_token_scalars_stream)
         .build()
 }
 
@@ -222,10 +222,10 @@ pub async fn big_tuple(_input: ()) -> (u64, String) {
 
 fn build_container_router() -> fnrpc::router::RpcRouter<()> {
     RpcRouterBuilder::<()>::new()
-        .route_fn(big_list)
-        .route_fn(big_option)
-        .route_fn(big_map)
-        .route_fn(big_tuple)
+        .route_fn(__fnrpc_token_big_list)
+        .route_fn(__fnrpc_token_big_option)
+        .route_fn(__fnrpc_token_big_map)
+        .route_fn(__fnrpc_token_big_tuple)
         .build()
 }
 
@@ -251,7 +251,7 @@ fn bigint_containers_render_inline_not_unknown() {
 #[test]
 fn register_type_exports_types_without_a_procedure() {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(scalars_get)
+        .route_fn(__fnrpc_token_scalars_get)
         .register_type::<Orphan>()
         .build();
     let generated = generate_ts_client(&router);

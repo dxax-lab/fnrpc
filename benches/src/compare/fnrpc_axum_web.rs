@@ -38,7 +38,7 @@ fn prebuild_get(uri: &str, n: usize) -> Vec<axum::http::Request<axum::body::Body
 // ── Benchmarks ────────────────────────────────────────
 
 pub async fn bench_macro(n: usize) {
-    let router = RpcRouterBuilder::<()>::new().route_fn(echo_macro).build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo_macro).build();
     let state = Arc::new(FnrpcState::new(router, |_| ()));
     let app = Router::new()
         .route("/{*path}", get(handle::<()>))

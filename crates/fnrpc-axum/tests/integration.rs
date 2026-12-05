@@ -101,7 +101,7 @@ async fn test_post() {
 
 #[tokio::test]
 async fn test_subscribe_sse() {
-    let router = RpcRouterBuilder::<()>::new().subscribe(tick).build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_tick).build();
     let state = Arc::new(FnrpcState::new(router, |_| ()));
     let app = Router::new()
         .route("/{*path}", axum::routing::get(handle::<()>))

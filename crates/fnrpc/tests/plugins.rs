@@ -111,7 +111,7 @@ impl CodecPlugin<()> for UpperCodec {
 
 #[tokio::test]
 async fn custom_codec_controls_serialization() {
-    let default_router = RpcRouterBuilder::<()>::new().route_fn(echo).build();
+    let default_router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo).build();
     let response = default_router
         .dispatch(&(), "echo", br#""hello""#, false)
         .await
@@ -121,7 +121,7 @@ async fn custom_codec_controls_serialization() {
 
     let custom_router = RpcRouterBuilder::<()>::new()
         .codec(UpperCodec)
-        .route_fn(echo)
+        .route_fn(__fnrpc_token_echo)
         .build();
     let response = custom_router
         .dispatch(&(), "echo", b"hello", false)
@@ -164,7 +164,7 @@ fn multiple_codegen_plugins_and_order() {
         .plugin(LoggingPlugin(log.clone(), "second", &["first"]))
         .codegen(TsCodegenPlugin)
         .codegen(RustCodegenPlugin)
-        .route_fn(echo)
+        .route_fn(__fnrpc_token_echo)
         .build();
 
     assert_eq!(*log.lock().unwrap(), vec!["first", "second"]);
@@ -185,7 +185,7 @@ fn multiple_codegen_plugins_and_order() {
 
 #[test]
 fn default_ts_generator_still_available_without_plugins() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(echo).build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo).build();
     assert!(
         router
             .generate_ts_client()
@@ -218,7 +218,7 @@ impl RpcPlugin<()> for MiddlewarePlugin {
 async fn plugin_contributed_middleware_applies() {
     let router = RpcRouterBuilder::<()>::new()
         .plugin(MiddlewarePlugin)
-        .route_fn(echo)
+        .route_fn(__fnrpc_token_echo)
         .build();
     let response = router
         .dispatch(&(), "echo", br#""plugin""#, false)
@@ -233,8 +233,8 @@ async fn plugin_contributed_middleware_applies() {
 #[tokio::test]
 async fn unified_dispatch_covers_unary_and_stream() {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(echo)
-        .subscribe(echo_stream)
+        .route_fn(__fnrpc_token_echo)
+        .subscribe(__fnrpc_token_echo_stream)
         .build();
 
     // Unary path: CallResult::Once, identical bytes to dispatch().
@@ -261,7 +261,7 @@ async fn unified_dispatch_covers_unary_and_stream() {
 async fn custom_codec_controls_subscription_serialization() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(UpperCodec)
-        .subscribe(echo_stream)
+        .subscribe(__fnrpc_token_echo_stream)
         .build();
     let mut ext = http::Extensions::new();
     let result = router
