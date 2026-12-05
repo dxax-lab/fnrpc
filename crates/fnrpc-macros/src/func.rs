@@ -9,6 +9,8 @@ use syn::{
 struct RpcFnAttr {
     method: Option<String>,
     path: Option<String>,
+    namespace: Option<String>,
+    name: Option<String>,
     /// `extract(name: Type, ...)` — context extractors declared in the
     /// attribute instead of the handler signature. Injected by the macro
     /// as extra parameters bound from `BorrowState<T>` at compile time.
@@ -20,16 +22,25 @@ impl Parse for RpcFnAttr {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut method = None;
         let mut path = None;
+        let mut namespace = None;
+        let mut name = None;
         let mut extract = Vec::new();
 
         // Optional named arguments: `method = "..."`, `path = "..."`.
         // Also accept the legacy positional form: method, then path.
         while !input.is_empty() {
-            if input.peek(syn::Ident) && input.fork().parse::<syn::Ident>().map(|i| i == "method" || i == "path").unwrap_or(false) {
+            if input.peek(syn::Ident) && input.fork().parse::<syn::Ident>().map(|i| matches!(i.to_string().as_str(), "method" | "path" | "namespace" | "name")).unwrap_or(false) {
                 let key: syn::Ident = input.parse()?;
                 input.parse::<syn::Token![=]>()?;
                 let val = input.parse::<LitStr>()?.value();
-                if key == "method" { method = Some(val); } else { path = Some(val); }
+                match key.to_string().as_str() {
+                    "method" => method = Some(val),
+                    "path" => path = Some(val),
+                    "namespace" => namespace = Some(val),
+                    "name" => name = Some(val),
+                    other => return Err(syn::Error::new_spanned(key,
+                        format!("unknown rpc_query argument `{other}`; expected method, path, namespace, name or extract"))),
+                }
             } else if input.peek(LitStr) && method.is_none() && path.is_none() {
                 // Legacy positional form: first string is method.
                 method = Some(input.parse::<LitStr>()?.value());
@@ -75,6 +86,8 @@ impl Parse for RpcFnAttr {
         Ok(RpcFnAttr {
             method,
             path,
+            namespace,
+            name,
             extract,
         })
     }
@@ -104,7 +117,13 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         "mutate" => "post".to_string(),
         _ => "get".to_string(),
     });
-    let path_str = rpc_attr.path.unwrap_or_else(|| fn_name.to_string());
+    let path_str = rpc_attr.path.unwrap_or_else(|| {
+        let name = rpc_attr.name.clone().unwrap_or_else(|| fn_name.to_string());
+        match &rpc_attr.namespace {
+            Some(ns) if !ns.is_empty() => format!("{ns}/{name}"),
+            _ => name,
+        }
+    });
 
     // Attribute-declared extractors: names listed in `extract(...)` are
     // bound from ctx (via BorrowState<T>) instead of the wire input. The
