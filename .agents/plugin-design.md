@@ -359,16 +359,24 @@ vs HTTP/2 should similarly be a server-builder config, not a core concept.
 
 ### gRPC support and the codec/wire distinction (2026-12-05, corrected)
 
-A codec's contract is `bytes <-> T`: everything needed to turn wire bytes
-back into T belongs to the codec. This includes the `{ json, meta }` envelope
-— without understanding that envelope, BigInt cannot be restored into T, so
-envelope handling is codec-internal, not a separate wire-layer concern.
+Two different "T"s must not be confused:
 
-"Wire protocol" in the RPC sense is the message semantics ABOVE T: call ids,
-tags, error unions, stream frames/cursors, status trailers. id_effect_rpc
-defines these as `WireCall`/`WireResult`/`Frame` (generic over payload) and
-the transport wraps/unwraps them around codec-encoded payloads. fnrpc today
-has almost none of this: its wire is a bare JSON body at a path.
+1. The codec's T = a wire MESSAGE type. id_effect_rpc's codec does
+   `bytes <-> WireCall/WireResult` (e.g. `decode_envelope` at server/http.rs:768).
+2. The user handler's T = the procedure input/output. It is extracted from
+   the message's payload by a SECOND step (schema/serde: `start_unary(entry,
+   call.payload, ...)` at dispatch.rs:224). Chain:
+   bytes --codec--> WireCall --dispatch--> payload --schema--> T.
+
+fnrpc today has NO message layer: path is in the URL, body is directly T's
+JSON, so codec T == user T in a single step. The `{ json, meta }` envelope is
+part of that direct `bytes <-> user T` conversion, so it belongs to fnrpc's
+codec.
+
+"Wire protocol" = the message semantics layer: call ids, tags, error unions,
+stream frames/cursors, status trailers. gRPC has it (path = tag, length-
+prefixed frame = payload, grpc-status trailer = exit). fnrpc lacks it, which
+is why gRPC needs a new layer between codec and transport to carry trailers.
 
 gRPC layers:
 - Codec: protobuf + 5-byte length-prefixed message framing (`bytes <-> T`).
