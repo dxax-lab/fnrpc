@@ -2,8 +2,7 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{
     FnArg, GenericArgument, ItemFn, LitStr, PathArguments, ReturnType, Type, TypeReference,
-    parse_macro_input,
-    parse::Parse, parse::ParseStream,
+    parse::Parse, parse::ParseStream, parse_macro_input,
 };
 
 struct RpcFnAttr {
@@ -83,7 +82,8 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     if let PathArguments::AngleBracketed(args) = &last_seg.arguments {
                         match args.args.first().unwrap() {
                             GenericArgument::Type(t) => {
-                                let is_rpc_err = args.args.len() > 1 && is_rpc_err_type(&args.args[1]);
+                                let is_rpc_err =
+                                    args.args.len() > 1 && is_rpc_err_type(&args.args[1]);
                                 (quote! { #t }, true, is_rpc_err)
                             }
                             _ => panic!("expected type in Result<T, E>"),
@@ -177,6 +177,9 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
 
     let struct_name = fn_name.clone();
     let path_val = path_str.clone();
+    // Unique identifiers for the compile-time inventory submission.
+    let reg_ident = syn::Ident::new(&format!("__fnrpc_registration_{}", fn_name), fn_name.span());
+    let reg_fn_ident = syn::Ident::new(&format!("__fnrpc_register_{}", fn_name), fn_name.span());
 
     let method_upper = method_str.to_uppercase();
     let expanded = if has_ctx {
@@ -221,6 +224,28 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 ) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_>> {
                     Box::pin(async move { #exec_body })
                 }
+            }
+
+            // Compile-time registration: the router can discover this
+            // procedure without an explicit `route_fn(...)` call.
+            fn #reg_fn_ident(builder: &mut fnrpc::router::RpcRouterBuilder<()>) {
+                builder.register_fn_in_place(#struct_name);
+            }
+
+            #[allow(non_upper_case_globals)]
+            const #reg_ident: fnrpc::registry::RpcRegistration =
+                fnrpc::registry::RpcRegistration::new(
+                    #path_val,
+                    #kind,
+                    #method_upper,
+                    ::std::stringify!(#input_ty),
+                    ::std::stringify!(#output_ty),
+                    #reg_fn_ident,
+                    ::std::any::TypeId::of::<()>,
+                );
+
+            fnrpc::inventory_submit! {
+                #reg_ident
             }
         }
     };

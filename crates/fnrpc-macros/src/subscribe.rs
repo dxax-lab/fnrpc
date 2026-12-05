@@ -219,6 +219,12 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
 
     let struct_name = fn_name.clone();
     // let _path_val = path_str.clone();
+    let reg_ident = syn::Ident::new(
+        &format!("__fnrpc_registration_sub_{}", fn_name),
+        fn_name.span(),
+    );
+    let reg_fn_ident =
+        syn::Ident::new(&format!("__fnrpc_register_sub_{}", fn_name), fn_name.span());
 
     let expanded = if has_ctx {
         quote! {
@@ -263,6 +269,25 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 }
             }
 
+            fn #reg_fn_ident(builder: &mut fnrpc::router::RpcRouterBuilder<()>) {
+                builder.register_subscribe_in_place(#struct_name);
+            }
+
+            #[allow(non_upper_case_globals)]
+            const #reg_ident: fnrpc::registry::RpcRegistration =
+                fnrpc::registry::RpcRegistration::new(
+                    stringify!(#fn_name),
+                    "subscribe",
+                    #http_method,
+                    ::std::stringify!(#input_ty),
+                    ::std::stringify!(#output_ty),
+                    #reg_fn_ident,
+                    ::std::any::TypeId::of::<()>,
+                );
+
+            fnrpc::inventory_submit! {
+                #reg_ident
+            }
         }
     };
 

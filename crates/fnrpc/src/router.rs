@@ -384,7 +384,7 @@ impl<Ctx: Send + Sync + 'static> crate::middleware::RpcService<Ctx> for RouterIn
 /// - Without middleware: stored as `HandlerSlot::Raw` → zero `Box::pin` on dispatch.
 /// - With middleware: stored as `HandlerSlot::Erased` → one `Box::pin` on dispatch.
 pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = JsonCodecPlugin> {
-    procedures: Vec<ProcedureMeta>,
+    pub(crate) procedures: Vec<ProcedureMeta>,
     /// Mutable router — routes and their (handler + middleware) are inserted during build.
     router: Router<HandlerSlot<Ctx>>,
     /// Shared specta type registry for codegen.
@@ -398,6 +398,16 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
     plugin_context: PluginContext<Ctx>,
     /// Wire-protocol plugin, monomorphized into handlers at `route_fn` time.
     codec: C,
+}
+
+impl RpcRouterBuilder<(), JsonCodecPlugin> {
+    /// Build a router whose procedures were all discovered at link time via
+    /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` inventory
+    /// submissions. Explicitly registered procedures are kept; auto-registered
+    /// duplicates are skipped.
+    pub fn build_from_registry(self) -> RpcRouter<()> {
+        crate::registry::build_unit_router(self)
+    }
 }
 
 impl<Ctx: Send + Sync + 'static> RpcRouterBuilder<Ctx, JsonCodecPlugin> {
@@ -486,6 +496,13 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// The handler is wrapped with all pending middleware layers before
     /// being inserted into the router.
     pub fn route_fn<H: RpcFn<Ctx> + 'static>(mut self, handler: H) -> Self {
+        self.register_fn_in_place(handler);
+        self
+    }
+
+    /// In-place variant of [`route_fn`](Self::route_fn), used by the
+    /// compile-time inventory registry where the builder is behind `&mut`.
+    pub fn register_fn_in_place<H: RpcFn<Ctx> + 'static>(&mut self, handler: H) {
         let input_dt = H::Input::definition(&mut self.types);
         let output_dt = H::Output::definition(&mut self.types);
 
@@ -540,7 +557,6 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 .insert(H::KEY.to_string(), HandlerSlot::Erased(Arc::from(handler)))
                 .unwrap();
         }
-        self
     }
 
     /// Register a bytes handler.
@@ -671,6 +687,16 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         self
     }
     pub fn subscribe<H: crate::handler::RpcSubscribe<Ctx> + 'static>(mut self, handler: H) -> Self {
+        self.register_subscribe_in_place(handler);
+        self
+    }
+
+    /// In-place variant of [`subscribe`](Self::subscribe) for the inventory
+    /// registry, where the builder is behind `&mut`.
+    pub fn register_subscribe_in_place<H: crate::handler::RpcSubscribe<Ctx> + 'static>(
+        &mut self,
+        handler: H,
+    ) {
         // Register input/output types into the shared registry so they get
         // emitted as `export type ...` definitions (subscribe handlers were
         // previously skipped, leaving a dangling reference in `Procedures`).
@@ -694,7 +720,6 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         let sub_handler = self.codec.bind_subscribe(handler);
         self.subscribe_handlers
             .push((H::KEY, Arc::from(sub_handler)));
-        self
     }
 
     /// Attach a middleware layer.

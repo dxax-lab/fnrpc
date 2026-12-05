@@ -126,6 +126,28 @@ existing codecs keep compiling. Transports (`fnrpc-web`, `fnrpc-axum`,
 `fnrpc-xitca`) now go through `dispatch_call`; `fnrpc-tauri` still uses
 `dispatch_subscribe` directly (no HTTP framing to unify).
 
+## Compile-time procedure registry (PoC) — 2026-12-04
+
+`#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` now submit a
+`RpcRegistration` into an `inventory` registry at link time. A router can
+discover every procedure with `RpcRouterBuilder::<()>::new().build_from_registry()`
+— no central list of `route_fn(...)` calls. This aligns fnrpc with its stated
+Next.js / TanStack Start inspiration (compile-time collection), following
+Dioxus's `ServerFunction::collect()` pattern.
+
+PoC scope:
+- Only `Ctx = ()` procedures auto-register (handlers with a custom context
+  still use explicit `route_fn`).
+- Explicit registrations are kept; auto-registered duplicates are skipped.
+- `RpcRegistration` is const-constructible; `fnrpc::inventory_submit!` is a
+  re-export so users need no direct `inventory` dependency.
+- dhat unchanged (845B/6blks echo_get, 28B/2blks subscribe) — registration
+  is build-time only.
+
+Open questions before making this the default: Ctx type matching/erasure,
+multiple routers, duplicate detection across targets, and whether to deprecate
+explicit registration.
+
 ## WebSocket transport — 2026-12-04
 
 `fnrpc-ws` (`crates/fnrpc-ws/`) serves RPC over a multiplexed WS connection.

@@ -7,6 +7,7 @@ pub mod middleware;
 pub mod middlewares;
 pub mod output;
 pub mod plugin;
+pub mod registry;
 pub mod router;
 pub mod serializer;
 pub mod ws_protocol;
@@ -20,6 +21,10 @@ pub use output::{HttpInfo, RpcOutput};
 /// [`dispatch_call`](router::RpcRouter::dispatch_call) without depending on
 /// the `http` crate directly.
 pub use http::Extensions;
+
+/// Re-export of `inventory::submit!` so generated code does not require users
+/// to depend on `inventory` directly.
+pub use inventory::submit as inventory_submit;
 
 /// Convenience re-exports for common middleware traits.
 pub mod prelude {
