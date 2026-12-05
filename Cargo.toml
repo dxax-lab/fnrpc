@@ -6,6 +6,7 @@ members = [
     "examples/with-axum",
     "examples/with-react-query/server",
     "examples/with-xitca",
+    "examples/with-inventory-ctx",
     "e2e/fnrpc-axum/server"
 ]
 default-members = ["crates/*"]

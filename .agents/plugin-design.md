@@ -148,6 +148,25 @@ Open questions before making this the default: Ctx type matching/erasure,
 multiple routers, duplicate detection across targets, and whether to deprecate
 explicit registration.
 
+## xitca-style context state extraction — 2026-12-04
+
+Added `fnrpc::state` with `BorrowState<T>` + `StateRef` / `StateOwn` and
+`#[derive(fnrpc::State)]` (`#[borrow]` fields), following xitca-web's design.
+A router still has one concrete `Ctx` type; handlers can extract typed pieces
+of it at compile time (blanket impl for `T`, `Box<T>`, `Rc<T>`, `Arc<T>`).
+No `Box<dyn Any>` lookup at request time — dhat unchanged.
+
+**Measured cost of runtime lookup** (temporary `ctx_bench` experiment, 2M calls; results recorded here, benchmark removed):
+compile-time generic context access = 41-55ms; runtime `http::Extensions::get::<T>()` = 778-786ms (~15-19x slower). Erased context is CPU-expensive even though heap allocation is identical. This is why the xitca-style compile-time approach was chosen.
+
+**ctx-bound handlers now auto-register too.** The proc macro reads the
+`ctx: &MyCtx` parameter and generates a register function that downcasts the
+builder to `RpcRouterBuilder<MyCtx>`; `build_from_registry::<Ctx>` matches by
+`TypeId` at build time. The downcast happens once at router build — never per
+request — so dispatch remains compile-time typed (xitca-style, zero runtime
+state lookup). No-ctx handlers blanket-register into unit routers (and can be
+explicitly `route_fn`'d into any Ctx router).
+
 ## WebSocket transport — 2026-12-04
 
 `fnrpc-ws` (`crates/fnrpc-ws/`) serves RPC over a multiplexed WS connection.
@@ -188,3 +207,31 @@ abstraction as HTTP and no HTTP concepts leak in.
 subscribe), multiple codegen backends, ordering, plugin-contributed middleware,
 and unified `CallResult` dispatch.
 Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`.
+
+
+## Attribute-declared extractors (Dioxus-style signature, compile-time extraction)
+
+`#[fnrpc::rpc_query(extract(name: T, ...))]` / `extract(name: clone T)` lets
+a handler keep context/extractor params out of its signature, like Dioxus
+server functions where `#[server(..., headers: HeaderMap)]` injects values:
+
+```rust
+#[fnrpc::rpc_query(extract(db: Arc<String>))]
+async fn db_info(db: &Arc<String>) -> String { ... }
+
+#[fnrpc::rpc_query(extract(user: clone User))]
+async fn greet(user: User) -> String { ... }
+```
+
+The macro marks named params as extractors: `extract(name: T)` injects a
+`&T` borrowed via `BorrowState<T>`; `extract(name: clone T)` injects a cloned
+`T` via `state_owned`. Unlike Dioxus, which uses a task-local and clones
+request parts per extraction (`FullstackContext::extract`), fnrpc resolves
+the borrow at compile time — no task-local, no `Box<dyn Any>` lookup, no
+clone unless `clone` is requested. The handler signature stays clean while
+dispatch allocation is unchanged.
+
+Three ways to access context now coexist:
+1. `ctx: &MyCtx` parameter (raw context)
+2. `StateRef<'_, T>` / `StateOwn<T>` parameter (xitca-style extractor param)
+3. `extract(...)` attribute (Dioxus-style signature, compile-time bound)

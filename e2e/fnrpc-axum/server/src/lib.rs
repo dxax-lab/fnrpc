@@ -12,6 +12,7 @@
 //! return a `String` confirmation that embeds the exact received values,
 //! or (for the SSE subscription) emit confirmations as streamed strings.
 
+fnrpc::define_ctx!();
 use fnrpc::router::RpcRouterBuilder;
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};

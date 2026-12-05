@@ -1,3 +1,4 @@
+fnrpc::define_ctx!();
 use std::path::Path;
 
 fn main() {

@@ -10,6 +10,7 @@ pub mod plugin;
 pub mod registry;
 pub mod router;
 pub mod serializer;
+pub mod state;
 pub mod ws_protocol;
 
 /// Framework-agnostic handler output (payload + optional HTTP status/headers).
@@ -21,6 +22,9 @@ pub use output::{HttpInfo, RpcOutput};
 /// [`dispatch_call`](router::RpcRouter::dispatch_call) without depending on
 /// the `http` crate directly.
 pub use http::Extensions;
+
+/// Derive `BorrowState<T>` for fields marked `#[borrow]`.
+pub use fnrpc_macros::{State, define_ctx, router};
 
 /// Re-export of `inventory::submit!` so generated code does not require users
 /// to depend on `inventory` directly.

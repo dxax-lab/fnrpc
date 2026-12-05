@@ -1,3 +1,4 @@
+fnrpc::define_ctx!();
 mod axum_router;
 mod ctx;
 mod rpc_func;

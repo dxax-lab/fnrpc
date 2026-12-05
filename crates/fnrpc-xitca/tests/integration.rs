@@ -1,14 +1,15 @@
+fnrpc::define_ctx!();
 use fnrpc::error::RpcErr;
 use fnrpc::handler::RpcFn;
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc_xitca::{FnrpcState, handle};
+use std::pin::Pin;
 use xitca_unsafe_collection::futures::NowOrPanic;
+use xitca_web::App;
 use xitca_web::body::{BodyExt, RequestBody};
 use xitca_web::http::{Method, StatusCode};
 use xitca_web::route::get;
 use xitca_web::service::{Service, fn_service};
-use xitca_web::App;
-use std::pin::Pin;
 
 // ── Handlers ──────────────────────────────────────────
 
@@ -49,9 +50,7 @@ fn build_get(path: &str) -> xitca_web::http::WebRequest<RequestBody> {
 
 #[tokio::test]
 async fn test_get_query() {
-    let router = RpcRouterBuilder::<()>::new()
-        .route_fn(Greet)
-        .build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
     let state = FnrpcState::new(router, |_| ());
     let app = App::new()
         .with_state(state)
@@ -64,9 +63,7 @@ async fn test_get_query() {
 
 #[tokio::test]
 async fn test_not_found() {
-    let router = RpcRouterBuilder::<()>::new()
-        .route_fn(Greet)
-        .build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
     let state = FnrpcState::new(router, |_| ());
     let app = App::new()
         .with_state(state)
@@ -79,9 +76,7 @@ async fn test_not_found() {
 
 #[tokio::test]
 async fn test_subscribe_sse() {
-    let router = RpcRouterBuilder::<()>::new()
-        .subscribe(tick)
-        .build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(tick).build();
     let state = FnrpcState::new(router, |_| ());
     let app = App::new()
         .with_state(state)
@@ -99,6 +94,9 @@ async fn test_subscribe_sse() {
     let mut body = res.into_body();
     if let Some(Ok(chunk)) = body.data().await {
         let s = String::from_utf8_lossy(&chunk);
-        assert!(s.starts_with("data: "), "expected SSE data frame, got: {s:?}");
+        assert!(
+            s.starts_with("data: "),
+            "expected SSE data frame, got: {s:?}"
+        );
     }
 }

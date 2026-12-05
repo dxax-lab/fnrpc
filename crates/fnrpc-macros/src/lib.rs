@@ -6,6 +6,8 @@
 mod bytes_handler;
 mod func;
 mod raw_handler;
+mod state;
+mod params;
 mod subscribe;
 
 use proc_macro::TokenStream;
@@ -299,4 +301,83 @@ pub fn rpc_bytes(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn rpc_raw(attr: TokenStream, item: TokenStream) -> TokenStream {
     raw_handler::rpc_raw_impl(attr, item)
+}
+
+/// Derive `BorrowState<T>` for fields marked `#[borrow]`.
+///
+/// ```ignore
+/// #[derive(fnrpc::State, Clone)]
+/// struct AppState {
+///     #[borrow]
+///     db: Arc<Db>,
+///     #[borrow]
+///     config: Config,
+/// }
+/// ```
+#[proc_macro_derive(State, attributes(borrow))]
+pub fn derive_state(input: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+    match state::state(input) {
+        Ok(ts) => ts.into(),
+        Err(e) => e.to_compile_error().into(),
+    }
+}
+
+/// Build an `RpcRouter<Ctx>` from all compile-time registered procedures.
+///
+/// ```ignore
+/// // No context:
+/// let router = fnrpc::router!();
+/// // With a context type:
+/// let router = fnrpc::router!(MyCtx);
+/// ```
+///
+/// Equivalent to `RpcRouterBuilder::<Ctx>::new().build_from_registry()` but
+/// shorter. The Ctx type is written once, at the call site.
+#[proc_macro]
+pub fn router(input: TokenStream) -> TokenStream {
+    let ctx: syn::Type = if input.is_empty() {
+        syn::parse_quote! { crate::__FnrpcCtx }
+    } else {
+        match syn::parse::<syn::Type>(input) {
+            Ok(t) => t,
+            Err(e) => return e.to_compile_error().into(),
+        }
+    };
+    quote::quote! {
+        fnrpc::router::RpcRouterBuilder::<#ctx>::new().build_from_registry()
+    }
+    .into()
+}
+
+/// Declare the single application-wide context type for fnrpc.
+///
+/// ```ignore
+/// fnrpc::define_ctx!(MyCtx);
+///
+/// #[fnrpc::rpc_query]  // register fn knows Ctx = MyCtx
+/// async fn hello(name: String) -> String { ... }
+///
+/// let router = fnrpc::router!();  // builds RpcRouter<MyCtx>
+/// ```
+///
+/// Expands to `pub type __FnrpcCtx = MyCtx;` in the calling module. Attribute
+/// macros reference this fixed path so the Ctx is known at handler-definition
+/// time — "as early as possible" — and no `()` hardcoding is needed.
+#[proc_macro]
+pub fn define_ctx(input: TokenStream) -> TokenStream {
+    let ctx: syn::Type = if input.is_empty() {
+        syn::parse_quote! { () }
+    } else {
+        match syn::parse::<syn::Type>(input) {
+            Ok(t) => t,
+            Err(e) => return e.to_compile_error().into(),
+        }
+    };
+    quote::quote! {
+        /// The application-wide fnrpc context type.
+        #[allow(non_camel_case_types)]
+        pub type __FnrpcCtx = #ctx;
+    }
+    .into()
 }

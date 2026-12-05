@@ -1,6 +1,7 @@
 //! End-to-end: a WS client calls unary and subscribe procedures through the
 //! `fnrpc-ws` adapter, which dispatches via `RpcRouter::dispatch_call`.
 
+fnrpc::define_ctx!();
 use std::sync::Arc;
 
 use fnrpc::router::RpcRouterBuilder;

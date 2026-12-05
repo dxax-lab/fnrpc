@@ -1,3 +1,4 @@
+fnrpc::define_ctx!();
 use std::sync::Arc;
 
 use axum::Router;

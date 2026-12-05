@@ -4,6 +4,7 @@
 //! Test: curl "http://127.0.0.1:3000/greet?input=%22world%22"
 //!       curl -X POST "http://127.0.0.1:3000/echo" -d '"hello"'
 
+fnrpc::define_ctx!();
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc_xitca::{FnrpcState, handle};
 use xitca_web::route::get;
@@ -36,7 +37,10 @@ fn main() -> std::io::Result<()> {
 
     App::new()
         .with_state(state)
-        .at("/{*path}", get(fn_service(handle::<()>)).post(fn_service(handle::<()>)))
+        .at(
+            "/{*path}",
+            get(fn_service(handle::<()>)).post(fn_service(handle::<()>)),
+        )
         .serve()
         .bind("0.0.0.0:3000")?
         .run()

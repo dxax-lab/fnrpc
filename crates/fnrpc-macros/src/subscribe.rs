@@ -1,3 +1,4 @@
+use crate::params::{ParamKind, classify, extractor_bindings};
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{
@@ -128,50 +129,83 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     // let path_str = sub_attr.key.unwrap_or_else(|| fn_name.to_string());
     let http_method = if method_str == "post" { "POST" } else { "GET" };
 
-    // --- Analyse parameters (same as rpc_fn_impl) ---
+    // --- Classify parameters: special extractors vs wire input ---
     let params: Vec<&FnArg> = impl_fn.sig.inputs.iter().collect();
+    let classified: Vec<(&FnArg, ParamKind)> =
+        params.iter().copied().map(|p| (p, classify(p))).collect();
 
-    let (has_ctx, ctx_ty) = if let Some(FnArg::Typed(pat)) = params.first() {
-        if let Type::Reference(TypeReference { elem, .. }) = pat.ty.as_ref() {
-            (true, quote! { #elem })
-        } else {
-            (false, quote! { () })
-        }
-    } else {
-        (false, quote! { () })
-    };
+    let ctx_ty: proc_macro2::TokenStream = classified
+        .iter()
+        .find_map(|(arg, kind)| match kind {
+            ParamKind::Ctx => {
+                if let FnArg::Typed(pat) = arg {
+                    if let Type::Reference(r) = &*pat.ty {
+                        let elem = &r.elem;
+                        return Some(quote! { #elem });
+                    }
+                }
+                None
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| quote! { crate::__FnrpcCtx });
+    let has_ctx = classified.iter().any(|(_, k)| {
+        matches!(
+            k,
+            ParamKind::Ctx | ParamKind::StateRef(_) | ParamKind::StateOwn(_)
+        )
+    });
 
-    let input_params: Vec<&FnArg> = if has_ctx {
-        params.iter().copied().skip(1).collect()
-    } else {
-        params.iter().copied().collect()
-    };
+    let input_params: Vec<&FnArg> = classified
+        .iter()
+        .filter(|(_, k)| matches!(k, ParamKind::Input))
+        .map(|(p, _)| *p)
+        .collect();
+    let extractor_stmts = extractor_bindings(classified.iter().map(|(p, k)| {
+        (
+            *p,
+            match k {
+                ParamKind::Ctx => ParamKind::Ctx,
+                ParamKind::StateRef(t) => ParamKind::StateRef(t.clone()),
+                ParamKind::StateOwn(t) => ParamKind::StateOwn(t.clone()),
+                ParamKind::Input => ParamKind::Input,
+            },
+        )
+    }));
 
     // --- Build call expression (not async — subscribe exec is sync) ---
-    let call = if input_params.is_empty() {
-        if has_ctx {
-            quote! { #impl_fn_name(ctx) }
-        } else {
-            quote! { #impl_fn_name() }
-        }
-    } else if input_params.len() == 1 {
-        if has_ctx {
-            quote! { #impl_fn_name(ctx, input) }
-        } else {
-            quote! { #impl_fn_name(input) }
-        }
-    } else {
+    let call_args: Vec<proc_macro2::TokenStream> = classified
+        .iter()
+        .map(|(p, _)| {
+            let pat = match p {
+                FnArg::Typed(p) => p,
+                FnArg::Receiver(_) => unreachable!(),
+            };
+            let name = &pat.pat;
+            quote! { #name }
+        })
+        .collect();
+    let call = quote! { #impl_fn_name(#(#call_args),*) };
+    let call = if input_params.len() > 1 {
         let destructure: Vec<_> = (0..input_params.len())
             .map(|i| {
+                let name = match input_params[i] {
+                    FnArg::Typed(p) => &p.pat,
+                    FnArg::Receiver(_) => unreachable!(),
+                };
                 let idx = syn::Index::from(i);
-                quote! { input.#idx }
+                quote! { let #name = input.#idx; }
             })
             .collect();
-        if has_ctx {
-            quote! { #impl_fn_name(ctx, #(#destructure),*) }
-        } else {
-            quote! { #impl_fn_name(#(#destructure),*) }
-        }
+        quote! { { #(#extractor_stmts)* #(#destructure)* #call } }
+    } else if input_params.len() == 1 {
+        let name = match input_params[0] {
+            FnArg::Typed(p) => &p.pat,
+            FnArg::Receiver(_) => unreachable!(),
+        };
+        quote! { { #(#extractor_stmts)* let #name = input; #call } }
+    } else {
+        quote! { { #(#extractor_stmts)* #call } }
     };
 
     // --- Extract input type (tuple-ize multiple params) ---
@@ -226,6 +260,29 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     let reg_fn_ident =
         syn::Ident::new(&format!("__fnrpc_register_sub_{}", fn_name), fn_name.span());
 
+    let registration = quote! {
+        fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
+            let builder = builder
+                .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty>>()
+                .expect("fnrpc: inventory registration Ctx mismatch");
+            builder.register_subscribe_in_place(#struct_name);
+        }
+
+        #[allow(non_upper_case_globals)]
+        const #reg_ident: fnrpc::registry::RpcRegistration =
+            fnrpc::registry::RpcRegistration::new(
+                stringify!(#fn_name),
+                "subscribe",
+                #http_method,
+                ::std::stringify!(#input_ty),
+                ::std::stringify!(#output_ty),
+                ::std::any::TypeId::of::<#ctx_ty>,
+                #reg_fn_ident,
+            );
+
+        fnrpc::inventory_submit! { #reg_ident }
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
@@ -247,6 +304,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 }
             }
 
+            #registration
         }
     } else {
         quote! {
@@ -269,7 +327,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 }
             }
 
-            fn #reg_fn_ident(builder: &mut fnrpc::router::RpcRouterBuilder<()>) {
+            fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
+                let builder = builder
+                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
+                    .expect("fnrpc: inventory registration Ctx mismatch");
                 builder.register_subscribe_in_place(#struct_name);
             }
 
@@ -281,13 +342,11 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     #http_method,
                     ::std::stringify!(#input_ty),
                     ::std::stringify!(#output_ty),
+                    ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
-                    ::std::any::TypeId::of::<()>,
                 );
 
-            fnrpc::inventory_submit! {
-                #reg_ident
-            }
+            fnrpc::inventory_submit! { #reg_ident }
         }
     };
 
