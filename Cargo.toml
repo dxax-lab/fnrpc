@@ -12,6 +12,7 @@ members = [
     "examples/with-grpc",
     "e2e/fnrpc-axum/server",
     "packages/plugins/codec-envelope",
+    "packages/plugins/codec-envelope-client",
     "packages/plugins/codec-json-schema",
     "packages/plugins/codec-grpc"
 ]
@@ -43,6 +44,7 @@ fnrpc = { version = "0.4.6", path = "crates/fnrpc" }
 fnrpc-ws = { version = "0.4.6", path = "crates/fnrpc-ws" }
 fnrpc-codec-grpc = { version = "0.4.6", path = "packages/plugins/codec-grpc" }
 fnrpc-codec-envelope = { version = "0.4.6", path = "packages/plugins/codec-envelope" }
+fnrpc-codec-envelope-client = { version = "0.4.6", path = "packages/plugins/codec-envelope-client" }
 fnrpc-codec-json-schema = { version = "0.4.6", path = "packages/plugins/codec-json-schema" }
 fnrpc-macros = { version = "0.4.6", path = "crates/fnrpc-macros" }
 

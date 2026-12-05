@@ -149,7 +149,8 @@ Each plugin is its own crate so users depend only on what they need. Codec plugi
 
 | Crate | Kind | Wire / purpose |
 |---|---|---|
-| `fnrpc-codec-envelope` | codec | `{ json, meta }` envelope, schema-driven BigInt (opt-in legacy) |
+| `fnrpc-codec-envelope` | codec (server) | `{ json, meta }` envelope, schema-driven BigInt (opt-in legacy) |
+| `fnrpc-codec-envelope-client` | codec (client) | decode `{ json, meta }` on the Rust client side |
 | `fnrpc-codec-json-schema` | codec + contract-gen | Plain JSON, BigInt as strings; emits JSON Schema contract (`__jsonSchemas`) via `JsonSchemaContractGenPlugin` |
 | `fnrpc-codec-grpc` | codec | Protobuf + 5-byte gRPC framing; `GrpcRouterExt::route_grpc` with `prost::Message` bound |
 

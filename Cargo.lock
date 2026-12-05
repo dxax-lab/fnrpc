@@ -1689,6 +1689,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fnrpc-codec-envelope-client"
+version = "0.4.6"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "fnrpc-codec-grpc"
 version = "0.4.6"
 dependencies = [
