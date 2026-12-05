@@ -82,7 +82,7 @@ async fn bidi_echo() {
         };
         let resp = WsResponse::from_bytes(&bytes).unwrap();
         match resp.kind {
-            WsResponseKind::Chunk { data } => chunks.push(data),
+            WsResponseKind::Chunk { data, .. } => chunks.push(data),
             _ => panic!(),
         }
     }

@@ -70,6 +70,7 @@ pub struct Negotiated {
     pub codec: String,
     pub max_frame: u32,
     pub window: u32,
+    pub session: u64,
 }
 
 struct Outgoing {
@@ -87,8 +88,11 @@ impl WsClient {
         let (tx, rx) = mpsc::unbounded_channel::<Outgoing>();
         tokio::spawn(driver(url.clone(), RetryPolicy::default(), socket, rx));
         Ok(Self {
-            url, policy: RetryPolicy::default(), tx,
-            next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)), negotiated: None,
+            url,
+            policy: RetryPolicy::default(),
+            tx,
+            next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            negotiated: None,
         })
     }
 
@@ -170,17 +174,32 @@ impl WsClient {
                 codec,
                 max_frame,
                 window,
+                session,
             } => {
                 let n = Negotiated {
                     codec,
                     max_frame,
                     window,
+                    session,
                 };
                 self.negotiated = Some(n.clone());
                 Ok(n)
             }
             _ => Err("server did not answer hello".into()),
         }
+    }
+
+    /// Ask the server to replay chunks of `calls` after the given cursors.
+    pub fn resume(&self, calls: Vec<(u64, u64)>) -> Result<(), String> {
+        let Some(n) = &self.negotiated else {
+            return Err("hello not negotiated".into());
+        };
+        self.tx
+            .send(Outgoing {
+                frame: WsRequest::resume(n.session, calls),
+                reply: None,
+            })
+            .map_err(|_| "ws client driver stopped".to_string())
     }
 
     /// The negotiated protocol parameters, if hello was performed.

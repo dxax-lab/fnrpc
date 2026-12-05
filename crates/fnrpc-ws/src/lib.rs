@@ -96,97 +96,13 @@ where
 pub async fn handle_connection<Ctx, W: WsIo>(
     router: Arc<RpcRouter<Ctx>>,
     ctx: Ctx,
-    mut ws: W,
+    ws: W,
 ) -> Result<(), String>
 where
     Ctx: Send + Sync + Clone + 'static,
     W: 'static,
 {
-    let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
-
-    // One cancel sender per active subscription id.
-    let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
-    // One ack sender per subscription that opted into backpressure.
-    let mut acks: HashMap<u64, mpsc::Sender<()>> = HashMap::new();
-
-    loop {
-        tokio::select! {
-            frame = ws.recv() => {
-                let bytes = match frame {
-                    Some(Ok(bytes)) => bytes,
-                    Some(Err(_)) | None => break,
-                };
-
-                let req = match WsRequest::from_bytes(&bytes) {
-                    Ok(req) => req,
-                    Err(err) => {
-                        if let Ok(bytes) = WsResponse::err(0, err).to_bytes() {
-                            let _ = tx.send(bytes);
-                        }
-                        continue;
-                    }
-                };
-
-                // Control frames: negotiation, heartbeat, ack, cancel / interrupt.
-                if let Some(offers) = req.hello {
-                    // Select the first offer we understand (currently JSON v1).
-                    let codec = offers.iter().find(|o| o.as_str() == "fnrpc.json.v1")
-                        .cloned().unwrap_or_else(|| "fnrpc.json.v1".to_string());
-                    if let Ok(bytes) = WsResponse::hello(codec, MAX_FRAME_BYTES, DEFAULT_WINDOW).to_bytes() {
-                        let _ = tx.send(bytes);
-                    }
-                    continue;
-                }
-                if let Some(nonce) = req.ping {
-                    if let Ok(bytes) = WsResponse::pong(nonce).to_bytes() {
-                        let _ = tx.send(bytes);
-                    }
-                    continue;
-                }
-                if let Some(acked_id) = req.ack {
-                    if let Some(sender) = acks.get(&acked_id) {
-                        let _ = sender.try_send(());
-                    }
-                    continue;
-                }
-                if req.cancel || req.interrupt.is_some() {
-                    // Dropping the oneshot sender signals the subscription
-                    // task to exit; it sends its own End frame.
-                    cancels.remove(&req.id);
-                    acks.remove(&req.id);
-                    continue;
-                }
-
-                let router = Arc::clone(&router);
-                let ctx = ctx.clone();
-                let tx = tx.clone();
-                let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
-                cancels.insert(req.id, cancel_tx);
-                let ack_rx = if req.ack_mode {
-                    let (ack_tx, ack_rx) = mpsc::channel::<()>(1);
-                    acks.insert(req.id, ack_tx);
-                    Some(ack_rx)
-                } else {
-                    None
-                };
-
-                // All data the task needs is owned by the task itself, so the
-                // future produced by dispatch_call can be awaited inside it.
-                tokio::spawn(async move {
-                    serve_request(router, ctx, req, tx, cancel_rx, ack_rx).await;
-                });
-            }
-            Some(bytes) = rx.recv() => {
-                if ws.send(bytes).await.is_err() {
-                    break;
-                }
-            }
-        }
-    }
-
-    cancels.clear();
-    let _ = ws.close().await;
-    Ok(())
+    handle_connection_impl(router, ctx, ws, None).await
 }
 
 /// Serve one request: either one response (unary) or an incremental stream
@@ -225,13 +141,15 @@ async fn serve_request<Ctx>(
         }
         CallResult::Stream(stream) => {
             let mut stream = Box::pin(stream);
+            let mut seq = 0u64;
             tokio::pin!(cancel);
             loop {
                 tokio::select! {
                     item = stream.next() => {
                         match item {
                             Some(Ok(bytes)) => {
-                                let response = WsResponse::chunk(req.id, bytes.into_owned());
+                                seq += 1;
+                                let response = WsResponse::chunk_seq(req.id, bytes.into_owned(), seq);
                                 if let Ok(bytes) = response.to_bytes() {
                                     if tx.send(bytes).is_err() { break; }
                                 }
@@ -327,10 +245,20 @@ where
     Ctx: Send + Sync + Clone + 'static,
     W: WsIo + 'static,
 {
+    let session = {
+        let mut seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos() as u64;
+        seed ^= (&router as *const _ as usize) as u64;
+        seed
+    };
     let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
     let mut acks: HashMap<u64, mpsc::Sender<()>> = HashMap::new();
     let mut bidi_items: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
+    // Per-session resume buffer: call id -> (sequence, frames).
+    let mut buffer: HashMap<u64, Vec<(u64, Vec<u8>)>> = HashMap::new();
 
     loop {
         tokio::select! {
@@ -346,6 +274,18 @@ where
                         continue;
                     }
                 };
+                if let Some((resume_session, calls)) = req.resume {
+                    if resume_session == session {
+                        for (id, cursor) in calls {
+                            if let Some(frames) = buffer.get(&id) {
+                                for (seq, bytes) in frames.iter().filter(|(s, _)| *s > cursor) {
+                                    let _ = tx.send(bytes.clone());
+                                }
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if let Some(data) = req.item {
                     if let Some(sender) = bidi_items.get(&req.id) { let _ = sender.try_send(data.into_bytes()); }
                     continue;
@@ -353,7 +293,7 @@ where
                 if let Some(offers) = req.hello {
                     let codec = offers.iter().find(|o| o.as_str() == "fnrpc.json.v1")
                         .cloned().unwrap_or_else(|| "fnrpc.json.v1".to_string());
-                    if let Ok(bytes) = WsResponse::hello(codec, MAX_FRAME_BYTES, DEFAULT_WINDOW).to_bytes() {
+                    if let Ok(bytes) = WsResponse::hello(codec, MAX_FRAME_BYTES, DEFAULT_WINDOW, session).to_bytes() {
                         let _ = tx.send(bytes);
                     }
                     continue;
@@ -401,6 +341,16 @@ where
                 });
             }
             Some(bytes) = rx.recv() => {
+                // Record chunk frames for resume replay.
+                if let Ok(resp) = WsResponse::from_bytes(&bytes) {
+                    if let WsResponseKind::Chunk { seq, .. } = resp.kind {
+                        if seq > 0 {
+                            let entry = buffer.entry(resp.id).or_default();
+                            entry.push((seq, bytes.clone()));
+                            if entry.len() > 1024 { entry.remove(0); }
+                        }
+                    }
+                }
                 if ws.send(bytes).await.is_err() { break; }
             }
         }

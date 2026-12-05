@@ -56,6 +56,9 @@ pub struct WsRequest {
     /// Bidirectional stream item: payload for an open call.
     #[serde(default)]
     pub item: Option<String>,
+    /// Resume request: (session_id, [(call_id, cursor)]).
+    #[serde(default)]
+    pub resume: Option<(u64, Vec<(u64, u64)>)>,
 }
 
 impl WsRequest {
@@ -90,6 +93,14 @@ impl WsRequest {
             ..Self::default()
         }
     }
+    /// Resume calls from a previous session at their cursors.
+    pub fn resume(session: u64, calls: Vec<(u64, u64)>) -> Self {
+        Self {
+            resume: Some((session, calls)),
+            ..Self::default()
+        }
+    }
+
     /// Send a bidirectional stream item to an open call.
     pub fn item(id: u64, data: impl Into<String>) -> Self {
         Self {
@@ -153,7 +164,12 @@ pub enum WsResponseKind {
     /// An application or protocol error.
     Err { error: WsError },
     /// One item from a streaming result (subscribe).
-    Chunk { data: String },
+    /// `seq` is a 1-based position for resume.
+    Chunk {
+        data: String,
+        #[serde(default)]
+        seq: u64,
+    },
     /// The stream ended normally.
     End,
     /// Heartbeat answer.
@@ -163,6 +179,7 @@ pub enum WsResponseKind {
         codec: String,
         max_frame: u32,
         window: u32,
+        session: u64,
     },
 }
 
@@ -189,10 +206,16 @@ impl WsResponse {
 
     /// Build a stream chunk.
     pub fn chunk(id: u64, data: Vec<u8>) -> Self {
+        Self::chunk_seq(id, data, 0)
+    }
+
+    /// Build a stream chunk with an explicit resume sequence number.
+    pub fn chunk_seq(id: u64, data: Vec<u8>, seq: u64) -> Self {
         Self {
             id,
             kind: WsResponseKind::Chunk {
                 data: String::from_utf8_lossy(&data).into_owned(),
+                seq,
             },
         }
     }
@@ -206,13 +229,14 @@ impl WsResponse {
     }
 
     /// Build the negotiation answer.
-    pub fn hello(codec: impl Into<String>, max_frame: u32, window: u32) -> Self {
+    pub fn hello(codec: impl Into<String>, max_frame: u32, window: u32, session: u64) -> Self {
         Self {
             id: 0,
             kind: WsResponseKind::Hello {
                 codec: codec.into(),
                 max_frame,
                 window,
+                session,
             },
         }
     }

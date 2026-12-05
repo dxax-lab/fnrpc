@@ -123,7 +123,7 @@ async fn ws_subscribe_emits_chunks_then_end() {
     assert!(matches!(frames[1].kind, WsResponseKind::Chunk { .. }));
     assert!(matches!(frames[2].kind, WsResponseKind::End));
     match &frames[0].kind {
-        WsResponseKind::Chunk { data } => {
+        WsResponseKind::Chunk { data, .. } => {
             assert_eq!(data, r#""tick-1""#);
         }
         _ => unreachable!(),
@@ -310,4 +310,64 @@ async fn interrupt_stops_stream() {
     .await
     .unwrap();
     assert!(matches!(end.kind, WsResponseKind::End));
+}
+
+#[tokio::test]
+async fn hello_and_resume_replays_chunks() {
+    let url = spawn_server().await;
+    let (mut ws, _) = connect_async(&url).await.unwrap();
+    macro_rules! send {
+        ($req:expr) => {
+            ws.send(Message::Binary(serde_json::to_vec(&$req).unwrap().into()))
+                .await
+                .unwrap()
+        };
+    }
+    // Negotiate hello, capture session from the Hello response.
+    send!(WsRequest::hello("fnrpc.json.v1"));
+    let hello = read_ws_response(&mut ws).await;
+    let session = match hello.kind {
+        WsResponseKind::Hello { session, .. } => session,
+        _ => panic!(),
+    };
+
+    // Subscribe to a 2-item stream with ack_mode off.
+    let req = WsRequest {
+        id: 21,
+        path: "echo_stream".into(),
+        input: r#""r""#.into(),
+        ..Default::default()
+    };
+    send!(req);
+    let c1 = read_ws_response(&mut ws).await;
+    let c2 = read_ws_response(&mut ws).await;
+    assert!(matches!(c1.kind, WsResponseKind::Chunk { .. }));
+    assert!(matches!(c2.kind, WsResponseKind::Chunk { .. }));
+    let _end = read_ws_response(&mut ws).await;
+
+    // Resume after cursor 1 -> server replays only chunk 2.
+    send!(WsRequest::resume(session, vec![(21, 1)]));
+    let replayed = read_ws_response(&mut ws).await;
+    match replayed.kind {
+        WsResponseKind::Chunk { seq, .. } => assert_eq!(seq, 2),
+        _ => panic!(),
+    }
+}
+
+async fn read_ws_response(
+    ws: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+) -> WsResponse {
+    loop {
+        let msg = ws.next().await.unwrap().unwrap();
+        let bytes = match msg {
+            Message::Binary(b) => b.to_vec(),
+            Message::Text(t) => t.as_bytes().to_vec(),
+            _ => continue,
+        };
+        if let Ok(r) = WsResponse::from_bytes(&bytes) {
+            return r;
+        }
+    }
 }
