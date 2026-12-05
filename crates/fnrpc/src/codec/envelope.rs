@@ -7,7 +7,7 @@ use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 use http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
-use super::{CodecPlugin, JsonRpcFnExt, query_input};
+use super::{CodecPlugin, query_input};
 use crate::error::RpcErr;
 use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
@@ -66,7 +66,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
             } else {
                 serde_json::from_slice(input).unwrap_or(Value::Null)
             };
-            let data = self.0.call_value(ctx, value).await?;
+            let data = crate::direct::RpcFnDirect::call_value(&self.0, ctx, value).await?;
             Ok(RpcOutput {
                 data,
                 http: Some(HttpInfo {
@@ -90,8 +90,7 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
         input: &[u8],
     ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
     {
-        use crate::handler::SubscribeExt;
-        self.0.call_bytes(ctx, input)
+        crate::direct::RpcSubscribeDirect::call_bytes(&self.0, ctx, input)
     }
 }
 

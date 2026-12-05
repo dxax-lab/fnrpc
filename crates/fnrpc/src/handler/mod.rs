@@ -2,7 +2,7 @@
 //!
 //! - [`RpcFn`] for typed query & mutate procedures.
 //! - [`RawRpcFn`] for raw byte-buffer handlers.
-//! - [`RpcSubscribe`] / [`SubscribeExt`] for subscriptions.
+//! - [`RpcSubscribe`] for subscriptions.
 
 use std::borrow::Cow;
 use std::future::Future;
@@ -12,7 +12,6 @@ use futures::StreamExt;
 use futures::stream::Stream;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 use specta::Type;
 pub mod bytes_handler;
 pub mod rpc_output;
@@ -80,83 +79,6 @@ pub trait RpcSubscribe<Ctx>: Send + Sync {
         ctx: &Ctx,
         input: Self::Input,
     ) -> Pin<Box<dyn Stream<Item = Result<Self::Output, RpcErr>> + Send + 'static>>;
-}
-
-/// Extension trait providing [`call`](SubscribeExt::call) and
-/// [`call_bytes`](SubscribeExt::call_bytes) for subscribe handlers.
-pub trait SubscribeExt<Ctx>: RpcSubscribe<Ctx> {
-    fn call(
-        &self,
-        ctx: &Ctx,
-        input: Value,
-    ) -> Pin<Box<dyn Stream<Item = Result<Value, RpcErr>> + Send + 'static>>;
-
-    fn call_bytes(
-        &self,
-        ctx: &Ctx,
-        input: &[u8],
-    ) -> Pin<Box<dyn Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>;
-}
-
-impl<Ctx: Send + Sync + 'static, F: RpcSubscribe<Ctx>> SubscribeExt<Ctx> for F {
-    fn call(
-        &self,
-        ctx: &Ctx,
-        input: Value,
-    ) -> Pin<Box<dyn Stream<Item = Result<Value, RpcErr>> + Send + 'static>> {
-        let input = match serde_json::from_value(crate::serializer::decode_bigint_by_schema::<
-            F::Input,
-        >(input))
-        {
-            Ok(v) => v,
-            Err(e) => {
-                return Box::pin(futures::stream::once(futures::future::ready(Err(
-                    RpcErr::bad_request(format!("deserialize input: {e}")),
-                ))));
-            }
-        };
-        let stream = F::exec(ctx, input);
-        Box::pin(stream.map(|item| match item {
-            Ok(v) => Ok(crate::serializer::encode_bigint_by_schema::<F::Output>(&v)),
-            Err(e) => Err(e),
-        }))
-    }
-
-    fn call_bytes(
-        &self,
-        ctx: &Ctx,
-        input: &[u8],
-    ) -> Pin<Box<dyn Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>> {
-        let value = match serde_json::from_slice(input) {
-            Ok(v) => v,
-            Err(e) => {
-                return Box::pin(futures::stream::once(futures::future::ready(Err(
-                    RpcErr::bad_request(format!("deserialize input: {e}")),
-                ))));
-            }
-        };
-        let input = match serde_json::from_value(crate::serializer::decode_bigint_by_schema::<
-            F::Input,
-        >(value))
-        {
-            Ok(v) => v,
-            Err(e) => {
-                return Box::pin(futures::stream::once(futures::future::ready(Err(
-                    RpcErr::bad_request(format!("deserialize input: {e}")),
-                ))));
-            }
-        };
-        let stream = F::exec(ctx, input);
-        Box::pin(stream.map(|item| match item {
-            Ok(v) => {
-                let value = crate::serializer::encode_bigint_by_schema::<F::Output>(&v);
-                serde_json::to_vec(&value)
-                    .map(Cow::Owned)
-                    .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))
-            }
-            Err(e) => Err(e),
-        }))
-    }
 }
 
 // ── Unified dispatch result ────────────────────────────────

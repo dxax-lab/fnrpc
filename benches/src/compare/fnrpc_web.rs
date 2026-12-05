@@ -175,7 +175,7 @@ fn echo_sub(input: u32) -> impl futures::Stream<Item = u32> {
 /// This measures the cost of looking up and calling a subscribe handler
 /// through the erased trait object, including stream creation.
 pub async fn bench_subscribe(n: usize) {
-    use fnrpc::handler::SubscribeExt;
+    use fnrpc::direct::RpcSubscribeDirect;
     use futures::StreamExt;
     let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_echo_sub).build();
     let input = br#"0"#; // valid JSON input for u32
@@ -204,7 +204,7 @@ pub async fn bench_subscribe(n: usize) {
 /// Unlike bench_subscribe, this includes the overhead of SSE framing and
 /// Response construction — comparable to xitca-web/sse.
 pub async fn bench_sse(n: usize) {
-    use fnrpc::handler::SubscribeExt;
+    use fnrpc::direct::RpcSubscribeDirect;
     use futures::StreamExt;
     use xitca_http::body::{Frame, ResponseBody, StreamBody};
     use xitca_http::bytes::Bytes;

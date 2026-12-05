@@ -14,7 +14,7 @@ use std::future::Future;
 
 pub mod http;
 
-use fnrpc::codec::JsonRpcFnExt;
+use fnrpc::direct::RpcFnDirect;
 use fnrpc::handler::RpcFn;
 use serde::{Serialize, de::DeserializeOwned};
 

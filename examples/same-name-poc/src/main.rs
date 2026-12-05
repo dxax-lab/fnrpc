@@ -1,4 +1,4 @@
-use fnrpc::codec::JsonRpcFnExt;
+use fnrpc::direct::RpcFnDirect;
 
 fnrpc::define_ctx!();
 

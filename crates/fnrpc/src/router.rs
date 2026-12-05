@@ -531,8 +531,8 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     pub fn register_bound_handler(
         &mut self,
         key: &'static str,
-        kind: &'static str,
-        method: &'static str,
+        _kind: &'static str,
+        _method: &'static str,
         codec_handler: Box<dyn HandlerFn<Ctx>>,
     ) {
         struct CodecService<Ctx: Send + Sync + 'static>(Box<dyn HandlerFn<Ctx>>);
