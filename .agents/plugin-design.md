@@ -235,3 +235,30 @@ Three ways to access context now coexist:
 1. `ctx: &MyCtx` parameter (raw context)
 2. `StateRef<'_, T>` / `StateOwn<T>` parameter (xitca-style extractor param)
 3. `extract(...)` attribute (Dioxus-style signature, compile-time bound)
+
+
+## Rust client typed calls (PoC, 2026-12-05)
+
+Dioxus server functions use `#[cfg(feature = "server")]` inside a single
+same-named wrapper: the client branch encodes arguments and fetches the
+endpoint; the server branch runs the original body and registers via
+inventory. Dioxus does NOT hardcode HTTP in the macro — `fetch_client` is a
+trait method (`EncodeRequest`); the transport is chosen by the argument type
+via `IntoRequest` impls (`Json<T>` → HTTP JSON, `Form<T>`, `MultipartFormData`,
+`Streaming<T>`, websocket, etc.). `ClientRequest` is a transport-neutral
+request description (url/headers/method/extensions).
+
+`crates/fnrpc-rust-client` (PoC) proves fnrpc can do the same typed call
+without codegen: a `#[rpc_query]` handler generates a zero-sized token struct
+named after the function, carrying `Input`/`Output`/`KEY`/`METHOD` via
+`RpcFn`. `call::<H, T>(input)` uses that type information to serialize the
+input and deserialize the output — no generated bindings, same Rust types on
+both sides. Transport is a compile-time type parameter (`Transport` trait),
+modeled after Dioxus `IntoRequest` rather than a runtime config object.
+
+Verified: mock transport tests (key/method/serde encoding) and a real HTTP
+end-to-end call against `with-inventory-ctx` (greet → "Hello, world!").
+
+Not yet done: making the macro emit a same-named wrapper with cfg branches
+(i.e. literally calling `greet(...)` in Rust client code); matching fnrpc's
+codec plugins (bare vs envelope) and subscribe/SSE on the Rust client.
