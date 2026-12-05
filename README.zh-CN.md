@@ -63,7 +63,7 @@ fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpda
 fnrpc::define_ctx!(Ctx);
 
 // 可直接附加契约生成插件：
-let router = fnrpc::router!(Ctx, codegen = fnrpc::TsContractGenPlugin);
+let router = fnrpc::router!(Ctx, contract_gen = fnrpc::TsContractGenPlugin);
 ```
 
 或者显式构建，这样还能选择编解码插件：
@@ -78,7 +78,7 @@ let router = RpcRouterBuilder::<Ctx>::new()
     .route_fn(create_user)
     .subscribe(watch_user)
     .layer(HookLayer::new().before(|ctx, path, input| tracing::info!("{path} invoked")))
-    .codegen(fnrpc::TsContractGenPlugin)
+    .contract_gen(fnrpc::TsContractGenPlugin)
     .build();
 ```
 
@@ -122,14 +122,26 @@ ws.on_upgrade(move |socket| async move {
 });
 ```
 
-### 4. 生成 TypeScript 类型
+### 4. 使用 Rust 客户端（核心用法）
+
+`#[rpc_query]` 生成的 handler token 同时也是客户端的调用签名 —— 无需生成 bindings：
+
+```rust
+use fnrpc_rust_client::{call, http::HttpTransport};
+
+let user: User = call::<__fnrpc_token_get_user, HttpTransport>(42).await?;
+```
+
+`HttpTransport` 用 token 的 `KEY`/`METHOD` 实现 `Transport`；Tauri 或自定义传输只需另一个 `Transport` 实现。同一个 Rust 类型既是服务端 handler 也是客户端签名 —— 这是 fnrpc 的核心思想。
+
+### 5. 生成 TypeScript 类型
 
 ```rust
 // scripts/gen_fnrpc.rs
 fn main() {
     let router = build_router();
     fnrpc::write_ts_client(&router, Path::new("../src/bindings.ts"))
-        .expect("codegen failed");
+        .expect("contract generation failed");
 }
 ```
 
@@ -139,12 +151,12 @@ fn main() {
 use fnrpc_codec_json_schema::JsonSchemaContractGenPlugin;
 let router = RpcRouterBuilder::<Ctx>::new()
     /* ... */
-    .codegen(JsonSchemaContractGenPlugin)
+    .contract_gen(JsonSchemaContractGenPlugin)
     .build();
 let schema_ts = router.generate_client("json-schema").unwrap(); // __jsonSchemas
 ```
 
-### 5. 前端调用
+### 6. 前端调用
 
 ```typescript
 import { createClient, fetchTransport } from "@fnrpc/client";
@@ -254,7 +266,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 - [tauri-solid-tanstack](./examples/tauri-solid-tanstack) — Tauri + SolidJS + TanStack Query
 - [with-inventory-ctx](./examples/with-inventory-ctx) — 使用 `router!` 的编译期注册
 - [with-ws](./examples/with-ws) — 挂到 axum 升级的 WebSocket 传输
-- [with-grpc](./examples/with-grpc) — gRPC/protobuf 编解码与帧格式
+- [with-grpc](./examples/with-grpc) — 由 `.proto` 契约驱动的 gRPC/protobuf 编解码（prost-build）
 
 ## 架构
 

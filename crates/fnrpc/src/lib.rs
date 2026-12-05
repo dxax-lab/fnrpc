@@ -1,5 +1,5 @@
 pub mod codec;
-pub mod codegen;
+pub mod contract_gen;
 pub mod direct;
 pub mod error;
 pub mod gen_ts_client;

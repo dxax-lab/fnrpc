@@ -19,7 +19,7 @@ async fn get_account(input: Account) -> Account {
 fn generates_json_schema_contract() {
     let router = fnrpc::router::RpcRouterBuilder::<()>::new()
         .route_fn(__fnrpc_token_get_account)
-        .codegen(JsonSchemaContractGenPlugin)
+        .contract_gen(JsonSchemaContractGenPlugin)
         .build();
 
     let out = router.generate_client("json-schema").unwrap();

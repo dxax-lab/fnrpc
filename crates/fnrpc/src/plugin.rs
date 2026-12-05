@@ -13,7 +13,7 @@
 //!   `bind` method is monomorphized per handler at `route_fn` time, so a custom
 //!   protocol (protobuf, gRPC, CBOR, …) costs nothing at request time. Selected
 //!   with [`RpcRouterBuilder::codec`](crate::router::RpcRouterBuilder::codec).
-//! - [`ContractGenPlugin`](crate::codegen::ContractGenPlugin) — generates a client in a
+//! - [`ContractGenPlugin`](crate::contract_gen::ContractGenPlugin) — generates a client in a
 //!   target language. Object-safe, so several can be registered at once
 //!   (TypeScript, Rust, Python, …). Selected with
 //!   [`RpcRouterBuilder::plugin`](crate::router::RpcRouterBuilder::plugin) and
@@ -21,7 +21,7 @@
 
 use std::sync::Arc;
 
-use crate::codegen::ContractGenPlugin;
+use crate::contract_gen::ContractGenPlugin;
 
 /// A plugin that can be ordered relative to other plugins by name.
 ///
@@ -94,9 +94,9 @@ pub fn sort_plugins<T: OrderablePlugin>(plugins: &[T]) -> Vec<usize> {
 /// Plugins run at build time, before any handler is registered. Anything a
 /// plugin adds here affects every handler registered afterwards.
 pub struct PluginContext<Ctx: Send + Sync + 'static> {
-    /// Client code generators. Empty means "no codegen" — the default TS
+    /// Client code generators. Empty means "no contract generators" — the default TS
     /// generator is only used when no plugins are registered at all.
-    pub codegen: Vec<Arc<dyn ContractGenPlugin>>,
+    pub contract_gen: Vec<Arc<dyn ContractGenPlugin>>,
     /// Middleware layers contributed by plugins, applied LIFO like
     /// [`layer`](crate::router::RpcRouterBuilder::layer).
     pub(crate) middleware: Vec<
@@ -113,8 +113,8 @@ pub struct PluginContext<Ctx: Send + Sync + 'static> {
 
 impl<Ctx: Send + Sync + 'static> PluginContext<Ctx> {
     /// Register a client code generator.
-    pub fn codegen<P: ContractGenPlugin>(&mut self, plugin: P) {
-        self.codegen.push(Arc::new(plugin));
+    pub fn contract_gen<P: ContractGenPlugin>(&mut self, plugin: P) {
+        self.contract_gen.push(Arc::new(plugin));
     }
 
     /// Register a middleware layer that will wrap every handler.
@@ -139,7 +139,7 @@ impl<Ctx: Send + Sync + 'static> PluginContext<Ctx> {
 impl<Ctx: Send + Sync + 'static> Default for PluginContext<Ctx> {
     fn default() -> Self {
         Self {
-            codegen: Vec::new(),
+            contract_gen: Vec::new(),
             middleware: Vec::new(),
             _ctx: std::marker::PhantomData,
         }

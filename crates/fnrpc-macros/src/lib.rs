@@ -332,7 +332,7 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
 /// let router = fnrpc::router!(MyCtx);
 /// // With codegen/build-time plugins (each must implement Default):
 /// let router = fnrpc::router!(MyCtx,
-///     codegen = MyContractGenPlugin,
+///     contract_gen = MyContractGenPlugin,
 ///     plugin = MyBuildTimePlugin,
 /// );
 /// // Note: a non-default codec cannot be combined with inventory auto-registration
@@ -386,13 +386,13 @@ impl syn::parse::Parse for RouterInput {
                         "codec = ... is not supported with router!() inventory registration; build the router manually with RpcRouterBuilder::codec() and route_fn()",
                     ));
                 }
-                "codegen" => out.codegens.push(ty),
+                "contract_gen" | "codegen" => out.codegens.push(ty),
                 "plugin" => out.plugins.push(ty),
                 other => {
                     return Err(syn::Error::new_spanned(
                         kind,
                         format!(
-                            "unknown router plugin kind `{other}`; expected codec, codegen or plugin"
+                            "unknown router plugin kind `{other}`; expected contract_gen or plugin"
                         ),
                     ));
                 }
@@ -412,7 +412,7 @@ impl RouterInput {
             {
                 let mut builder = fnrpc::router::RpcRouterBuilder::<#ctx>::new();
                 #(let builder = builder.codec(<#codecs as ::core::default::Default>::default());)*
-                #(let builder = builder.codegen(<#codegens as ::core::default::Default>::default());)*
+                #(let builder = builder.contract_gen(<#codegens as ::core::default::Default>::default());)*
                 #(let builder = builder.plugin(<#plugins as ::core::default::Default>::default());)*
                 builder.build_from_registry()
             }

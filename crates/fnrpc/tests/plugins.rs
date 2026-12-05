@@ -7,10 +7,10 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use fnrpc::codec::CodecPlugin;
-use fnrpc::codegen::{RustContractGenPlugin, TsContractGenPlugin};
+use fnrpc::contract_gen::{RustContractGenPlugin, TsContractGenPlugin};
+use fnrpc::direct::RpcSubscribeDirect;
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{CallResult, HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
-use fnrpc::direct::RpcSubscribeDirect;
 use fnrpc::output::RpcOutput;
 use fnrpc::plugin::{OrderablePlugin, RpcPlugin};
 use fnrpc::router::RpcRouterBuilder;
@@ -112,7 +112,9 @@ impl CodecPlugin<()> for UpperCodec {
 
 #[tokio::test]
 async fn custom_codec_controls_serialization() {
-    let default_router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo).build();
+    let default_router = RpcRouterBuilder::<()>::new()
+        .route_fn(__fnrpc_token_echo)
+        .build();
     let response = default_router
         .dispatch(&(), "echo", br#""hello""#, false)
         .await
@@ -163,8 +165,8 @@ fn multiple_codegen_plugins_and_order() {
     let router = RpcRouterBuilder::<()>::new()
         .plugin(LoggingPlugin(log.clone(), "first", &[]))
         .plugin(LoggingPlugin(log.clone(), "second", &["first"]))
-        .codegen(TsContractGenPlugin)
-        .codegen(RustContractGenPlugin)
+        .contract_gen(TsContractGenPlugin)
+        .contract_gen(RustContractGenPlugin)
         .route_fn(__fnrpc_token_echo)
         .build();
 
@@ -186,7 +188,9 @@ fn multiple_codegen_plugins_and_order() {
 
 #[test]
 fn default_ts_generator_still_available_without_plugins() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .route_fn(__fnrpc_token_echo)
+        .build();
     assert!(
         router
             .generate_ts_client()
@@ -207,7 +211,7 @@ impl OrderablePlugin for MiddlewarePlugin {
 
 impl RpcPlugin<()> for MiddlewarePlugin {
     fn init(&self, ctx: &mut fnrpc::plugin::PluginContext<()>) {
-        ctx.codegen(RustContractGenPlugin);
+        ctx.contract_gen(RustContractGenPlugin);
         ctx.layer(
             fnrpc::middlewares::hook::HookLayer::new()
                 .before(|_ctx, _path, input, _is_get| Ok(input)),

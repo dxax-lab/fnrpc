@@ -14,7 +14,7 @@ use specta::Type;
 use xitca_router::Router;
 
 use crate::codec::{CodecPlugin, JsonCodecPlugin};
-use crate::codegen::{ContractGenInput, ContractGenPlugin};
+use crate::contract_gen::{ContractGenInput, ContractGenPlugin};
 use crate::error::RpcErr;
 use crate::gen_ts_client;
 use crate::handler::bytes_handler::BytesHandlerFn;
@@ -25,7 +25,7 @@ use crate::middleware::RpcLayer;
 use crate::output::RpcOutput;
 use crate::plugin::{PluginContext, RpcPlugin};
 
-/// Metadata for a single procedure, used by TypeScript codegen.
+/// Metadata for a single procedure, used by TypeScript contract generation.
 #[derive(Debug, Clone)]
 pub struct ProcedureMeta {
     pub key: &'static str,
@@ -33,7 +33,7 @@ pub struct ProcedureMeta {
     pub method: &'static str,
     pub input: TsTypeInfo,
     pub output: TsTypeInfo,
-    /// Fully-qualified Rust type name, used by non-TS codegen backends
+    /// Fully-qualified Rust type name, used by non-TS contract-gen backends
     /// (e.g. the Rust client generator).
     pub input_rust: &'static str,
     pub output_rust: &'static str,
@@ -142,13 +142,13 @@ pub struct RpcRouter<Ctx: Send + Sync + 'static> {
     /// Shared specta type registry for codegen.
     pub(crate) types: specta::Types,
     /// Client code generators contributed by plugins.
-    pub(crate) codegen: Vec<Arc<dyn ContractGenPlugin>>,
+    pub(crate) contract_gen: Vec<Arc<dyn ContractGenPlugin>>,
     /// Wire protocol name from the codec plugin, exposed to generators.
     pub protocol: &'static str,
 }
 
 impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
-    /// Iterate over all procedure metadata for TypeScript codegen.
+    /// Iterate over all procedure metadata for TypeScript contract generation.
     pub fn procedures(&self) -> &[ProcedureMeta] {
         &self.procedures
     }
@@ -164,20 +164,23 @@ impl<Ctx: Send + Sync + 'static> RpcRouter<Ctx> {
     /// TypeScript generator is available via [`generate_ts_client`](Self::generate_ts_client)
     /// and is also registered as `"ts"` when a plugin enables it.
     pub fn generate_client(&self, name: &str) -> Option<String> {
-        self.codegen.iter().find(|p| p.name() == name).map(|p| {
-            p.generate(&ContractGenInput {
-                procedures: &self.procedures,
-                types: &self.types,
-                protocol: self.protocol,
+        self.contract_gen
+            .iter()
+            .find(|p| p.name() == name)
+            .map(|p| {
+                p.generate(&ContractGenInput {
+                    procedures: &self.procedures,
+                    types: &self.types,
+                    protocol: self.protocol,
+                })
             })
-        })
     }
 
     /// Generate clients for every registered backend.
     ///
     /// Returns `(plugin name, generated source)` pairs.
     pub fn generate_all(&self) -> Vec<(&'static str, String)> {
-        self.codegen
+        self.contract_gen
             .iter()
             .map(|p| {
                 (
@@ -459,12 +462,12 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
 
     /// Register a client code generator (e.g. `TsContractGenPlugin`,
     /// `RustContractGenPlugin`). Multiple backends can be registered on one router.
-    pub fn codegen<P: ContractGenPlugin>(mut self, plugin: P) -> Self {
-        self.plugin_context.codegen(plugin);
+    pub fn contract_gen<P: ContractGenPlugin>(mut self, plugin: P) -> Self {
+        self.plugin_context.contract_gen(plugin);
         self
     }
 
-    /// Register a type for TypeScript codegen without attaching it to a procedure.
+    /// Register a type for TypeScript contract generation without attaching it to a procedure.
     ///
     /// Normally only types reachable from a procedure's `Input`/`Output` are
     /// exported to `bindings.ts`. Use this to export types the frontend needs
@@ -812,7 +815,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             handler_router: Arc::new(self.router),
             subscribe_handlers: self.subscribe_handlers,
             types: self.types,
-            codegen: self.plugin_context.codegen,
+            contract_gen: self.plugin_context.contract_gen,
             protocol,
         }
     }
