@@ -4,7 +4,7 @@
 
 fnrpc::define_ctx!();
 use fnrpc::error::RpcErr;
-use fnrpc::codec::JsonRpcFnExt;
+use fnrpc::direct::RpcFnDirect;
 use fnrpc::handler::RpcFn;
 use fnrpc::middlewares::hook::HookLayer;
 use fnrpc::output::RpcOutput;
@@ -259,7 +259,7 @@ fn sub_count_ctx(
 
 #[tokio::test]
 async fn test_subscribe() {
-    use fnrpc::handler::SubscribeExt;
+    use fnrpc::direct::RpcSubscribeDirect;
     let stream = __fnrpc_token_sub_count.call(&(), serde_json::json!(3));
     let items: Vec<i32> = stream
         .map(|v| {
@@ -274,7 +274,7 @@ async fn test_subscribe() {
 
 #[tokio::test]
 async fn test_subscribe_ctx() {
-    use fnrpc::handler::SubscribeExt;
+    use fnrpc::direct::RpcSubscribeDirect;
     let ctx = AppCtx {
         prefix: "n".to_string(),
     };

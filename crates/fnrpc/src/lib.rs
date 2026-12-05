@@ -1,5 +1,6 @@
 pub mod codec;
 pub mod codegen;
+pub mod direct;
 pub mod error;
 pub mod gen_ts_client;
 pub mod handler;

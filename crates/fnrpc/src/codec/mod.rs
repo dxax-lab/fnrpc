@@ -152,7 +152,7 @@ mod envelope;
 mod json;
 
 pub use self::envelope::EnvelopeCodecPlugin;
-pub use self::json::{JsonCodecPlugin, JsonRpcFnExt, is_unit_type};
+pub use self::json::{JsonCodecPlugin, is_unit_type};
 
 /// Parse the `input` query parameter as JSON.
 
