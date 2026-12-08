@@ -55,9 +55,9 @@ ping breaks the socket and triggers reconnect.
 - Resume authority is the `SessionId`, not the cursor (cursor is opaque, not a
   capability). Bound to the principal that created the session.
 
-fnrpc's current resume keeps the last 1024 chunks per call in memory and
-replays after a cursor on the same connection. Cross-connection resume needs a
-shared session store; TS Effect RPC does not have this either.
+fnrpc's default `InMemorySessionStore` keeps the last 1024 chunks per call
+and replays after a cursor across connections; the store is pluggable for
+durable backends.
 
 ## Cross-connection resume: Effect TS has no such feature
 
@@ -98,11 +98,12 @@ id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
 server to maintain a session store and replay buffered chunks.
 
-fnrpc currently sits in between: we have `Resume` with an in-memory chunk
-buffer, which works on a single connection (and already exceeds the TS
-implementation). Cross-connection resume would require a shared session
-store — i.e. adopting the id_effect_rpc model. Given Effect TS users solve
-this at the app layer, it is reasonable to leave it there too.
+fnrpc has `Resume` with a pluggable `SessionStore` (default: shared in-memory
+ring buffer, 1024 chunks per call). `handle_connection_with_sessions` hands
+out a stable session id in `Hello` and replays chunks after a cursor on a
+**different connection**. The plain `handle_connection` has no store and only
+supports same-connection replay (kept for compatibility). This is now a real
+cross-connection resume — a feature Effect RPC does not have at all.
 
 ### The local answer: aa-workflow
 
@@ -138,9 +139,9 @@ Do not conflate the two by trying to make aa-workflow be fnrpc's session store.
 
 ## Gaps worth closing (in rough priority order)
 
-1. Cross-connection session store for resume (only id_effect_rpc has it;
-   Effect TS solves this at the app/cluster layer instead).
-2. postcard codec plugin (codec-layer concern, not WS transport).
+1. postcard codec plugin (codec-layer concern, not WS transport).
+2. Durable session store backend (fnrpc's default is in-memory; a durable
+   backend can be supplied by implementing `SessionStore`). (codec-layer concern, not WS transport).
 
 Done since this note was written: ping timeout detection (liveness from any
 frame, per TS Effect RPC), `MAX_FRAME_BYTES` enforcement on recv, and `Eof`
