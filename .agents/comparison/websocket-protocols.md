@@ -332,3 +332,10 @@ Real-world evidence — T3 Code (`/home/aa/repos/ade_ls/learn_ls/t3code`):
 So the control-plane-via-RPC + data-plane-via-HTTP split is what a heavy
 Effect RPC user actually does. fnrpc does not need a file-transfer feature in
 the RPC/WS layer to match this; a signed-URL pattern works the same way.
+
+The same split applies to **server-to-client** file delivery: RPC returns a
+signed asset URL (`ASSET_ROUTE_PREFIX = "/api/assets"` in
+`AssetAccess.ts:77`, token TTL 1 hour) and the client fetches bytes over plain
+HTTP — `assetFileResponse` / `assetResponseHeaders` in `http.ts` set
+`Content-Type` and `Content-Disposition`. Uploads and downloads are symmetric:
+RPC = control plane (sign URLs, metadata), HTTP = data plane (bytes).
