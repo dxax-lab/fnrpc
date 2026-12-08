@@ -143,6 +143,11 @@ let app = Router::new()
 - Framework adapters: `fnrpc_axum::ws::AxumWsIo`, `fnrpc_xitca::ws::XitcaWsIo` + `serve_ws`
 - Protocol (`WsRequest`/`WsResponse` in core) is transport-neutral; `WsIo` trait lets any WS library plug in
 - One connection multiplexes calls by id; subscriptions stream incrementally and support cancel frames
+- `fnrpc_ws::client::WsClient` — Rust client with `RetryPolicy`, `Heartbeat` liveness timeout, `negotiate`/`ping`/`bidi`/`eof`
+- Control frames: `ack_mode` backpressure, `ping`/`Pong`, `interrupt(reason)`, `eof` half-close, `hello` negotiation, `item` (bidi), `resume` (wire field only)
+- `BidiFn` / `BidiRegistry` + `handle_connection_bidi` — client-to-server streaming
+- Client-side stream resume is **not** in the library: see `examples/with-ws-resume` (app-level `replay(cursor)` procedure), zero cost for non-resume users.
+- Known gap: WS payload fields use `String::from_utf8_lossy`, so binary codecs (protobuf/postcard) are lossy over WS. Needs base64 or binary frames.
 
 ## Built-in plugin crates (`packages/plugins/`)
 
@@ -184,7 +189,7 @@ cargo run -p benches --bin dhat_compare --features dhat-heap -- axum 1000
 | `cargo test -p fnrpc-web --features file` | +2 static file tests |
 | `cargo test -p fnrpc-xitca` | 2 tests |
 | `cargo test -p fnrpc-axum` | 3 tests |
-| `cargo test -p fnrpc-ws` | 4 integration tests |
+| `cargo test -p fnrpc-ws` | 13 integration tests (unary/stream + client + bidi) |
 | `cargo test -p fnrpc-codec-envelope` | codec tests |
 | `cargo test -p fnrpc-codec-json-schema` | BigInt round-trip, JSON Schema generation, contract-gen |
 | `cargo test -p fnrpc-codec-grpc` | framed protobuf round-trip |

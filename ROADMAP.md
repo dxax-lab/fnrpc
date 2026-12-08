@@ -21,4 +21,7 @@
 - [x] **文档** — `SUMMARY.md` 更新，API 文档完善
 - [ ] **gRPC trailers 适配** — `RpcErr.code` → `grpc-status` header/trailer（transport 层）
 - [x] **xitca WS 适配** — `XitcaWsIo` + `serve_ws` 桥接回调模型，端到端测试通过
+- [x] **WS 控制帧** — ack 背压、ping/pong + 超时、interrupt、eof 半关闭、hello 协商、双向流、Rust 客户端 + retry/heartbeat
+- [x] **WS resume 交给应用层** — 库里不做 session store；`examples/with-ws-resume` 演示 `replay(cursor)` procedure，非 resume 用户零开销
+- [ ] **WS 二进制 codec payload** — `WsRequest.input` / `WsResponse.data` 用 `String::from_utf8_lossy`，protobuf/postcard 等二进制 codec 经 WS 会有损；需 base64 或 binary frame
 - [ ] **gRPC 自动注册** — inventory 自动注册 gRPC handler（目前仅手动 `route_grpc`）
