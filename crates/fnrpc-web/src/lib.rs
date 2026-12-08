@@ -293,7 +293,13 @@ impl<Ctx: Send + Sync + 'static> fnrpc::middleware::RpcService<Ctx> for StaticDi
                 data: Cow::Owned(data),
                 http: None,
             }),
-            Err(_) => Err(RpcErr::not_found("file not found")),
+            Err(_) => Ok(fnrpc::output::RpcOutput {
+                data: Cow::Borrowed(b"not found"),
+                http: Some(fnrpc::output::HttpInfo {
+                    status: Some(StatusCode::NOT_FOUND),
+                    headers: None,
+                }),
+            }),
         }
     }
 }

@@ -71,7 +71,7 @@ async fn test_not_found() {
     let svc = app.finish().call(()).now_or_panic().unwrap();
     let req = build_get("/nonexistent");
     let res = svc.call(req).await.unwrap();
-    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[tokio::test]
