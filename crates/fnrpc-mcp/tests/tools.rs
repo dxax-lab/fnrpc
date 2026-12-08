@@ -149,8 +149,8 @@ async fn notification_gets_no_response() {
 struct PingInput {}
 
 #[fnrpc::rpc_query]
-async fn rpc_only(_ctx: &AppState2, _input: PingInput) -> String {
-    "pong".into()
+async fn rpc_only(_ctx: &AppState2, _input: PingInput) -> Result<String, fnrpc::error::RpcErr> {
+    Ok("pong".into())
 }
 
 #[derive(Clone)]
@@ -158,8 +158,8 @@ struct AppState2;
 
 #[fnrpc_mcp::tool(description = "MCP only")]
 #[fnrpc::rpc_query]
-async fn both(_ctx: &AppState2, _input: PingInput) -> String {
-    "both".into()
+async fn both(_ctx: &AppState2, _input: PingInput) -> Result<String, fnrpc::error::RpcErr> {
+    Ok("both".into())
 }
 
 #[tokio::test]
@@ -173,4 +173,48 @@ async fn only_explicit_tools_are_exposed() {
     let e = fnrpc_mcp::dispatch::McpServer::from_router(AppState2, router);
     let names: Vec<String> = e.tools.list().into_iter().map(|t| t.name).collect();
     assert_eq!(names, vec!["both"], "rpc_only must not leak into MCP tools");
+}
+
+// ── MCP-only tool (no #[rpc_query], no router) ───────────────────────────
+
+#[derive(Clone)]
+struct ToolOnlyState;
+
+#[derive(Deserialize, schemars::JsonSchema)]
+struct ToolOnlyInput {
+    text: String,
+}
+
+#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
+struct ToolOnlyErr {
+    msg: String,
+}
+impl std::fmt::Display for ToolOnlyErr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.msg)
+    }
+}
+
+#[fnrpc_mcp::tool(description = "MCP-only tool")]
+async fn tool_only(_ctx: &ToolOnlyState, input: ToolOnlyInput) -> Result<String, ToolOnlyErr> {
+    Ok(input.text)
+}
+
+#[tokio::test]
+async fn mcp_only_tool_works_without_router() {
+    let e = fnrpc_mcp::Server::from_registry(ToolOnlyState).into_engine();
+    let names: Vec<String> = e.tools.list().into_iter().map(|t| t.name).collect();
+    assert_eq!(names, vec!["tool_only"]);
+    let resp = e
+        .handle_message(
+            req(
+                "tools/call",
+                json!({"name":"tool_only","arguments":{"text":"hello"}}),
+            ),
+            conn(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.result.unwrap()["content"][0]["text"], "hello");
 }

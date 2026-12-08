@@ -28,26 +28,12 @@ impl<Ctx: Send + Sync + 'static> McpServer<Ctx> {
         }
     }
 
-    /// Build from an fnrpc router, registering every procedure declared with
-    /// `#[fnrpc_mcp::tool]` as an MCP tool.
-    pub fn from_router(ctx: Ctx, router: Arc<RpcRouter<Ctx>>) -> Self {
-        let mut server = Self::new(ctx);
-        let wanted = std::any::TypeId::of::<Ctx>();
-        for reg in crate::registry::registrations() {
-            if (reg.ctx_type)() != wanted {
-                continue;
-            }
-            server
-                .tools
-                .insert(crate::tool::RegisteredTool::from_router(
-                    reg.key,
-                    reg.description,
-                    serde_json::json!({"type": "object"}),
-                    Arc::clone(&router),
-                    reg.key,
-                ));
-        }
-        server
+    /// Build from an fnrpc router, collecting `#[fnrpc_mcp::tool]` registrations.
+    pub fn from_router(ctx: Ctx, _router: Arc<RpcRouter<Ctx>>) -> Self
+    where
+        Ctx: Clone,
+    {
+        crate::server::Server::from_registry(ctx).into_engine()
     }
 
     /// Handle one inbound message. Returns a response for requests, `None`

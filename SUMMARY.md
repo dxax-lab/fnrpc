@@ -151,8 +151,8 @@ let app = Router::new()
   wire types, `initialize`/`ping`/`tools/list`/`tools/call`, error mapping
   (`isError:true` / `-32601`). Tool role is explicit via `#[fnrpc_mcp::tool]`,
   composable with `#[rpc_query]`; `Server::from_router(router)` auto-discovers
-  marked tools. Core's RpcRegistration stays MCP-agnostic. Protocol version
-  2025-11-25.
+  marked tools. `#[tool]` also works standalone (MCP-only, no router).
+  Core's RpcRegistration stays MCP-agnostic. Protocol version 2025-11-25.
 - `fnrpc-runtime`: server wiring outside core (no separate assembly abstraction —
   core `BorrowState` + `#[derive(State)]` already covers typed state extraction)
   and `Server::serve_ws` wiring outside core; `ConnHandle` carries per-connection

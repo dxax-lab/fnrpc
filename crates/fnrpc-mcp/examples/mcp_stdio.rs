@@ -1,16 +1,17 @@
-//! One function = both an fnrpc procedure and an MCP tool.
+//! MCP stdio server. A tool marked only with `#[fnrpc_mcp::tool]` works
+//! without any fnrpc router.
 
 use serde::Deserialize;
 
 #[derive(Clone)]
 struct AppState;
 
-#[derive(Deserialize, specta::Type)]
+#[derive(Deserialize, schemars::JsonSchema)]
 struct EchoInput {
     text: String,
 }
 
-#[derive(Debug, serde::Serialize, specta::Type, fnrpc::RpcError)]
+#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
 struct EchoErr {
     msg: String,
 }
@@ -20,20 +21,15 @@ impl std::fmt::Display for EchoErr {
     }
 }
 
+/// MCP-only tool: no `#[rpc_query]`, no router needed.
 #[fnrpc_mcp::tool(description = "Echo text")]
-#[fnrpc::rpc_query]
 async fn echo(_ctx: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     Ok(input.text)
 }
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), String> {
-    let router = std::sync::Arc::new(
-        fnrpc::router::RpcRouterBuilder::<AppState>::new()
-            .route_fn(__fnrpc_token_echo)
-            .build(),
-    );
-    fnrpc_mcp::Server::from_router(AppState, router)
+    fnrpc_mcp::Server::from_registry(AppState)
         .serve_stdio()
         .await
 }

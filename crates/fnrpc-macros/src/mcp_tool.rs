@@ -59,7 +59,9 @@ pub fn mcp_tool_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         None => quote! { None },
     };
 
-    // Determine Ctx from the first `&T` parameter (as fnrpc's macro does).
+    // Determine Ctx and input types from the handler signature.
+    let mut input_ty: Option<Type> = None;
+    let mut has_mcp_ctx = false;
     let ctx_ty: Option<Type> = input_fn.sig.inputs.iter().find_map(|arg| match arg {
         FnArg::Typed(p) => {
             if let Type::Reference(r) = p.ty.as_ref() {
@@ -71,17 +73,40 @@ pub fn mcp_tool_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         _ => None,
     });
     let ctx_ty = ctx_ty.unwrap_or_else(|| syn::parse_quote!(()));
+    let input_ty = input_ty.unwrap_or_else(|| syn::parse_quote!(()));
 
     let reg_ident = syn::Ident::new(&format!("__fnrpc_mcp_tool_{}", fn_name), fn_name.span());
+    let reg_fn_ident =
+        syn::Ident::new(&format!("__fnrpc_mcp_register_{}", fn_name), fn_name.span());
+    let call_expr = if has_mcp_ctx {
+        quote! { |ctx, mctx, input| Box::pin(#fn_name(ctx, mctx, input)) as fnrpc_mcp::tool::BoxFuture<'_, _> }
+    } else {
+        quote! { |ctx, _mctx, input| Box::pin(#fn_name(ctx, input)) as fnrpc_mcp::tool::BoxFuture<'_, _> }
+    };
 
     let expanded = quote! {
         #input_fn
+
+        fn #reg_fn_ident(server: &mut dyn ::std::any::Any) {
+            let server = server
+                .downcast_mut::<fnrpc_mcp::Server<#ctx_ty>>()
+                .expect("fnrpc_mcp: tool registration Ctx mismatch");
+            let schema = ::serde_json::to_value(::schemars::schema_for!(#input_ty))
+                .unwrap_or(::serde_json::Value::Null);
+            server.register_tool(
+                #key,
+                #description.unwrap_or(""),
+                schema,
+                #call_expr,
+            );
+        }
 
         #[allow(non_upper_case_globals)]
         const #reg_ident: fnrpc_mcp::ToolRegistration = fnrpc_mcp::ToolRegistration::new(
             #key,
             #description,
             || ::std::any::TypeId::of::<#ctx_ty>(),
+            #reg_fn_ident,
         );
         fnrpc_mcp::inventory_submit! { #reg_ident }
     };

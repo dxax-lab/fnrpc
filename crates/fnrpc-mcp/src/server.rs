@@ -43,6 +43,35 @@ impl<Ctx: Send + Sync + Clone + 'static> Server<Ctx> {
         self
     }
 
+    /// Register a typed tool by mutable reference (used by `#[mcp_tool]`).
+    pub fn register_tool<I, O, E, F>(&mut self, name: &str, description: &str, schema: Value, f: F)
+    where
+        I: serde::de::DeserializeOwned + schemars::JsonSchema + Send + 'static,
+        O: Serialize + Send + 'static,
+        E: RpcError + Send + 'static,
+        F: for<'a> Fn(&'a Ctx, McpRequestContext, I) -> crate::tool::BoxFuture<'a, Result<O, E>>
+            + Send
+            + Sync
+            + 'static,
+    {
+        self.engine
+            .tools
+            .insert(RegisteredTool::new(name, Some(description), schema, f));
+    }
+
+    /// Build a server from all `#[fnrpc_mcp::tool]` registrations matching Ctx.
+    /// Works for MCP-only tools (no fnrpc router needed).
+    pub fn from_registry(ctx: Ctx) -> Self {
+        let mut server = Self::new(ctx);
+        let wanted = std::any::TypeId::of::<Ctx>();
+        for reg in crate::registry::registrations() {
+            if (reg.ctx_type)() == wanted {
+                (reg.register)(&mut server);
+            }
+        }
+        server
+    }
+
     /// Build a server whose tools are the `#[rpc_query(description = "...")]`
     /// procedures from an fnrpc router. One function = RPC + MCP tool.
     pub fn from_router(ctx: Ctx, router: Arc<fnrpc::router::RpcRouter<Ctx>>) -> Self {
