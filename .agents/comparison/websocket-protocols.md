@@ -92,6 +92,34 @@ socketioxide's `Parse` trait looks like a frame codec, but its `Packet` *is* the
 transport format; fnrpc already has `CodecPlugin` for that role. Do not add a
 second codec abstraction.
 
+### How Effect RPC makes codec and transport orthogonal
+
+Effect RPC has **two independent services**:
+
+- `RpcSerialization` (`RpcSerialization.ts`): the wire encoding — json,
+  ndjson, jsonRpc, ndJsonRpc, schemaBinary. Provides `makeUnsafe() -> Parser`
+  (`decode(data)`, `encode(msg)`), `contentType`, `includesFraming` (whether
+  the serialization does its own message framing), and `codecFor` (the
+  schema codec for payload holes).
+- `Protocol` (`RpcClient.ts:935`, `RpcServer.ts:1196`): the transport —
+  http, socket, websocket, stdio, worker. Every `makeProtocol*` / `layerProtocol*`
+  yields `RpcSerialization.RpcSerialization` from the Effect context, so any
+  transport composes with any serialization; `Protocol.codecFor` re-passes the
+  serialization's `codecFor` so payload codecs stay with the serialization,
+  not the transport.
+
+That is the clean answer to "can I change codec and change transport
+independently": yes, because encoding and transport are separate injected
+services, and the payload codec is derived from the serialization layer.
+
+fnrpc has the analogous split already: `CodecPlugin` is bound into the router
+(payload codec, transport-independent) and `WsIo` is the transport adapter.
+The only missing piece is not a new codec layer — it is that the WS envelope
+currently hardcodes a JSON `String` representation for codec-produced bytes.
+If that envelope gets a binary-payload variant, fnrpc matches Effect's
+orthogonality: change the codec via the router, change the transport via the
+adapter, no cross-dependency.
+
 ### socket.io (cloned at `/home/aa/repos/lib_ls/learn_ls/socket.io`)
 
 socket.io-parser protocol v5 handles binary by **attachments**: a packet whose
