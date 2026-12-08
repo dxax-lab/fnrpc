@@ -148,8 +148,10 @@ let app = Router::new()
 - `BidiFn` / `BidiRegistry` + `handle_connection_bidi` — client-to-server streaming
 - Client-side stream resume is **not** in the library: see `examples/with-ws-resume` (app-level `replay(cursor)` procedure), zero cost for non-resume users.
 - `fnrpc-mcp`: MCP server (stdio NDJSON + Streamable HTTP POST) with JSON-RPC 2.0
-  wire types, `initialize`/`ping`/`tools/list`/`tools/call`, typed tools via
-  `schemars`, error mapping (`isError:true` / `-32601`). Protocol version 2025-11-25.
+  wire types, `initialize`/`ping`/`tools/list`/`tools/call`, error mapping
+  (`isError:true` / `-32601`). A function is both an RPC and an MCP tool:
+  `#[rpc_query(description = "...")]` + `Server::from_router(router)`. Protocol
+  version 2025-11-25.
 - `fnrpc-runtime`: server wiring outside core (no separate assembly abstraction —
   core `BorrowState` + `#[derive(State)]` already covers typed state extraction)
   and `Server::serve_ws` wiring outside core; `ConnHandle` carries per-connection

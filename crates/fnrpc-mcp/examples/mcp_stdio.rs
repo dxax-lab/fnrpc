@@ -1,17 +1,16 @@
-//! Example MCP server over stdio.
+//! One function = both an fnrpc procedure and an MCP tool.
 
 use serde::Deserialize;
-use serde_json::json;
 
 #[derive(Clone)]
 struct AppState;
 
-#[derive(Deserialize, schemars::JsonSchema)]
+#[derive(Deserialize, specta::Type)]
 struct EchoInput {
     text: String,
 }
 
-#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
+#[derive(Debug, serde::Serialize, specta::Type, fnrpc::RpcError)]
 struct EchoErr {
     msg: String,
 }
@@ -21,20 +20,19 @@ impl std::fmt::Display for EchoErr {
     }
 }
 
-async fn echo(
-    _s: &AppState,
-    _c: fnrpc_mcp::context::McpRequestContext,
-    input: EchoInput,
-) -> Result<String, EchoErr> {
+#[fnrpc::rpc_query(description = "Echo text")]
+async fn echo(_ctx: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     Ok(input.text)
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), String> {
-    fnrpc_mcp::Server::new(AppState)
-        .tool("echo", "Echo text", |s, c, i| {
-            Box::pin(echo(s, c, i)) as fnrpc_mcp::tool::BoxFuture<'_, Result<String, EchoErr>>
-        })
+    let router = std::sync::Arc::new(
+        fnrpc::router::RpcRouterBuilder::<AppState>::new()
+            .route_fn(__fnrpc_token_echo)
+            .build(),
+    );
+    fnrpc_mcp::Server::from_router(AppState, router)
         .serve_stdio()
         .await
 }

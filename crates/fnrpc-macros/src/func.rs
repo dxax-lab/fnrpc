@@ -9,6 +9,8 @@ use syn::{
 struct RpcFnAttr {
     method: Option<String>,
     path: Option<String>,
+    /// Optional MCP tool description; presence marks the procedure as a tool.
+    description: Option<String>,
     /// `extract(name: Type, ...)` — context extractors declared in the
     /// attribute instead of the handler signature. Injected by the macro
     /// as extra parameters bound from `BorrowState<T>` at compile time.
@@ -20,6 +22,7 @@ impl Parse for RpcFnAttr {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut method = None;
         let mut path = None;
+        let mut description = None;
         let mut extract = Vec::new();
 
         // Optional named arguments: `method = "..."`, `path = "..."`.
@@ -29,7 +32,7 @@ impl Parse for RpcFnAttr {
                 && input
                     .fork()
                     .parse::<syn::Ident>()
-                    .map(|i| i == "method" || i == "path")
+                    .map(|i| i == "method" || i == "path" || i == "description")
                     .unwrap_or(false)
             {
                 let key: syn::Ident = input.parse()?;
@@ -37,6 +40,8 @@ impl Parse for RpcFnAttr {
                 let val = input.parse::<LitStr>()?.value();
                 if key == "method" {
                     method = Some(val);
+                } else if key == "description" {
+                    description = Some(val);
                 } else {
                     path = Some(val);
                 }
@@ -85,6 +90,7 @@ impl Parse for RpcFnAttr {
         Ok(RpcFnAttr {
             method,
             path,
+            description,
             extract,
         })
     }
@@ -110,6 +116,13 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
 
     // Parse attribute
     let rpc_attr: RpcFnAttr = parse_macro_input!(attr as RpcFnAttr);
+    let description_lit = match rpc_attr.description.as_ref() {
+        Some(d) => {
+            let lit = syn::LitStr::new(d, fn_name.span());
+            quote! { Some(#lit) }
+        }
+        None => quote! { None },
+    };
     let method_str = rpc_attr.method.unwrap_or_else(|| match kind {
         "mutate" => "post".to_string(),
         _ => "get".to_string(),
@@ -381,6 +394,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 ::std::stringify!(#output_ty),
                 ::std::any::TypeId::of::<#ctx_ty>,
                 #reg_fn_ident,
+                #description_lit,
             );
 
         fnrpc::inventory_submit! { #reg_ident }
@@ -492,6 +506,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     ::std::stringify!(#output_ty),
                     ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
+                    #description_lit,
                 );
 
             #[cfg(feature = "fnrpc-server")]

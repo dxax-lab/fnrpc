@@ -43,6 +43,14 @@ impl<Ctx: Send + Sync + Clone + 'static> Server<Ctx> {
         self
     }
 
+    /// Build a server whose tools are the `#[rpc_query(description = "...")]`
+    /// procedures from an fnrpc router. One function = RPC + MCP tool.
+    pub fn from_router(ctx: Ctx, router: Arc<fnrpc::router::RpcRouter<Ctx>>) -> Self {
+        Self {
+            engine: McpServer::from_router(ctx, router),
+        }
+    }
+
     pub fn into_engine(self) -> McpServer<Ctx> {
         self.engine
     }

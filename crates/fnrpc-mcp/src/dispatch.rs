@@ -8,6 +8,7 @@ use crate::protocol::*;
 use crate::session::SessionStore;
 use crate::tool::ToolRegistry;
 use crate::wire::*;
+use fnrpc::router::RpcRouter;
 
 /// The protocol engine: transport-agnostic message handler.
 pub struct McpServer<Ctx: Send + Sync + 'static> {
@@ -25,6 +26,30 @@ impl<Ctx: Send + Sync + 'static> McpServer<Ctx> {
             sessions: SessionStore::default(),
             server_info: serde_json::json!({"name": "fnrpc-mcp", "version": "0.4.6"}),
         }
+    }
+
+    /// Build from an fnrpc router, registering every procedure declared with
+    /// `#[rpc_query(description = "...")]` as an MCP tool.
+    pub fn from_router(ctx: Ctx, router: Arc<RpcRouter<Ctx>>) -> Self {
+        let mut server = Self::new(ctx);
+        let wanted = std::any::TypeId::of::<Ctx>();
+        for reg in fnrpc::registry::registrations() {
+            if (reg.ctx_type)() != wanted {
+                continue;
+            }
+            if let Some(desc) = reg.description {
+                server
+                    .tools
+                    .insert(crate::tool::RegisteredTool::from_router(
+                        reg.key,
+                        Some(desc),
+                        serde_json::json!({"type": "object"}),
+                        Arc::clone(&router),
+                        reg.key,
+                    ));
+            }
+        }
+        server
     }
 
     /// Handle one inbound message. Returns a response for requests, `None`

@@ -10,7 +10,9 @@ use serde_json::Value;
 
 use crate::context::McpRequestContext;
 use crate::protocol::{CallToolResult, ToolDescriptor};
+use fnrpc::Extensions;
 use fnrpc::error::RpcError;
+use fnrpc::router::RpcRouter;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -56,6 +58,49 @@ impl<Ctx: Send + Sync + 'static> RegisteredTool<Ctx> {
                         Err(e) => CallToolResult::error(format!("serialize: {e}")),
                     },
                     Err(e) => CallToolResult::error(e.into_rpc_err().message),
+                }
+            })
+        };
+        Self {
+            descriptor: ToolDescriptor {
+                name: name.into(),
+                description: description.map(str::to_string),
+                input_schema: schema,
+            },
+            call: Box::new(call),
+        }
+    }
+
+    /// Build a tool that dispatches through an fnrpc RpcRouter by procedure
+    /// key — used by `#[rpc_query(description = "...")]` auto-registration.
+    pub fn from_router(
+        name: &str,
+        description: Option<&str>,
+        schema: Value,
+        router: Arc<RpcRouter<Ctx>>,
+        key: &'static str,
+    ) -> Self {
+        let call = move |ctx: Arc<Ctx>,
+                         _mctx: McpRequestContext,
+                         params: Value|
+              -> BoxFuture<'static, CallToolResult> {
+            let router = Arc::clone(&router);
+            let ctx = ctx.clone();
+            Box::pin(async move {
+                let input = serde_json::to_vec(&params).unwrap_or_default();
+                let mut ext = Extensions::new();
+                let result = match router.dispatch_call(&ctx, key, &input, false, &mut ext) {
+                    Ok(fnrpc::handler::CallResult::Once(fut)) => fut.await,
+                    Ok(_) => Err(fnrpc::error::RpcErr::internal("stream is not a tool")),
+                    Err(e) => Err(e),
+                };
+                match result {
+                    Ok(out) => match serde_json::from_slice::<Value>(&out.data) {
+                        Ok(Value::String(s)) => CallToolResult::text(s),
+                        Ok(v) => CallToolResult::text(v.to_string()),
+                        Err(e) => CallToolResult::error(format!("decode: {e}")),
+                    },
+                    Err(e) => CallToolResult::error(e.message),
                 }
             })
         };

@@ -6,7 +6,8 @@ description = "MCP server (stdio + Streamable HTTP) built on fnrpc"
 license = "MIT OR Apache-2.0"
 
 [features]
-default = ["stdio", "http"]
+default = ["stdio", "http", "fnrpc-server"]
+fnrpc-server = []
 stdio = []
 http = ["dep:axum"]
 
@@ -19,7 +20,8 @@ fnrpc.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 schemars = "1"
-tokio = { version = "1", features = ["rt", "io-util", "io-std", "sync", "macros"] }
+specta = { workspace = true }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "io-util", "io-std", "sync", "macros"] }
 axum = { version = "0.8", optional = true }
 
 [dev-dependencies]
