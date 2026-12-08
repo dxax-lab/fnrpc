@@ -312,3 +312,23 @@ Done since this note was written: ping timeout detection (liveness from any
 frame, per TS Effect RPC), `MAX_FRAME_BYTES` enforcement on recv, and `Eof`
 half-close (per-call drops the bidi item sender so the handler ends normally;
 id=0 marks the connection closed to new calls while existing ones finish).
+
+## File transfer / uploads
+
+Effect RPC has no built-in file-upload mechanism. `Protocol.supportsTransferables`
+is true **only** for the worker transport (JS `Transferable` / zero-copy
+ArrayBuffer between workers); HTTP, socket, and websocket protocols report
+`false`. Large payloads are expected to go through a separate HTTP endpoint.
+
+Real-world evidence — T3 Code (`/home/aa/repos/ade_ls/learn_ls/t3code`):
+- The RPC `attachmentsCreateUploadUrl` (`apps/server/src/ws.ts:3359`) only
+  **signs an upload URL** (`issueAttachmentUploadUrl`).
+- Actual bytes go to an independent HTTP route
+  `/api/attachments/upload/...` (`ATTACHMENT_UPLOAD_ROUTE_PREFIX` in
+  `apps/server/src/assets/AttachmentUpload.ts`).
+- RPC messages carry only attachment metadata (id / name / mimeType /
+  sizeBytes) from `packages/contracts/src/assets.ts`.
+
+So the control-plane-via-RPC + data-plane-via-HTTP split is what a heavy
+Effect RPC user actually does. fnrpc does not need a file-transfer feature in
+the RPC/WS layer to match this; a signed-URL pattern works the same way.
