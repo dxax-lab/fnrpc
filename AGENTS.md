@@ -10,7 +10,7 @@
   - `cargo test -p fnrpc-web --features file` — +2 static file tests
   - `cargo test -p fnrpc-xitca` — 2 integration tests
   - `cargo test -p fnrpc-axum` — 3 integration tests
-  - `cargo test -p fnrpc-ws` — 4 integration tests
+  - `cargo test -p fnrpc-ws` — 13 integration tests (unary/stream + client + bidi)
   - `cargo test -p fnrpc-codec-envelope` / `fnrpc-codec-json-schema` / `fnrpc-codec-grpc` — plugin tests
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`
 - Release process (Changesets-driven, Rust versions derived from the TS package — do NOT hand-publish): see [`.agents/release.md`](.agents/release.md)
