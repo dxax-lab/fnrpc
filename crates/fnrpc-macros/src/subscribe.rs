@@ -309,7 +309,6 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 ::std::stringify!(#output_ty),
                 ::std::any::TypeId::of::<#ctx_ty>,
                 #reg_fn_ident,
-                None,
             );
 
         fnrpc::inventory_submit! { #reg_ident }
@@ -411,7 +410,6 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     ::std::stringify!(#output_ty),
                     ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
-                    None,
                 );
 
             #[cfg(feature = "fnrpc-server")]

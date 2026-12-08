@@ -8,6 +8,7 @@
 pub mod context;
 pub mod dispatch;
 pub mod protocol;
+pub mod registry;
 pub mod session;
 pub mod tool;
 pub mod wire;
@@ -16,6 +17,9 @@ pub mod wire;
 pub mod transport;
 
 pub use dispatch::McpServer;
+pub use fnrpc_macros::mcp_tool as tool;
+pub use inventory::submit as inventory_submit;
+pub use registry::ToolRegistration;
 pub use server::Server;
 
 pub mod server;

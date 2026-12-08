@@ -142,3 +142,35 @@ async fn notification_gets_no_response() {
     assert!(e.handle_message(n, conn(), None).await.is_none());
     let _ = RpcErrorBody::new(-1, "x");
 }
+
+// ── role separation: rpc_query without #[tool] is not an MCP tool ────────
+
+#[derive(Deserialize, schemars::JsonSchema, specta::Type)]
+struct PingInput {}
+
+#[fnrpc::rpc_query]
+async fn rpc_only(_ctx: &AppState2, _input: PingInput) -> String {
+    "pong".into()
+}
+
+#[derive(Clone)]
+struct AppState2;
+
+#[fnrpc_mcp::tool(description = "MCP only")]
+#[fnrpc::rpc_query]
+async fn both(_ctx: &AppState2, _input: PingInput) -> String {
+    "both".into()
+}
+
+#[tokio::test]
+async fn only_explicit_tools_are_exposed() {
+    let router = std::sync::Arc::new(
+        fnrpc::router::RpcRouterBuilder::<AppState2>::new()
+            .route_fn(__fnrpc_token_rpc_only)
+            .route_fn(__fnrpc_token_both)
+            .build(),
+    );
+    let e = fnrpc_mcp::dispatch::McpServer::from_router(AppState2, router);
+    let names: Vec<String> = e.tools.list().into_iter().map(|t| t.name).collect();
+    assert_eq!(names, vec!["both"], "rpc_only must not leak into MCP tools");
+}

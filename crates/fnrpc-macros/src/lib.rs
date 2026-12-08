@@ -5,6 +5,7 @@
 
 mod bytes_handler;
 mod func;
+mod mcp_tool;
 mod params;
 mod raw_handler;
 mod rpc_error;
@@ -470,4 +471,10 @@ pub fn derive_rpc_error(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(RpcStatusCode, attributes(rpc_status))]
 pub fn derive_rpc_status_code(item: TokenStream) -> TokenStream {
     rpc_status_code::derive_rpc_status_code(item)
+}
+
+/// Mark a function as an MCP tool. Can be combined with `#[rpc_query]` etc.
+#[proc_macro_attribute]
+pub fn mcp_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
+    mcp_tool::mcp_tool_impl(attr, item)
 }

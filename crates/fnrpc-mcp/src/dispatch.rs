@@ -29,25 +29,23 @@ impl<Ctx: Send + Sync + 'static> McpServer<Ctx> {
     }
 
     /// Build from an fnrpc router, registering every procedure declared with
-    /// `#[rpc_query(description = "...")]` as an MCP tool.
+    /// `#[fnrpc_mcp::tool]` as an MCP tool.
     pub fn from_router(ctx: Ctx, router: Arc<RpcRouter<Ctx>>) -> Self {
         let mut server = Self::new(ctx);
         let wanted = std::any::TypeId::of::<Ctx>();
-        for reg in fnrpc::registry::registrations() {
+        for reg in crate::registry::registrations() {
             if (reg.ctx_type)() != wanted {
                 continue;
             }
-            if let Some(desc) = reg.description {
-                server
-                    .tools
-                    .insert(crate::tool::RegisteredTool::from_router(
-                        reg.key,
-                        Some(desc),
-                        serde_json::json!({"type": "object"}),
-                        Arc::clone(&router),
-                        reg.key,
-                    ));
-            }
+            server
+                .tools
+                .insert(crate::tool::RegisteredTool::from_router(
+                    reg.key,
+                    reg.description,
+                    serde_json::json!({"type": "object"}),
+                    Arc::clone(&router),
+                    reg.key,
+                ));
         }
         server
     }

@@ -27,9 +27,6 @@ pub struct RpcRegistration {
     pub ctx_type: fn() -> TypeId,
     /// Register into the builder (downcasts to the declared Ctx type).
     pub register: fn(&mut dyn Any),
-    /// Set when the procedure is declared with `description = "..."`, which
-    /// marks it as an MCP tool. fnrpc-mcp collects these from the registry.
-    pub description: Option<&'static str>,
 }
 
 inventory::collect!(RpcRegistration);
@@ -44,7 +41,6 @@ impl RpcRegistration {
         output_rust: &'static str,
         ctx_type: fn() -> TypeId,
         register: fn(&mut dyn Any),
-        description: Option<&'static str>,
     ) -> Self {
         Self {
             key,
@@ -54,7 +50,6 @@ impl RpcRegistration {
             output_rust,
             ctx_type,
             register,
-            description,
         }
     }
 

@@ -102,3 +102,16 @@ consumer, not the owner). Concretely for fnrpc:
 This keeps the dependency direction one-way: transports → fnrpc-runtime →
 core. Core never imports runtime or any transport, matching the Effect RPC
 precedent and preserving fnrpc's zero-cost, transport-agnostic core.
+
+## Role markers vs optional metadata (2026-12-08, user correction)
+
+Do not use optional documentation fields (e.g. `description`) to decide a
+function's role (is it an MCP tool?). Two reasons: (1) the metadata is
+optional in the protocol, so the mapping is arbitrary; (2) a server may have
+some functions that are RPC-only and others that are both RPC and tool —
+role must be explicit. Use a dedicated attribute (`#[mcp_tool]`) that emits a
+separate registry entry; keep core `RpcRegistration` free of MCP concepts.
+
+I failed to push back when the user first proposed overloading `description`;
+the user corrected me. The general rule: when an optional property is proposed
+as a role discriminator, flag the conflation before implementing.

@@ -20,7 +20,8 @@ impl std::fmt::Display for EchoErr {
     }
 }
 
-#[fnrpc::rpc_query(description = "Echo text")]
+#[fnrpc_mcp::tool(description = "Echo text")]
+#[fnrpc::rpc_query]
 async fn echo(_ctx: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     Ok(input.text)
 }
