@@ -38,10 +38,35 @@ The ADR's own re-evaluation trigger — "fnrpc gains Rust typed client + bidi
 transport, and can accept external crate types" — is now met for the first two
 conditions (specta optionality affects the third).
 
+## Important nuance: t3code WS is RPC, aacode WS is ACP
+
+Verified in source:
+
+- **t3code** WS is pure RPC. `packages/contracts/src/rpc.ts` defines every
+  method with `Rpc.make(method, {payload, success, error})` and groups them in
+  `WsRpcGroup`; the server dispatches through
+  `RpcServer.make(ServerWsRpcGroup, ...)` with
+  `{ [WS_METHODS.xxx]: (input) => ... }` handlers, wrapped by
+  `RpcScopeAuthorization` / `RpcInstrumentation` middleware. Semantics are
+  procedure-call + subscribe — the same model as fnrpc.
+- **aacode** WS carries ACP session semantics: `ClientMethod::ElicitationDecide`,
+  `PermissionDecide`, `ThreadEvent::PermissionRequested`, etc.
+  (`packages/contracts/src/lib.rs`, `packages/apps/cli/src/remote.rs`).
+  It is a bidirectional session protocol with a tagged enum, not a procedure
+  registry.
+
+So "fnrpc covers t3code's needs ⇒ covers aacode's target needs" holds for the
+**transport/RPC capabilities** (unary, stream, ack, heartbeat, reconnect,
+middleware, auth, file transfer). It does **not** mean aacode can mechanically
+replace its ACP message enum with fnrpc procedures — the ACP session state
+machine (session/elicitation/permission turns) would need to be re-expressed
+as procedures + streams. That is the real migration design question.
+
 ## What still stands
 
 - aacode's WS protocol carries ACP semantics (session/elicitation/permission),
-  not fnrpc's procedure-call semantics; migration is not automatic.
+  not fnrpc's procedure-call semantics; migration is not automatic — it is a
+  re-modelling exercise, not a transport swap.
 - External ACP types still need serde support (but not specta if TS bindings off).
 - The decision to use axum Router for HTTP structure remains sound regardless.
 
