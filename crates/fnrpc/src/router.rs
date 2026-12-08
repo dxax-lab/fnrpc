@@ -38,6 +38,14 @@ pub struct ProcedureMeta {
     /// Fully-qualified Rust type name, used by non-TS contract-gen backends.
     pub input_rust: &'static str,
     pub output_rust: &'static str,
+    /// True when Output is a Result ADT; errors come from the typed Err branch.
+    pub result_adt: bool,
+    /// Rust type name of the typed error (RpcErr for legacy/plain procedures).
+    pub error_rust: &'static str,
+    /// TS ref of the typed error, when result_adt and E != RpcErr.
+    pub error_ts_ref: Option<String>,
+    /// TS ref of the unwrapped Ok type when result_adt.
+    pub ok_ts_ref: Option<String>,
 }
 
 /// Metadata for a single procedure (minimal form without contract generation).
@@ -49,6 +57,14 @@ pub struct ProcedureMeta {
     pub method: &'static str,
     pub input_rust: &'static str,
     pub output_rust: &'static str,
+    /// True when Output is a Result ADT; errors come from the typed Err branch.
+    pub result_adt: bool,
+    /// Rust type name of the typed error (RpcErr for legacy/plain procedures).
+    pub error_rust: &'static str,
+    /// TS ref of the typed error, when result_adt and E != RpcErr.
+    pub error_ts_ref: Option<String>,
+    /// TS ref of the unwrapped Ok type when result_adt.
+    pub ok_ts_ref: Option<String>,
 }
 
 // ── ErasedHandler ─────────────────────────────────────
@@ -530,6 +546,49 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
 
     /// In-place variant of [`route_fn`](Self::route_fn), used by the
     /// compile-time inventory registry where the builder is behind `&mut`.
+    /// Typed variant of [`register_fn_in_place`](Self::register_fn_in_place):
+    /// additionally records whether the handler returns a Result ADT and what
+    /// its typed error is. Called by the `#[rpc_query]` / `#[rpc_mutate]` macros.
+    pub fn register_fn_in_place_typed<H: RpcFn<Ctx> + 'static>(
+        &mut self,
+        handler: H,
+        result_adt: bool,
+        error_rust: &'static str,
+    ) {
+        #[cfg(feature = "contract-gen")]
+        {
+            let input_dt = <H::Input as specta::Type>::definition(&mut self.types);
+            let output_dt = <H::Output as specta::Type>::definition(&mut self.types);
+            let (error_ts_ref, ok_ts_ref) = if result_adt {
+                (Some(gen_ts_client::resolve_result_err_ref(&output_dt, &self.types)),
+                 Some(gen_ts_client::resolve_result_ok_ref(&output_dt, &self.types)))
+            } else {
+                (None, None)
+            };
+            self.procedures.push(ProcedureMeta {
+                key: H::KEY, kind: H::KIND, method: H::METHOD,
+                input: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
+                },
+                output: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
+                },
+                input_rust: std::any::type_name::<H::Input>(),
+                output_rust: std::any::type_name::<H::Output>(),
+                result_adt, error_rust, error_ts_ref, ok_ts_ref,
+            });
+        }
+        #[cfg(not(feature = "contract-gen"))]
+        self.procedures.push(ProcedureMeta {
+            key: H::KEY, kind: H::KIND, method: H::METHOD,
+            input_rust: std::any::type_name::<H::Input>(),
+            output_rust: std::any::type_name::<H::Output>(),
+            result_adt, error_rust,
+        });
+        let codec_handler = self.codec.bind(handler);
+        self.register_bound_handler(H::KEY, H::KIND, H::METHOD, codec_handler);
+    }
+
     pub fn register_fn_in_place<H: RpcFn<Ctx> + 'static>(&mut self, handler: H) {
         #[cfg(feature = "contract-gen")]
         {
@@ -547,6 +606,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 },
                 input_rust: std::any::type_name::<H::Input>(),
                 output_rust: std::any::type_name::<H::Output>(),
+                result_adt: false,
+                error_rust: std::any::type_name::<crate::error::RpcErr>(),
+                error_ts_ref: None, ok_ts_ref: None,
             });
         }
         #[cfg(not(feature = "contract-gen"))]
@@ -765,6 +827,9 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 },
                 input_rust: std::any::type_name::<H::Input>(),
                 output_rust: std::any::type_name::<H::Output>(),
+                result_adt: false,
+                error_rust: std::any::type_name::<crate::error::RpcErr>(),
+                error_ts_ref: None, ok_ts_ref: None,
             });
         }
         #[cfg(not(feature = "contract-gen"))]

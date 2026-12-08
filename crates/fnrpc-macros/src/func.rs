@@ -200,33 +200,40 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         }
     }
 
-    // --- Extract output type (auto-wrap non-Result in Ok) ---
-    let (output_ty, is_result_return, is_rpc_err) = match &input_fn.sig.output {
+    // --- Extract output type ---
+    // - `-> T`                  => Output = Result<T, Infallible-ish>, wrap in Ok at runtime
+    // - `-> Result<T, RpcErr>` => legacy: Output = T, RpcErr goes through framework channel
+    // - `-> Result<T, E>`      => Output = Result<T, E> (typed ADT on the wire)
+    let (output_ty, exec_kind, err_ty) = match &input_fn.sig.output {
         ReturnType::Type(_, ty) => {
             if let Type::Path(type_path) = ty.as_ref() {
                 let last_seg = type_path.path.segments.last().unwrap();
                 if last_seg.ident == "Result" {
                     if let PathArguments::AngleBracketed(args) = &last_seg.arguments {
-                        match args.args.first().unwrap() {
-                            GenericArgument::Type(t) => {
-                                let is_rpc_err =
-                                    args.args.len() > 1 && is_rpc_err_type(&args.args[1]);
-                                (quote! { #t }, true, is_rpc_err)
+                        match (args.args.first().unwrap(), args.args.get(1)) {
+                            (GenericArgument::Type(t), Some(GenericArgument::Type(e))) => {
+                                if is_rpc_err_type(&GenericArgument::Type(e.clone())) {
+                                    (quote! { #t }, 1, None)
+                                } else {
+                                    (quote! { #ty }, 2, Some(quote! { #e }))
+                                }
                             }
-                            _ => panic!("expected type in Result<T, E>"),
+                            _ => panic!("expected Result<T, E>"),
                         }
                     } else {
                         panic!("expected Result<T, E>");
                     }
                 } else {
-                    (quote! { #ty }, false, false)
+                    (quote! { Result<#ty, fnrpc::error::RpcErr> }, 0, None)
                 }
             } else {
-                (quote! { #ty }, false, false)
+                (quote! { Result<#ty, fnrpc::error::RpcErr> }, 0, None)
             }
         }
         ReturnType::Default => panic!("function must have a return type"),
     };
+    let result_adt = exec_kind == 0 || exec_kind == 2;
+    let err_ty_or_rpcerr = err_ty.clone().unwrap_or_else(|| quote! { fnrpc::error::RpcErr });
 
     let is_async = input_fn.sig.asyncness.is_some();
     let async_kw = if is_async {
@@ -286,19 +293,14 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         call
     };
 
-    let exec_body = if is_result_return {
-        if is_rpc_err {
-            quote! { #call_expr }
-        } else {
-            quote! {
-                match #call_expr {
-                    Ok(val) => Ok(val),
-                    Err(e) => Err(fnrpc::error::RpcErr::internal(e.to_string())),
-                }
-            }
-        }
-    } else {
-        quote! { Ok(#call_expr) }
+    let exec_body = match exec_kind {
+        // plain T -> wrap in Ok
+        0 => quote! { Ok(#call_expr) },
+        // Result<T, RpcErr> -> legacy framework error channel
+        1 => quote! { #call_expr },
+        // Result<T, E> -> whole ADT is the output
+        2 => quote! { #call_expr },
+        _ => unreachable!(),
     };
 
     // --- Extract input type (tuple-ize multiple params) ---
@@ -343,7 +345,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
             let builder = builder
                 .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty>>()
                 .expect("fnrpc: inventory registration Ctx mismatch");
-            builder.register_fn_in_place(#struct_name);
+            builder.register_fn_in_place_typed(#struct_name, #result_adt, ::std::any::type_name::<#err_ty_or_rpcerr>());
         }
 
         #[allow(non_upper_case_globals)]
@@ -453,7 +455,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 let builder = builder
                     .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
                     .expect("fnrpc: inventory registration Ctx mismatch");
-                builder.register_fn_in_place(#struct_name);
+                builder.register_fn_in_place_typed(#struct_name, #result_adt, ::std::any::type_name::<#err_ty_or_rpcerr>());
             }
 
             #[cfg(feature = "fnrpc-server")]

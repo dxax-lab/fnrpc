@@ -60,3 +60,54 @@ generated bindings is actually needed (e.g. exhaustive matching in TS).
 Note: `RpcErr.data` is `serde_json::Value` and `#[specta(type = Unknown)]`
 under contract-gen, so option B's structured data will appear as `unknown` in
 TS today; making it typed would require a contract-gen change as well.
+
+## Design update (2026-12-08): why `{"Err":E}` as Output ADT is wrong
+
+An earlier plan made the whole `Result<T, E>` the procedure's Output so serde
+would emit `{"Ok":...}` / `{"Err":...}` in the success body. On reflection this
+is the wrong abstraction, for three concrete reasons:
+
+1. **gRPC cannot encode it.** `GrpcCodecPlugin` requires `H::Output: prost::Message`
+   (`packages/plugins/codec-grpc/src/lib.rs:49,100,108`); `Result<T,E>` is not a
+   Message. gRPC errors belong in `grpc-status` trailers (ROADMAP.md:22), not
+   in the response body. An Output-ADT design would force every codec to be
+   able to encode arbitrary error types — false for protobuf.
+2. **Codec and message-semantics get conflated.** Codecs encode Output bytes;
+   errors are a different message kind that transports already model
+   (HTTP status, WS `Err` frame, gRPC trailer). Putting E in Output assumes a
+   single wire representation for all transports, which does not exist.
+3. **Double wrapping on the client.** The TS client already has a
+   `Result<Ok, Err>` ADT (`types.ts:41-49`) built by the transport from HTTP
+   status / WS frame kind. A second `{"Ok"/"Err"}` layer in the body would
+   need unwrapping, and framework errors (RpcErr channel) would still use a
+   completely different path — two error systems.
+
+## Revised direction: unified error envelope + typed error schema
+
+Model errors the way Effect RPC does: the **wire error shape is uniform**, but
+each procedure declares the schema used to decode it.
+
+- Keep `RpcFn::exec -> Result<Output, RpcErr>` and the RpcErr channel intact —
+  every transport already knows how to express it (HTTP status, WS `Err`,
+  future gRPC trailer).
+- For `Result<T, E>` (E ≠ RpcErr), the macro serializes E into
+  `RpcErr.data` and uses E's type name (or a declared code) as `RpcErr.code`.
+  The structured error travels through the existing error channel — no
+  codec/transport changes, works for JSON, envelope, and gRPC alike.
+- Contract-gen emits `error: E` for that procedure (decoded from
+  `RpcErr.data`), while framework errors remain `RpcErr`. TS client keeps one
+  error path; gRPC maps `RpcErr.code` to `grpc-status` later.
+
+This gives type safety and short user code without forcing error types through
+codecs that cannot represent them.
+
+## HTTP status belongs to an optional on-error middleware
+
+Three transports currently hardcode `RpcErr.code -> StatusCode` and disagree
+(xitca lacks the BAD_REQUEST -> 400 mapping). Error-to-status is transport
+semantics, not RPC core. Decision: default framework errors to **500**; provide
+an **opt-in** `ErrorStatusLayer` that rewrites `Err(RpcErr)` into an
+`Ok(RpcOutput)` carrying the serialized error body plus an explicit status,
+using the existing `HookLayer::after` hook (`middlewares/hook.rs:69-74`) which
+already receives `&mut Result<RpcOutput, RpcErr>`. Transports then only honour
+`out.http.status` (they already do) and stop mapping codes themselves.

@@ -39,6 +39,37 @@ fn inline_ts(types: &specta::Types, data_type: &DataType) -> String {
         .unwrap_or_else(|_| "unknown".to_string())
 }
 
+/// Resolve the Ok type of a `Result<T, E>` Output DataType to a TS ref.
+pub fn resolve_result_ok_ref(data_type: &DataType, types: &specta::Types) -> String {
+    if let DataType::Reference(Reference::Named(r)) = data_type {
+        let is_result = types.get(r).map(|ndt| ndt.name.ends_with("BaseResult")).unwrap_or(false);
+        if is_result {
+            if let NamedReferenceType::Reference { generics, .. } = &r.inner {
+                if let Some((_, ok_dt)) = generics.first() {
+                    return resolve_ts_ref(ok_dt, types);
+                }
+            }
+        }
+    }
+    resolve_ts_ref(data_type, types)
+}
+
+/// Resolve the Err type of a `Result<T, E>` Output DataType to a TS ref.
+/// specta represents `Result` as a named `BaseResult<T, E>`.
+pub fn resolve_result_err_ref(data_type: &DataType, types: &specta::Types) -> String {
+    if let DataType::Reference(Reference::Named(r)) = data_type {
+        let is_result = types.get(r).map(|ndt| ndt.name.ends_with("BaseResult")).unwrap_or(false);
+        if is_result {
+            if let NamedReferenceType::Reference { generics, .. } = &r.inner {
+                if let Some((_, err_dt)) = generics.get(1) {
+                    return resolve_ts_ref(err_dt, types);
+                }
+            }
+        }
+    }
+    "RpcErr".to_string()
+}
+
 /// Resolve a [`DataType`] to a TypeScript type reference string.
 /// Called after all types have been registered.
 pub fn resolve_ts_ref(data_type: &DataType, types: &specta::Types) -> String {
@@ -219,11 +250,20 @@ pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> Str
     for meta in procedures {
         let kind = meta.kind;
         let method = meta.method;
+        let (output_ref, error_ref) = if meta.result_adt {
+            (
+                meta.ok_ts_ref.clone().unwrap_or_else(|| meta.output.ts_ref.clone()),
+                meta.error_ts_ref.clone().unwrap_or_else(|| "RpcErr".to_string()),
+            )
+        } else {
+            (meta.output.ts_ref.clone(), "RpcErr".to_string())
+        };
         out.push_str(&format!(
-            "  {}: {{ kind: \"{kind}\"; method: \"{method}\"; input: {}; output: {}; error: RpcErr }};\n",
+            "  {}: {{ kind: \"{kind}\"; method: \"{method}\"; input: {}; output: {}; error: {} }};\n",
             meta.key,
             meta.input.ts_ref,
-            meta.output.ts_ref,
+            output_ref,
+            error_ref,
         ));
     }
     out.push_str("}\n");
@@ -233,8 +273,8 @@ pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> Str
         let kind = meta.kind;
         let method = meta.method;
         out.push_str(&format!(
-            "  {}: {{ kind: \"{kind}\", method: \"{method}\" }},\n",
-            meta.key,
+            "  {}: {{ kind: \"{kind}\", method: \"{method}\", resultAdt: {} }},\n",
+            meta.key, meta.result_adt,
         ));
     }
     out.push_str("} as const;\n");
