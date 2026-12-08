@@ -78,7 +78,7 @@ already transport-independent: it is bound into `RpcRouterBuilder<Ctx, C>` and
 all transports (HTTP, SSE, WS) dispatch through the same `router.dispatch_call()`.
 Payload codecs are shared; only the WS **frame envelope** is WS-specific. The
 lossy conversion is in `WsRequest.input` / `WsResponse.data` being `String`
-fields built with `from_utf8_lossy`, while `RpcCodec`/`CodecPlugin` produce raw
+fields built with `from_utf8_lossy`, while `RpcStatusCodec`/`CodecPlugin` produce raw
 `Vec<u8>` (e.g. `GrpcCodecPlugin::encode_frame` returns protobuf bytes).
 
 So the real choice is narrower than a pluggable frame-codec trait:

@@ -146,7 +146,7 @@ stable Rust, and would hide mistakes anyway — a compile error telling the user
 to derive `RpcError` is safer.
 
 This also gives a natural place to eventually turn `code` into an enum:
-the trait's `code()` can return a typed `RpcErrorCode` instead of `&str`, and
+the trait's `code()` can return a typed `RpcStatusCode` instead of `&str`, and
 the transports' `code.as_str()` matches become exhaustive.
 
 ## Implemented (2026-12-08)
@@ -171,16 +171,16 @@ the transports' `code.as_str()` matches become exhaustive.
 ## User-supplied error-code enums without envelope generics (2026-12-08)
 
 A user asked whether generics could let them supply their own error-code
-enum. True generics (`RpcErr<C>` / `RpcCode<C>`) would propagate a type
+enum. True generics (`RpcErr<C>` / `RpcStatusCode<C>`) would propagate a type
 parameter through RpcFn/router/middleware/transports (~36 files). The same
-goal is achieved with `Into<RpcCode>`:
+goal is achieved with `Into<RpcStatusCode>`:
 
-- `#[derive(RpcErrorCode)]` on a unit-only enum generates
-  `impl From<MyEnum> for RpcCode`.
-- Unit variants map to `RpcCode::Custom("VariantName")` (borrowed, zero
-  allocation); `#[rpc_code("CODE")]` or `#[rpc_code(code = "CODE")]` maps a
+- `#[derive(RpcStatusCode)]` on a unit-only enum generates
+  `impl From<MyEnum> for RpcStatusCode`.
+- Unit variants map to `RpcStatusCode::Custom("VariantName")` (borrowed, zero
+  allocation); `#[rpc_status("CODE")]` or `#[rpc_status(code = "CODE")]` maps a
   variant to a standard or custom code.
-- Because `RpcErr::new(code: impl Into<RpcCode>)`, users can write
+- Because `RpcErr::new(code: impl Into<RpcStatusCode>)`, users can write
   `RpcErr::new(MyCode::TitleRolledBack, msg)` directly.
 - Type safety and exhaustiveness live in the user's enum; the envelope stays
   one concrete type, so no trait/middleware/transport changes are needed.

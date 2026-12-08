@@ -22,7 +22,7 @@ pub fn derive_rpc_error(item: TokenStream) -> TokenStream {
     }
     let code_body = match code {
         Some(lit) => {
-            quote! { fn code(&self) -> fnrpc::error::RpcCode { fnrpc::error::RpcCode::Custom(::std::borrow::Cow::Borrowed(#lit)) } }
+            quote! { fn code(&self) -> fnrpc::error::RpcStatusCode { fnrpc::error::RpcStatusCode::Custom(::std::borrow::Cow::Borrowed(#lit)) } }
         }
         None => quote! {}, // use trait default (type name)
     };

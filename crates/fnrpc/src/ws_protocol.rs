@@ -248,7 +248,7 @@ impl WsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WsError {
     pub name: String,
-    pub code: crate::error::RpcCode,
+    pub code: crate::error::RpcStatusCode,
     pub message: String,
     #[serde(default)]
     pub data: Value,

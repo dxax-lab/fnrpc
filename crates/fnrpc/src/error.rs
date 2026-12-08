@@ -10,23 +10,23 @@ use serde_json::Value;
 #[cfg(feature = "contract-gen")]
 use specta::Type;
 
-/// Wire error code: framework-standard codes are zero-allocation variants;
-/// user-defined codes use a static string (the common case for
+/// Wire status code: framework-standard statuses are zero-allocation
+/// variants; user-defined statuses use a static string (the common case for
 /// `#[rpc_error(code = "...")]`) or an owned string for runtime-built codes.
 ///
 /// Serializes as a plain string on the wire, so existing clients keep working.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RpcCode {
+pub enum RpcStatusCode {
     BadRequest,
     NotFound,
     Internal,
     Unimplemented,
-    /// User-defined code: borrowed for `&'static str` (zero allocation),
+    /// User-defined status: borrowed for `&'static str` (zero allocation),
     /// owned for runtime-built codes.
     Custom(std::borrow::Cow<'static, str>),
 }
 
-impl RpcCode {
+impl RpcStatusCode {
     /// Borrow the code as a string slice.
     pub fn as_str(&self) -> &str {
         match self {
@@ -39,13 +39,13 @@ impl RpcCode {
     }
 }
 
-impl std::fmt::Display for RpcCode {
+impl std::fmt::Display for RpcStatusCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
     }
 }
 
-impl std::str::FromStr for RpcCode {
+impl std::str::FromStr for RpcStatusCode {
     type Err = std::convert::Infallible;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Ok(match s {
@@ -58,7 +58,7 @@ impl std::str::FromStr for RpcCode {
     }
 }
 
-impl From<&'static str> for RpcCode {
+impl From<&'static str> for RpcStatusCode {
     fn from(s: &'static str) -> Self {
         match s {
             "BAD_REQUEST" => Self::BadRequest,
@@ -70,7 +70,7 @@ impl From<&'static str> for RpcCode {
     }
 }
 
-impl From<String> for RpcCode {
+impl From<String> for RpcStatusCode {
     fn from(s: String) -> Self {
         match s.as_str() {
             "BAD_REQUEST" => Self::BadRequest,
@@ -82,13 +82,13 @@ impl From<String> for RpcCode {
     }
 }
 
-impl serde::Serialize for RpcCode {
+impl serde::Serialize for RpcStatusCode {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(self.as_str())
     }
 }
 
-impl<'de> serde::Deserialize<'de> for RpcCode {
+impl<'de> serde::Deserialize<'de> for RpcStatusCode {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
         Ok(s.parse().unwrap())
@@ -115,7 +115,7 @@ impl<'de> serde::Deserialize<'de> for RpcCode {
 pub struct RpcErr {
     pub name: &'static str,
     #[cfg_attr(feature = "contract-gen", specta(type = String))]
-    pub code: RpcCode,
+    pub code: RpcStatusCode,
     pub message: String,
     // `data` is a required `Value` (serialized as `null` when unset) rather than
     // `Option<Value>`: an `Option` field makes `PhasesFormat` split `RpcErr`
@@ -128,7 +128,7 @@ pub struct RpcErr {
 
 impl RpcErr {
     /// Create an error with any code and message.
-    pub fn new(code: impl Into<RpcCode>, message: impl Into<String>) -> Self {
+    pub fn new(code: impl Into<RpcStatusCode>, message: impl Into<String>) -> Self {
         Self {
             name: "RpcErr",
             code: code.into(),
@@ -196,8 +196,8 @@ impl From<&str> for RpcErr {
 /// handlers that return `Result<T, RpcErr>` keep working unchanged.
 pub trait RpcError: fmt::Display + Serialize {
     /// Wire error code. Defaults to the Rust type name.
-    fn code(&self) -> RpcCode {
-        RpcCode::Custom(std::borrow::Cow::Borrowed(std::any::type_name::<Self>()))
+    fn code(&self) -> RpcStatusCode {
+        RpcStatusCode::Custom(std::borrow::Cow::Borrowed(std::any::type_name::<Self>()))
     }
 
     /// Structured error payload. Defaults to serializing the error itself.
@@ -218,7 +218,7 @@ pub trait RpcError: fmt::Display + Serialize {
 }
 
 impl RpcError for RpcErr {
-    fn code(&self) -> RpcCode {
+    fn code(&self) -> RpcStatusCode {
         self.code.clone()
     }
     fn data(&self) -> Value {
@@ -230,8 +230,8 @@ impl RpcError for RpcErr {
 }
 
 impl RpcError for String {
-    fn code(&self) -> RpcCode {
-        RpcCode::Internal
+    fn code(&self) -> RpcStatusCode {
+        RpcStatusCode::Internal
     }
     fn data(&self) -> Value {
         Value::Null
@@ -239,8 +239,8 @@ impl RpcError for String {
 }
 
 impl RpcError for &str {
-    fn code(&self) -> RpcCode {
-        RpcCode::Internal
+    fn code(&self) -> RpcStatusCode {
+        RpcStatusCode::Internal
     }
     fn data(&self) -> Value {
         Value::Null

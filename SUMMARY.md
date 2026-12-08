@@ -16,7 +16,7 @@
 | `direct.rs` | `RpcFnDirect`, `RpcSubscribeDirect` — in-process direct-call helpers (NOT codec plugins) |
 | `error.rs` | `RpcErr` |
 | `output.rs` | `RpcOutput { data, http: Option<HttpInfo> }` — transport-neutral RPC output |
-| `codec/mod.rs` | `RpcCodec`, `CodecPlugin<Ctx>` traits + default `JsonCodecPlugin` / `JsonCodec` |
+| `codec/mod.rs` | `RpcStatusCodec`, `CodecPlugin<Ctx>` traits + default `JsonCodecPlugin` / `JsonCodec` |
 | `codec/json.rs` | Default bare-JSON codec (`bytes ↔ T`) |
 | `codec/schema.rs` | BigInt schema reflection shared by cross-language codec plugins |
 | `codegen.rs` | `ContractGenPlugin` trait, `TsContractGenPlugin`, `RustContractGenPlugin` |
