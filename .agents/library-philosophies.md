@@ -1,0 +1,71 @@
+# Library design philosophies — the three families and beyond
+
+This is about **library design philosophy**, not RPC or server frameworks.
+The user named three families that are clearly distinct worldviews. This
+document abstracts each to its core principle, adds Rust-ecosystem examples,
+and locates fnrpc.
+
+## The three families (user-named)
+
+### 1. Vercel / Next.js — "the framework owns the world"
+Core: convention, integration, and ownership of the full lifecycle
+(build → deploy → runtime). The user adopts a worldview; configuration is
+expressions of that worldview (file-system routes, server functions).
+- Library relationship: you build **inside** it.
+- Strength: coherence, zero wiring, end-to-end types by construction.
+- Cost: lock-in; the framework's assumptions become yours.
+
+### 2. TanStack — "headless core, bring your own everything"
+Core: a library owns **one concern** (state, data, routing) and stays
+ignorant of UI, transport, and framework. Adapters connect it to the world.
+- Library relationship: you **compose** it with your choices.
+- Strength: portable, no framework tax, types flow through codegen.
+- Cost: more assembly; you decide the pieces.
+
+### 3. Effect — "everything is a typed value"
+Core: effects, services, errors, streams are all first-class **values** with
+types describing requirements (`R`) and failures (`E`). Systems are built by
+composing values and injecting dependencies (`Layer` = DI).
+- Library relationship: you **program in** it; it is closer to a language
+  with a runtime than a conventional library.
+- Strength: dependency and failure are in the type; uniform composition.
+- Cost: steep learning curve, distinct idioms, pervasive abstraction.
+
+These are three different answers to "what is a library": a **world** to
+live in, a **part** to plug in, or a **language** to think in.
+
+## Rust ecosystem — where its libraries sit
+
+Rust's type system and zero-cost ethos push most libraries toward the
+TanStack/composable end, but there are recognizable variants:
+
+- **Tower (`Service` + `Layer`)** — composable middleware/combinators with
+  static dispatch. "Layer" here = middleware, not DI. A library of
+  **building blocks**, not a framework.
+- **Axum** — handlers as async functions + extractors; router is
+  type-driven. Framework-shaped but thin; it stays close to the std/Tower
+  model rather than owning your world.
+- **Serde** — the archetypal "headless core": a trait + derive macros,
+  zero runtime, format-agnostic. Everything plugs into it.
+- **Bevy / Dioxus / Leptos** — closer to family 1: they own an app model
+  (ECS, VDOM/reactivity) and you build inside it.
+- **Effect-like in Rust?** No direct equivalent. Rust uses traits +
+  generics + typestate to put requirements/failures in types, but lacks a
+  unified DI/runtime language like Effect. Closest philosophical cousins
+  are typestate builders and `async_trait`-free trait designs.
+
+## fnrpc's position
+
+fNRPC is **family 2 (TanStack-like) expressed in Rust idioms**:
+- headless core (`fnrpc`), adapters for HTTP/WS/SSE/Tauri; transport and
+  codec are orthogonal and replaceable.
+- Server Functions inspiration (family 1's idea) but implemented as
+  independently callable functions, not a framework-owned world.
+- Typed errors/procedures in the type system (a touch of family 3's spirit)
+  but **no DI runtime/Layer** — deliberately, because Rust generics already
+  express assembly and the dependency graph is shallow.
+
+Open question the user is exploring: should fnrpc borrow from family 3
+(Effect) more deeply — e.g. an explicit assembly/DI mechanism? Current
+stance: only if a combinatorial need appears; otherwise it conflicts with
+Rust's zero-cost, explicit-wiring norms.
