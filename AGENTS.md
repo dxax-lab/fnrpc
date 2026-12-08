@@ -14,7 +14,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 - The user values being pushed back on when a proposal is inconsistent; silent
   agreement that later needs reverting is worse than a brief objection.
 
-- `fnrpc/mcp` feature: enables `specta-jsonschema` for tool inputSchema; off by default (schema = Null, zero cost). `#[rpc_query(description = "...", tool)]` — description is generic RPC metadata, tool is bool marker.
+- Contract generation lives in `fnrpc-contract` crate (NOT core); opt-in. Core has zero specta deps by default; `bigint-schema` is the only opt-in specta feature (runtime BigInt codec). `#[rpc(description = "...", tool)]` — description is generic RPC metadata, tool is bool marker. Enabling `fnrpc-contract` feature on the declaring crate makes the macro emit reflection entries for contract generation.
 - specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
 - Features: default = `ts-bindings` + `fnrpc-server`. **Contract generation (契约生成) is opt-in** via `features = ["contract-gen"]` (specta type reflection + TS client generation); off by default so the core dependency tree stays free of specta crates. Enable it explicitly in crates that generate bindings (`gen-fnrpc` bins). `default-features = false` gives a runtime-only core.
 - Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
@@ -31,6 +31,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
   - `cargo test -p fnrpc-codec-envelope` / `fnrpc-codec-json-schema` / `fnrpc-codec-grpc` — plugin tests
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`
 - Release process (Changesets-driven, Rust versions derived from the TS package — do NOT hand-publish): see [`.agents/release.md`](.agents/release.md)
+- Contract generation → `crates/fnrpc-contract` (TS bindings, JSON Schema, ContractGenPlugin). Core only stores neutral `ProcedureMeta` + inventory; macro emits reflection entries when `fnrpc-contract` feature is on.
 - Architecture, API, patterns → `SUMMARY.md`
 - Benchmark guide → `.agents/benchmark-guide.md`
 - Roadmap → `ROADMAP.md`

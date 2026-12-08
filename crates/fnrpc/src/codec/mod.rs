@@ -149,11 +149,11 @@ mod json;
 /// automatically), register [`EnvelopeCodecPlugin`] instead. Server and
 /// client codecs are paired: the TS side must use a matching transport.
 // ── Codec implementations ─────────────────────────────────
-#[cfg(feature = "contract-gen")]
+#[cfg(feature = "bigint-schema")]
 pub mod schema;
 
 pub use self::json::{JsonCodecPlugin, is_unit_type};
-#[cfg(feature = "contract-gen")]
+#[cfg(feature = "bigint-schema")]
 pub use self::schema::*;
 
 /// Parse the `input` query parameter as JSON.

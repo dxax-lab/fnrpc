@@ -1,11 +1,9 @@
 pub mod codec;
-#[cfg(feature = "contract-gen")]
-pub mod contract_gen;
-#[cfg(feature = "contract-gen")]
+#[cfg(feature = "bigint-schema")]
 pub mod direct;
+#[cfg(feature = "bigint-schema")]
+pub use codec::schema as serializer;
 pub mod error;
-#[cfg(feature = "contract-gen")]
-pub mod gen_ts_client;
 pub mod handler;
 pub mod middleware;
 pub mod middlewares;
@@ -13,10 +11,6 @@ pub mod output;
 pub mod plugin;
 pub mod registry;
 pub mod router;
-pub mod schema;
-/// BigInt schema reflection (re-exported from codec for compatibility).
-#[cfg(feature = "contract-gen")]
-pub use codec::schema as serializer;
 pub mod state;
 pub mod ws_protocol;
 

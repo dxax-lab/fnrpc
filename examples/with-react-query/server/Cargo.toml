@@ -10,7 +10,8 @@ name = "gen-fnrpc"
 path = "src/bin/gen_fnrpc.rs"
 
 [features]
-default = ["fnrpc-server"]
+fnrpc-contract = []
+default = ["fnrpc-server", "fnrpc-contract"]
 fnrpc-server = []
 
 [dependencies]
@@ -18,7 +19,9 @@ axum = "0.8.9"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-fnrpc = { path = "../../../crates/fnrpc", features = ["tracing", "ts-bindings", "contract-gen"] }
+fnrpc-contract = { path = "../../../crates/fnrpc-contract" }
+inventory = "0.3"
+fnrpc = { path = "../../../crates/fnrpc", features = ["tracing", "ts-bindings"] }
 fnrpc-axum = { path = "../../../crates/fnrpc-axum" }
 tower-http = { version = "0.6", features = ["cors"] }
 futures = { version = "0.3", default-features = false, features = ["std"] }

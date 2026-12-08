@@ -6,18 +6,22 @@ description = "JSON Schema codec plugin for fnrpc — plain JSON with schema-dri
 license.workspace = true
 
 [features]
-default = ["fnrpc-server"]
+fnrpc-contract = []
+default = ["fnrpc-server", "fnrpc-contract"]
 fnrpc-server = []
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, features = ["bigint-schema"] }
+fnrpc-contract.workspace = true
 http.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 futures = "0.3"
+inventory = "0.3"
 specta.workspace = true
 
 [dev-dependencies]
+fnrpc-contract.workspace = true
 tokio = { version = "1", features = ["macros", "rt"] }
 serde = { version = "1", features = ["derive"] }
 specta.workspace = true

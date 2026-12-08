@@ -21,8 +21,6 @@
 
 use std::sync::Arc;
 
-#[cfg(feature = "contract-gen")]
-use crate::contract_gen::ContractGenPlugin;
 
 /// A plugin that can be ordered relative to other plugins by name.
 ///
@@ -95,10 +93,6 @@ pub fn sort_plugins<T: OrderablePlugin>(plugins: &[T]) -> Vec<usize> {
 /// Plugins run at build time, before any handler is registered. Anything a
 /// plugin adds here affects every handler registered afterwards.
 pub struct PluginContext<Ctx: Send + Sync + 'static> {
-    /// Client code generators. Empty means "no contract generators" — the default TS
-    /// generator is only used when no plugins are registered at all.
-    #[cfg(feature = "contract-gen")]
-    pub contract_gen: Vec<Arc<dyn ContractGenPlugin>>,
     /// Middleware layers contributed by plugins, applied LIFO like
     /// [`layer`](crate::router::RpcRouterBuilder::layer).
     pub(crate) middleware: Vec<
@@ -114,12 +108,6 @@ pub struct PluginContext<Ctx: Send + Sync + 'static> {
 }
 
 impl<Ctx: Send + Sync + 'static> PluginContext<Ctx> {
-    /// Register a client code generator.
-    #[cfg(feature = "contract-gen")]
-    pub fn contract_gen<P: ContractGenPlugin>(&mut self, plugin: P) {
-        self.contract_gen.push(Arc::new(plugin));
-    }
-
     /// Register a middleware layer that will wrap every handler.
     pub fn layer<L>(&mut self, layer: L)
     where
@@ -142,8 +130,6 @@ impl<Ctx: Send + Sync + 'static> PluginContext<Ctx> {
 impl<Ctx: Send + Sync + 'static> Default for PluginContext<Ctx> {
     fn default() -> Self {
         Self {
-            #[cfg(feature = "contract-gen")]
-            contract_gen: Vec::new(),
             middleware: Vec::new(),
             _ctx: std::marker::PhantomData,
         }

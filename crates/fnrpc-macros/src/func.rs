@@ -412,7 +412,6 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 #reg_fn_ident,
                 #description_lit,
                 #is_tool_lit,
-                || fnrpc::schema::schema_for::<#input_ty>(),
             );
 
         fnrpc::inventory_submit! { #reg_ident }
@@ -451,6 +450,57 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         }
     };
 
+    let error_reflect = if let Some(e) = _err_ty_opt.as_ref() {
+        if !is_rpc_err {
+            quote! {
+                <#e as fnrpc_contract::specta::Type>::definition(types);
+            }
+        } else { quote! {} }
+    } else { quote! {} };
+    let error_ref_stmt = if let Some(e) = _err_ty_opt.as_ref() {
+        if !is_rpc_err {
+            quote! {
+                let error_dt = <#e as Type>::definition(&mut scratch);
+                let error_ref = Some(fnrpc_contract::resolve_registered_ref(&error_dt, types));
+            }
+        } else { quote! { let error_ref: Option<String> = None; } }
+    } else { quote! { let error_ref: Option<String> = None; } };
+    // Contract reflection: emitted only when the user crate opts into
+    // `fnrpc-contract`. Keeps specta out of all other builds.
+    let contract_reflection = quote! {
+        #[cfg(feature = "fnrpc-contract")]
+        inventory::submit! {
+            fnrpc_contract::reflect::ContractReflection {
+                key: #path_val,
+                register_input: |types: &mut fnrpc_contract::specta::Types| {
+                    <#input_ty as fnrpc_contract::specta::Type>::definition(types);
+                },
+                register: |types: &mut fnrpc_contract::specta::Types| {
+                    use fnrpc_contract::specta::Type;
+                    <#input_ty as Type>::definition(types);
+                    <#output_ty as Type>::definition(types);
+                    #error_reflect
+                },
+                refs: |types: &fnrpc_contract::specta::Types| {
+                    use fnrpc_contract::specta::Type;
+                    let mut scratch = fnrpc_contract::specta::Types::default();
+                    let input_dt = <#input_ty as Type>::definition(&mut scratch);
+                    let output_dt = <#output_ty as Type>::definition(&mut scratch);
+                    #error_ref_stmt
+                    (
+                        fnrpc_contract::TsTypeInfo {
+                            ts_ref: fnrpc_contract::resolve_registered_ref(&input_dt, types),
+                        },
+                        fnrpc_contract::TsTypeInfo {
+                            ts_ref: fnrpc_contract::resolve_registered_ref(&output_dt, types),
+                        },
+                        error_ref,
+                    )
+                },
+            }
+        }
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
@@ -478,6 +528,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
             #wrapper
             #[cfg(feature = "fnrpc-server")]
             #registration
+            #contract_reflection
         }
     } else {
         quote! {
@@ -526,13 +577,13 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                     #reg_fn_ident,
                     #description_lit,
                     #is_tool_lit,
-                    || fnrpc::schema::schema_for::<#input_ty>(),
                 );
 
             #[cfg(feature = "fnrpc-server")]
             fnrpc::inventory_submit! { #reg_ident }
 
             #wrapper
+            #contract_reflection
         }
     };
 

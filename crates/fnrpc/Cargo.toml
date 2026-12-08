@@ -15,23 +15,16 @@ serde.workspace = true
 xitca-router.workspace = true
 serde_json.workspace = true
 base64 = "0.22"
-specta = { workspace = true, optional = true }
-specta-typescript = { workspace = true, optional = true }
-specta-serde = { workspace = true, optional = true }
-specta-util = { workspace = true, optional = true }
-specta-jsonschema = { workspace = true, optional = true }
 tracing = { version = "0.1", optional = true }
+specta = { workspace = true, optional = true }
+specta-serde = { workspace = true, optional = true }
 
 [features]
 fnrpc-server = []
-mcp = ["dep:specta-jsonschema", "dep:specta", "dep:specta-serde"]
 default = ["ts-bindings", "fnrpc-server"]
+bigint-schema = ["dep:specta", "dep:specta-serde"]
 tracing = ["dep:tracing"]
 ts-bindings = []
-# Opt-in: specta type reflection + TS/Rust/JSON Schema contract generation.
-# Off by default so the core dependency tree stays free of specta crates.
-# Enable with `features = ["contract-gen"]` when generating bindings.
-contract-gen = ["dep:specta", "dep:specta-typescript", "dep:specta-serde", "dep:specta-util"]
 
 [dev-dependencies]
 fnrpc-codec-envelope.workspace = true

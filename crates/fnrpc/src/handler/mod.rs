@@ -25,19 +25,22 @@ pub struct TsTypeInfo {
     pub ts_ref: String,
 }
 
+/// TypeScript type reference info for a single type (input/output/error).
+/// This is a plain string holder — no specta dependency in core.
+#[derive(Debug, Clone)]
+pub struct TsTypeInfo {
+    pub ts_ref: String,
+}
+
 /// Marker trait for procedure input/output types.
-///
-/// With the `contract-gen` feature this additionally requires `specta::Type`
-/// so the type can be reflected into a contract; without the feature it is
-/// satisfied by every `'static` type.
-#[cfg(feature = "contract-gen")]
+#[cfg(feature = "bigint-schema")]
 pub trait RpcType: specta::Type + 'static {}
-#[cfg(feature = "contract-gen")]
+#[cfg(feature = "bigint-schema")]
 impl<T: specta::Type + 'static> RpcType for T {}
 
-#[cfg(not(feature = "contract-gen"))]
+#[cfg(not(feature = "bigint-schema"))]
 pub trait RpcType: 'static {}
-#[cfg(not(feature = "contract-gen"))]
+#[cfg(not(feature = "bigint-schema"))]
 impl<T: 'static> RpcType for T {}
 
 /// Typed RPC function trait using serde serialization.

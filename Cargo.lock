@@ -512,7 +512,9 @@ dependencies = [
  "axum",
  "fnrpc",
  "fnrpc-axum",
+ "fnrpc-contract",
  "futures",
+ "inventory",
  "serde",
  "serde_json",
  "specta",
@@ -1477,7 +1479,9 @@ dependencies = [
  "fnrpc",
  "fnrpc-axum",
  "fnrpc-codec-envelope",
+ "fnrpc-contract",
  "futures",
+ "inventory",
  "serde",
  "specta",
  "tokio",
@@ -1674,7 +1678,6 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
- "specta-jsonschema",
  "specta-serde",
  "specta-typescript",
  "specta-util",
@@ -1749,11 +1752,32 @@ name = "fnrpc-codec-json-schema"
 version = "0.4.6"
 dependencies = [
  "fnrpc",
+ "fnrpc-contract",
  "futures",
  "http 1.4.2",
+ "inventory",
  "serde",
  "serde_json",
  "specta",
+ "tokio",
+]
+
+[[package]]
+name = "fnrpc-contract"
+version = "0.4.6"
+dependencies = [
+ "fnrpc",
+ "fnrpc-client",
+ "fnrpc-codec-json-schema",
+ "futures",
+ "inventory",
+ "serde",
+ "serde_json",
+ "specta",
+ "specta-jsonschema",
+ "specta-serde",
+ "specta-typescript",
+ "specta-util",
  "tokio",
 ]
 
@@ -1772,6 +1796,8 @@ version = "0.4.6"
 dependencies = [
  "axum",
  "fnrpc",
+ "fnrpc-contract",
+ "inventory",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -5631,8 +5657,10 @@ dependencies = [
  "axum",
  "fnrpc",
  "fnrpc-axum",
+ "fnrpc-contract",
  "fnrpc-tauri",
  "futures",
+ "inventory",
  "serde",
  "serde_json",
  "specta",

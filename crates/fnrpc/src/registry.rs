@@ -31,8 +31,6 @@ pub struct RpcRegistration {
     pub description: Option<&'static str>,
     /// Whether this procedure is exposed as an MCP tool.
     pub is_tool: bool,
-    /// JSON Schema of the input type (feature-gated; Null when mcp is off).
-    pub schema: fn() -> serde_json::Value,
 }
 
 inventory::collect!(RpcRegistration);
@@ -49,7 +47,6 @@ impl RpcRegistration {
         register: fn(&mut dyn Any),
         description: Option<&'static str>,
         is_tool: bool,
-        schema: fn() -> serde_json::Value,
     ) -> Self {
         Self {
             key,
@@ -61,7 +58,6 @@ impl RpcRegistration {
             register,
             description,
             is_tool,
-            schema,
         }
     }
 

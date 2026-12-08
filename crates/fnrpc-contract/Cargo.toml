@@ -1,0 +1,29 @@
+[package]
+name = "fnrpc-contract"
+version = "0.4.6"
+edition = "2024"
+description = "Contract generation (TS bindings, JSON Schema) for fnrpc"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+fnrpc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+specta-typescript.workspace = true
+specta-serde.workspace = true
+specta-util.workspace = true
+specta-jsonschema.workspace = true
+inventory = "0.3"
+
+[features]
+default = ["fnrpc-contract", "fnrpc-server"]
+fnrpc-contract = []
+fnrpc-server = []
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+fnrpc-client = { path = "../fnrpc-client" }
+fnrpc-codec-json-schema = { path = "../../packages/plugins/codec-json-schema" }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }

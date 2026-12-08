@@ -1,6 +1,6 @@
 //! Contract generator plugin that emits JSON Schema definitions for TS clients.
 
-use fnrpc::contract_gen::{ContractGenInput, ContractGenPlugin};
+use fnrpc_contract::{ContractGenInput, ContractGenPlugin};
 use serde_json::{Map, Value, json};
 
 use crate::schema::convert;
@@ -31,7 +31,7 @@ impl ContractGenPlugin for JsonSchemaContractGenPlugin {
         let mut procedures = Map::new();
         for p in input.procedures {
             procedures.insert(
-                p.key.to_string(),
+                p.meta.key.to_string(),
                 json!({ "input": p.input.ts_ref, "output": p.output.ts_ref }),
             );
         }

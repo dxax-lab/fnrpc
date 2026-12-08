@@ -31,7 +31,7 @@ impl<Ctx: Send + Sync + Clone + 'static> Server<Ctx> {
                 .insert(crate::tool::RegisteredTool::from_router(
                     reg.key,
                     reg.description,
-                    (reg.schema)(),
+                    fnrpc_contract::schema_for_type(reg.key),
                     Arc::clone(&router),
                     reg.key,
                 ));

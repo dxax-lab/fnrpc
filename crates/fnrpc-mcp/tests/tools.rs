@@ -164,7 +164,9 @@ async fn tool_has_generated_input_schema() {
     let reg = registrations().find(|r| r.key == "echo").unwrap();
     assert!(reg.is_tool);
     assert_eq!(reg.description, Some("Echo text"));
-    let schema = (reg.schema)();
+    let found = fnrpc_contract::reflect::find(reg.key).is_some();
+    println!("REFLECTION_FOUND={found}");
+    let schema = fnrpc_contract::schema_for_type(reg.key);
     assert!(
         schema.is_object(),
         "schema should be a JSON object: {schema}"

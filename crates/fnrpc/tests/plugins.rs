@@ -7,7 +7,6 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use fnrpc::codec::CodecPlugin;
-use fnrpc::contract_gen::{RustContractGenPlugin, TsContractGenPlugin};
 use fnrpc::direct::RpcSubscribeDirect;
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{CallResult, HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
@@ -159,45 +158,7 @@ impl RpcPlugin<()> for LoggingPlugin {
     }
 }
 
-#[test]
-fn multiple_codegen_plugins_and_order() {
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let router = RpcRouterBuilder::<()>::new()
-        .plugin(LoggingPlugin(log.clone(), "first", &[]))
-        .plugin(LoggingPlugin(log.clone(), "second", &["first"]))
-        .contract_gen(TsContractGenPlugin)
-        .contract_gen(RustContractGenPlugin)
-        .route_fn(__fnrpc_token_echo)
-        .build();
 
-    assert_eq!(*log.lock().unwrap(), vec!["first", "second"]);
-
-    let ts = router.generate_client("ts").unwrap();
-    assert!(ts.contains("export type Procedures"));
-
-    let rust = router.generate_client("rust").unwrap();
-    assert!(rust.contains("pub struct Client<T: RpcTransport>"));
-    assert!(rust.contains("pub async fn echo"));
-
-    let all = router.generate_all();
-    assert_eq!(all.len(), 2);
-    assert!(all.iter().any(|(name, _)| *name == "ts"));
-    assert!(all.iter().any(|(name, _)| *name == "rust"));
-    assert!(router.generate_client("python").is_none());
-}
-
-#[test]
-fn default_ts_generator_still_available_without_plugins() {
-    let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_echo)
-        .build();
-    assert!(
-        router
-            .generate_ts_client()
-            .contains("export type Procedures")
-    );
-    assert!(router.generate_all().is_empty());
-}
 
 // ── 3. A plugin can contribute middleware ─────────────────
 
@@ -211,7 +172,6 @@ impl OrderablePlugin for MiddlewarePlugin {
 
 impl RpcPlugin<()> for MiddlewarePlugin {
     fn init(&self, ctx: &mut fnrpc::plugin::PluginContext<()>) {
-        ctx.contract_gen(RustContractGenPlugin);
         ctx.layer(
             fnrpc::middlewares::hook::HookLayer::new()
                 .before(|_ctx, _path, input, _is_get| Ok(input)),
@@ -230,7 +190,6 @@ async fn plugin_contributed_middleware_applies() {
         .await
         .unwrap();
     assert_eq!(response.data.as_ref(), br#""plugin""#);
-    assert!(router.generate_client("rust").is_some());
 }
 
 // ── 5. Unified CallResult dispatch + codec-controlled subscriptions ──

@@ -12,7 +12,8 @@
 //! Run: `cargo test -p fnrpc --test typegen`
 
 fnrpc::define_ctx!();
-use fnrpc::gen_ts_client::generate_ts_client;
+fnrpc_contract::register_orphan_type!(Orphan);
+use fnrpc_contract::generate_ts_client;
 use fnrpc::router::RpcRouterBuilder;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -268,7 +269,6 @@ fn bigint_containers_render_inline_not_unknown() {
 fn register_type_exports_types_without_a_procedure() {
     let router = RpcRouterBuilder::<()>::new()
         .route_fn(__fnrpc_token_scalars_get)
-        .register_type::<Orphan>()
         .build();
     let generated = generate_ts_client(&router);
 

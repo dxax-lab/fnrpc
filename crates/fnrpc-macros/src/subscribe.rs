@@ -360,7 +360,6 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 #reg_fn_ident,
                 None,
                 false,
-                || fnrpc::schema::schema_for::<()>(),
             );
 
         fnrpc::inventory_submit! { #reg_ident }
@@ -397,6 +396,38 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         }
     };
 
+    // Contract reflection for subscribe procedures (stream item type).
+    let contract_reflection = quote! {
+        #[cfg(feature = "fnrpc-contract")]
+        inventory::submit! {
+            fnrpc_contract::reflect::ContractReflection {
+                key: stringify!(#fn_name),
+                register_input: |types: &mut fnrpc_contract::specta::Types| {
+                    <#input_ty as fnrpc_contract::specta::Type>::definition(types);
+                },
+                register: |types: &mut fnrpc_contract::specta::Types| {
+                    <#input_ty as fnrpc_contract::specta::Type>::definition(types);
+                    <#output_ty as fnrpc_contract::specta::Type>::definition(types);
+                },
+                refs: |types: &fnrpc_contract::specta::Types| {
+                    use fnrpc_contract::specta::Type;
+                    let mut scratch = fnrpc_contract::specta::Types::default();
+                    let input_dt = <#input_ty as Type>::definition(&mut scratch);
+                    let output_dt = <#output_ty as Type>::definition(&mut scratch);
+                    (
+                        fnrpc_contract::TsTypeInfo {
+                            ts_ref: fnrpc_contract::resolve_registered_ref(&input_dt, types),
+                        },
+                        fnrpc_contract::TsTypeInfo {
+                            ts_ref: fnrpc_contract::resolve_registered_ref(&output_dt, types),
+                        },
+                        None,
+                    )
+                },
+            }
+        }
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
@@ -423,6 +454,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             #wrapper
             #[cfg(feature = "fnrpc-server")]
             #registration
+            #contract_reflection
         }
     } else {
         quote! {
@@ -468,13 +500,13 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     #reg_fn_ident,
                     None,
                     false,
-                    || fnrpc::schema::schema_for::<()>(),
                 );
 
             #[cfg(feature = "fnrpc-server")]
             fnrpc::inventory_submit! { #reg_ident }
 
             #wrapper
+            #contract_reflection
         }
     };
 

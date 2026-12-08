@@ -6,8 +6,9 @@ description = "MCP server (stdio + Streamable HTTP) built on fnrpc"
 license = "MIT OR Apache-2.0"
 
 [features]
-default = ["stdio", "http", "fnrpc-server"]
+default = ["stdio", "http", "fnrpc-server", "fnrpc-contract"]
 fnrpc-server = []
+fnrpc-contract = []
 stdio = []
 http = []
 
@@ -20,7 +21,9 @@ name = "mcp_stdio"
 path = "examples/mcp_stdio.rs"
 
 [dependencies]
-fnrpc = { workspace = true, features = ["mcp"] }
+fnrpc.workspace = true
+fnrpc-contract.workspace = true
+inventory = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 specta = { workspace = true }

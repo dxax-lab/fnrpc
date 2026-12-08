@@ -187,31 +187,7 @@ async fn test_macro_rpc() {
     assert_eq!(output.message, "macro hello world");
 }
 
-#[tokio::test]
-async fn test_ts_info() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
-    let meta = router
-        .procedures()
-        .iter()
-        .find(|m| m.key == "greet")
-        .unwrap();
-    assert_eq!(meta.input.ts_ref, "GreetInput");
-    assert_eq!(meta.output.ts_ref, "GreetOutput");
-}
 
-#[tokio::test]
-async fn test_macro_mutate_kind() {
-    let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_macro_mutate)
-        .build();
-    let meta = router
-        .procedures()
-        .iter()
-        .find(|m| m.key == "macro_mutate")
-        .unwrap();
-    assert_eq!(meta.kind, "rpc");
-    assert_eq!(meta.method, "POST");
-}
 
 #[tokio::test]
 async fn test_macro_health_no_ctx() {
@@ -333,20 +309,6 @@ async fn test_multi_param_ctx() {
     assert_eq!(payload_of(result), serde_json::json!("7x"));
 }
 
-#[tokio::test]
-async fn test_multi_param_ts_info() {
-    let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_multi_param)
-        .build();
-    let meta = router
-        .procedures()
-        .iter()
-        .find(|m| m.key == "multi_param")
-        .unwrap();
-    // (i32, i32, String) should inline as [number, number, string]
-    assert_eq!(meta.input.ts_ref, "[number, number, string]");
-    assert_eq!(meta.output.ts_ref, "string");
-}
 
 // ── Middleware tests ──────────────────────────────────────
 
@@ -679,30 +641,6 @@ fn sub_struct(input: SubInput) -> impl futures::Stream<Item = String> {
     futures::stream::iter(0..input.start).map(move |n| format!("{label}{n}"))
 }
 
-#[test]
-fn test_subscribe_input_type_is_generated() {
-    // Regression: a subscribe handler's input type must appear as a generated
-    // `export type` definition, not just a dangling reference in `Procedures`.
-    // Previously `subscribe` skipped registering types into the shared
-    // registry, so `SubInput` was referenced but never defined.
-    let router = RpcRouterBuilder::<()>::new()
-        .subscribe(__fnrpc_token_sub_struct)
-        .build();
-    let bindings = fnrpc::gen_ts_client::generate_ts_client(&router);
-
-    assert!(
-        bindings.contains("export type SubInput"),
-        "subscribe input type `SubInput` was not emitted in generated bindings:\n{bindings}"
-    );
-    assert!(
-        bindings.contains("sub_struct: { kind: \"subscribe\";"),
-        "subscribe procedure missing from Procedures:\n{bindings}"
-    );
-    assert!(
-        bindings.contains("input: SubInput;"),
-        "subscribe procedure does not reference its input type:\n{bindings}"
-    );
-}
 
 // ── route_raw: RpcOutput carries status + headers ──────
 
@@ -745,7 +683,7 @@ async fn test_route_bytes_stays_untouched() {
 // ── Typed RpcError ─────────────────────────────────────────────────────────
 
 #[derive(Debug, serde::Serialize, fnrpc::RpcError)]
-#[cfg_attr(feature = "contract-gen", derive(specta::Type))]
+#[derive(specta::Type)]
 #[rpc_error(code = "TITLE_ROLLED_BACK")]
 struct TypedError {
     title: &'static str,
