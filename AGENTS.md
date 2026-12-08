@@ -16,7 +16,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 
 - `fnrpc/mcp` feature: enables `specta-jsonschema` for tool inputSchema; off by default (schema = Null, zero cost). `#[rpc_query(description = "...", tool)]` — description is generic RPC metadata, tool is bool marker.
 - specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
-- Features: default = `ts-bindings` + `contract-gen` (specta type reflection + contract generation). `default-features = false` gives a runtime-only core with zero specta dependencies.
+- Features: default = `ts-bindings` + `fnrpc-server`. **Contract generation (契约生成) is opt-in** via `features = ["contract-gen"]` (specta type reflection + TS client generation); off by default so the core dependency tree stays free of specta crates. Enable it explicitly in crates that generate bindings (`gen-fnrpc` bins). `default-features = false` gives a runtime-only core.
 - Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
 - Tests:
   - `cargo test -p fnrpc` — core unit + integration tests (78 assertions)

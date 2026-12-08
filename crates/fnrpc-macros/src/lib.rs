@@ -298,7 +298,7 @@ pub fn rpc_bytes(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 /// Register a function as a raw handler returning [`RpcOutput`].
 ///
-/// Like [`rpc_bytes`], this bypasses JSON serialization and codegen (not
+/// Like [`rpc_bytes`], this bypasses JSON serialization and contract generation (not
 /// included in `bindings.ts`). The difference: the function returns
 /// [`RpcOutput`](fnrpc::output::RpcOutput), so it may set an explicit HTTP
 /// status code and/or response headers via [`RpcOutput::http`].
@@ -358,7 +358,7 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
 /// let router = fnrpc::router!();
 /// // With a context type:
 /// let router = fnrpc::router!(MyCtx);
-/// // With codegen/build-time plugins (each must implement Default):
+/// // With contract-gen / build-time plugins (each must implement Default):
 /// let router = fnrpc::router!(MyCtx,
 ///     contract_gen = MyContractGenPlugin,
 ///     plugin = MyBuildTimePlugin,
@@ -382,7 +382,7 @@ pub fn router(input: TokenStream) -> TokenStream {
 struct RouterInput {
     ctx: syn::Type,
     codecs: Vec<syn::Type>,
-    codegens: Vec<syn::Type>,
+    contract_gens: Vec<syn::Type>,
     plugins: Vec<syn::Type>,
 }
 
@@ -396,7 +396,7 @@ impl syn::parse::Parse for RouterInput {
         let mut out = Self {
             ctx,
             codecs: Vec::new(),
-            codegens: Vec::new(),
+            contract_gens: Vec::new(),
             plugins: Vec::new(),
         };
         while !input.is_empty() {
@@ -414,7 +414,7 @@ impl syn::parse::Parse for RouterInput {
                         "codec = ... is not supported with router!() inventory registration; build the router manually with RpcRouterBuilder::codec() and route_fn()",
                     ));
                 }
-                "contract_gen" | "codegen" => out.codegens.push(ty),
+                "contract_gen" => out.contract_gens.push(ty),
                 "plugin" => out.plugins.push(ty),
                 other => {
                     return Err(syn::Error::new_spanned(
@@ -434,13 +434,13 @@ impl RouterInput {
     fn expand(&self) -> proc_macro2::TokenStream {
         let ctx = &self.ctx;
         let codecs = &self.codecs;
-        let codegens = &self.codegens;
+        let contract_gens = &self.contract_gens;
         let plugins = &self.plugins;
         quote::quote! {
             {
                 let mut builder = fnrpc::router::RpcRouterBuilder::<#ctx>::new();
                 #(let builder = builder.codec(<#codecs as ::core::default::Default>::default());)*
-                #(let builder = builder.contract_gen(<#codegens as ::core::default::Default>::default());)*
+                #(let builder = builder.contract_gen(<#contract_gens as ::core::default::Default>::default());)*
                 #(let builder = builder.plugin(<#plugins as ::core::default::Default>::default());)*
                 builder.build_from_registry()
             }

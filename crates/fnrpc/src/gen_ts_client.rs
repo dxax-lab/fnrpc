@@ -101,7 +101,7 @@ pub fn resolve_ts_ref(data_type: &DataType, types: &specta::Types) -> String {
 /// It creates a temporary Types for the type, registers it,
 /// resolves the ts_ref, then merges into the shared types.
 ///
-/// For production codegen, prefer calling [`register_type`] + [`resolve_ts_ref`]
+/// For contract generation, prefer calling [`register_type`] + [`resolve_ts_ref`]
 /// separately with a shared Types to avoid cloning.
 pub fn type_ts<T: Type>() -> TsTypeInfo {
     let mut types = specta::Types::default();
@@ -110,7 +110,7 @@ pub fn type_ts<T: Type>() -> TsTypeInfo {
     TsTypeInfo { ts_ref }
 }
 
-/// fnrpc's codegen `Format`.
+/// fnrpc's contract generation `Format`.
 ///
 /// Delegates to [`specta_serde::PhasesFormat`] so serde attributes
 /// (`#[serde(rename = ...)]`, tagging, flattening, …) are applied to the
@@ -143,7 +143,7 @@ impl specta::Format for FnrpcFormat {
 }
 
 /// Build a [`specta_util::Remapper`] that rewrites BigInt-style primitives to
-/// TS `bigint`, mirroring fnrpc's pre-rc.26 codegen behaviour.
+/// TS `bigint`, mirroring fnrpc's pre-rc.26 contract generation behaviour.
 fn bigint_remapper() -> specta_util::Remapper {
     use specta::datatype::Primitive;
     let bigint =
@@ -193,7 +193,7 @@ pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> Str
                  with `#[specta(type = specta_typescript::Number)]` to accept precision loss. \
                  See https://docs.rs/specta-typescript/latest/specta_typescript/struct.Error.html#bigint-forbidden"
             );
-            panic!("fnrpc: TypeScript codegen aborted due to an unsupported type (see above)");
+            panic!("fnrpc: TypeScript contract generation aborted due to an unsupported type (see above)");
         }
     };
 

@@ -25,11 +25,12 @@ tracing = { version = "0.1", optional = true }
 [features]
 fnrpc-server = []
 mcp = ["dep:specta-jsonschema", "dep:specta", "dep:specta-serde"]
-default = ["ts-bindings", "contract-gen", "fnrpc-server"]
+default = ["ts-bindings", "fnrpc-server"]
 tracing = ["dep:tracing"]
 ts-bindings = []
-# specta type reflection + TS/Rust/JSON Schema contract generation.
-# Default on; disable with default-features = false for a runtime-only core.
+# Opt-in: specta type reflection + TS/Rust/JSON Schema contract generation.
+# Off by default so the core dependency tree stays free of specta crates.
+# Enable with `features = ["contract-gen"]` when generating bindings.
 contract-gen = ["dep:specta", "dep:specta-typescript", "dep:specta-serde", "dep:specta-util"]
 
 [dev-dependencies]

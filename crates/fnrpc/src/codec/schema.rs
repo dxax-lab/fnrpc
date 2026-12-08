@@ -73,7 +73,7 @@ pub fn decode_bigint_by_schema<T: Type + 'static>(input: Value) -> Value {
 /// The JSON on the wire is produced by **serde**, so reflecting over the raw
 /// view produces paths that do not exist in the payload (see the module docs).
 ///
-/// `PhasesFormat` is the same rewrite the codegen pipeline applies before
+/// `PhasesFormat` is the same rewrite the contract generation pipeline applies before
 /// exporting TypeScript, so walking its output yields paths whose names match
 /// the real JSON keys. `select_phase_datatype` then picks the direction we
 /// need: what the client *sent* follows the deserialize shape, what the server

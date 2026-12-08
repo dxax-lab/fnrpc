@@ -34,7 +34,7 @@ serde_json = "1"
 axum = "0.8.9"
 tower-http = { version = "0.6", features = ["cors"] }
 tokio-stream = "0.1"
-fnrpc = { path = "../../../crates/fnrpc", features = ["tracing"] }
+fnrpc = { path = "../../../crates/fnrpc", features = ["tracing", "contract-gen"] }
 fnrpc-axum = { path = "../../../crates/fnrpc-axum" }
 fnrpc-tauri = { path = "../../../crates/fnrpc-tauri" }
 futures = { version = "0.3", default-features = false, features = ["std"] }

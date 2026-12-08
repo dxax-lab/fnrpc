@@ -17,7 +17,7 @@ fnrpc now has three distinct extension points:
 | Extension point | Runs | Object-safe | Registered with |
 |---|---|---|---|
 | `CodecPlugin<Ctx>` | once per procedure, at `route_fn` (monomorphized) | no (`bind<H>` is generic) | `.codec(...)` |
-| `ContractGenPlugin` | once, on demand | yes | `.codegen(...)` |
+| `ContractGenPlugin` | once, on demand | yes | `.contract_gen(...)` |
 | `RpcPlugin<Ctx>` | once, before handlers | yes | `.plugin(...)` |
 
 `OrderablePlugin` (`name` / `before` / `after`) + `sort_plugins` mirror oRPC's
@@ -56,7 +56,7 @@ on the server. Codecs are **plugins** on both sides, passed explicitly to the
 transport. The default `BareCodecPlugin` is pure identity — the default client
 bundle contains no envelope logic at all (`serialize`/`deserialize` live only
 in `src/plugins/envelope-serializer.ts`, imported solely by
-`EnvelopeCodecPlugin`). Codegen does NOT emit a codec name — TS clients
+`EnvelopeCodecPlugin`). Contract generation does NOT emit a codec name — TS clients
 must explicitly pass their plugin, never auto-detect or derive it from a
 generated constant.
 
@@ -74,7 +74,7 @@ bare-JSON codec (`codec/json.rs`) and the codec infrastructure
 
 ## 2. Contract-gen plugin — generate clients/contracts in any language
 
-`crates/fnrpc/src/codegen.rs`:
+`crates/fnrpc/src/contract_gen.rs`:
 
 ```rust
 pub trait ContractGenPlugin: Send + Sync + 'static {
@@ -101,7 +101,7 @@ knowledge in core.
 ## 3. Build-time plugin — configuration transforms
 
 `crates/fnrpc/src/plugin.rs`. `RpcPlugin::init(&mut PluginContext)` may add
-codegen backends and middleware layers. Plugin-contributed middleware is
+contract generation backends and middleware layers. Plugin-contributed middleware is
 merged into the builder's normal LIFO layer list, so it behaves exactly like
 `.layer(...)` added at the same point.
 
@@ -111,8 +111,8 @@ merged into the builder's normal LIFO layer list, so it behaves exactly like
 let router = RpcRouterBuilder::<Ctx>::new()
     .codec(ProtobufCodec)                  // wire protocol (generic)
     .plugin(AuthPlugin)                    // build-time init
-    .codegen(TsContractGenPlugin)          // client languages
-    .codegen(RustContractGenPlugin)
+    .contract_gen(TsContractGenPlugin)          // client languages
+    .contract_gen(RustContractGenPlugin)
     .route_fn(get_user)
     .build();
 
@@ -214,7 +214,7 @@ abstraction as HTTP and no HTTP concepts leak in.
 ## Tests
 
 `cargo test -p fnrpc --test plugins` — 6 tests covering custom codec (unary +
-subscribe), multiple codegen backends, ordering, plugin-contributed middleware,
+subscribe), multiple contract generation backends, ordering, plugin-contributed middleware,
 and unified `CallResult` dispatch.
 Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`.
 
@@ -259,7 +259,7 @@ via `IntoRequest` impls (`Json<T>` → HTTP JSON, `Form<T>`, `MultipartFormData`
 request description (url/headers/method/extensions).
 
 `crates/fnrpc-client` (typed `call::<H, T>()`) proves fnrpc can do typed calls without
-codegen: a `#[rpc_query]` handler generates a zero-sized token struct named
+contract generation: a `#[rpc]` handler generates a zero-sized token struct named
 after the function, carrying `Input`/`Output`/`KEY`/`METHOD` via `RpcFn`.
 NOTE: this token approach was superseded by the same-named function PoC below
 (no token; the client depends on the server crate). `call::<H, T>(input)` uses that type information to serialize the
@@ -302,7 +302,7 @@ binds arguments into one `input` and delegates to the client crate.
 
 Design rules confirmed with the user:
 - The Rust client DEPENDS ON the server crate; the same function is imported
-  and switches behavior by feature. No codegen needed for Rust clients.
+  and switches behavior by feature. No contract generation needed for Rust clients.
 - Codec plugin (bare/envelope wire format) and transport plugin
   (HTTP/WS/Tauri) are SEPARATE concerns, both explicitly chosen by the client.
 - `__protocol` in TS bindings was WRONG and has been removed. Cross-language

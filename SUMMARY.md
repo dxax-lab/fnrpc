@@ -19,7 +19,7 @@
 | `codec/mod.rs` | `RpcStatusCodec`, `CodecPlugin<Ctx>` traits + default `JsonCodecPlugin` / `JsonCodec` |
 | `codec/json.rs` | Default bare-JSON codec (`bytes ↔ T`) |
 | `codec/schema.rs` | BigInt schema reflection shared by cross-language codec plugins |
-| `codegen.rs` | `ContractGenPlugin` trait, `TsContractGenPlugin`, `RustContractGenPlugin` |
+| `contract_gen.rs` | `ContractGenPlugin` trait, `TsContractGenPlugin`, `RustContractGenPlugin` |
 | `gen_ts_client.rs` | TypeScript contract generation |
 | `ws_protocol.rs` | `WsRequest`/`WsResponse` — transport-neutral WS messages |
 
@@ -67,7 +67,7 @@ Builder methods:
 - `builder.route_bytes(handler)` — register raw bytes handler
 - `builder.subscribe(handler)` — register subscribe handler
 - `builder.codec(plugin)` — select the wire codec plugin (default: `JsonCodecPlugin`)
-- `builder.codegen(plugin)` — register a `ContractGenPlugin` (several can coexist)
+- `builder.contract_gen(plugin)` — register a `ContractGenPlugin` (several can coexist)
 - `builder.layer(layer)` — add middleware layer
 - `builder.layer_fn(func)` — add closure-based middleware
 - `builder.register_type::<T>()` — export a type to `bindings.ts` without a procedure
@@ -171,7 +171,7 @@ Each plugin is its own crate so users depend only on what they need. Codec plugi
 |---|---|---|
 | `fnrpc-codec-envelope` | codec (server) | `{ json, meta }` envelope, schema-driven BigInt (opt-in legacy) |
 | `fnrpc-codec-envelope-client` | codec (client) | decode `{ json, meta }` on the Rust client side |
-| `fnrpc-codec-json-schema` | codec + contract-gen | Plain JSON, BigInt as strings; emits JSON Schema contract (`__jsonSchemas`) via `JsonSchemaContractGenPlugin` |
+| `fnrpc-codec-json-schema` | codec + contract-gen (opt-in) | Plain JSON, BigInt as strings; emits JSON Schema contract (`__jsonSchemas`) via `JsonSchemaContractGenPlugin` |
 | `fnrpc-codec-grpc` | codec | Protobuf + 5-byte gRPC framing; `GrpcRouterExt::route_grpc` with `prost::Message` bound |
 
 JavaScript/TS side: `BareCodecPlugin` (plain JSON), `EnvelopeCodecPlugin`, `createJsonSchemaCodecPlugin(__jsonSchemas)`.
@@ -205,6 +205,6 @@ cargo run -p benches --bin dhat_compare --features dhat-heap -- axum 1000
 | `cargo test -p fnrpc-axum` | 3 tests |
 | `cargo test -p fnrpc-ws` | 13 integration tests (unary/stream + client + bidi) |
 | `cargo test -p fnrpc-codec-envelope` | codec tests |
-| `cargo test -p fnrpc-codec-json-schema` | BigInt round-trip, JSON Schema generation, contract-gen |
+| `cargo test -p fnrpc-codec-json-schema` | BigInt round-trip, JSON Schema generation, contract-gen (opt-in) |
 | `cargo test -p fnrpc-codec-grpc` | framed protobuf round-trip |
 | `bun test packages/fnrpc-client/tests` | 21 TS client tests |

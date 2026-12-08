@@ -507,7 +507,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// exported to `bindings.ts`. Use this to export types the frontend needs
     /// but that no RPC function mentions — e.g. domain types returned by
     /// [`route_raw`](Self::route_raw) / [`route_bytes`](Self::route_bytes)
-    /// handlers (which bypass codegen), or shared types the client imports
+    /// handlers (which bypass contract generation), or shared types the client imports
     /// directly.
     ///
     /// The type's dependencies are registered recursively, as with procedure
@@ -611,6 +611,8 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             method: H::METHOD,
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
+            error_rust: std::any::type_name::<crate::error::RpcErr>(),
+            error_ts_ref: None,
         });
 
         // The codec plugin binds the concrete handler into an object-safe
@@ -729,7 +731,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// Unlike [`route_bytes`](Self::route_bytes), this handler may set an
     /// explicit HTTP status code and/or response headers via
     /// [`RpcOutput::http`](crate::output::RpcOutput::http). Raw handlers bypass
-    /// serde and codegen (not included in `bindings.ts`).
+    /// serde and contract generation (not included in `bindings.ts`).
     ///
     /// # Example
     ///
@@ -831,6 +833,8 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
             method: H::METHOD,
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
+            error_rust: std::any::type_name::<crate::error::RpcErr>(),
+            error_ts_ref: None,
         });
         // The same codec plugin that owns unary wire format also binds
         // subscriptions, so a custom protocol covers every procedure kind.

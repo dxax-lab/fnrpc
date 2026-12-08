@@ -10,7 +10,7 @@ how raw handlers evolve without breaking the framework-agnostic router.
   code, no response headers** in the handler's expressive range.
 - `route_bytes` handlers are NOT registered into `router.procedures()`, so
   they never appear in `bindings.ts` / `__procedureMeta` and cannot be called
-  via the typed `createClient`. (By design: raw handler bypasses serde + codegen.)
+  via the typed `createClient`. (By design: raw handler bypasses serde + contract generation.)
 - Both transports assemble the HTTP response from `dispatch`'s
   `Result<(Cow<[u8]>, bool), RpcErr>`:
   - success → always `200 OK`; `content-type: application/json` only when
@@ -112,8 +112,8 @@ breaking change for existing raw handlers.
   in this workspace (`Cargo.lock`).
 - `RawRpcFn` return type: `Result<Cow<'static, [u8]>, RpcErr>` (unchanged).
 - `RpcOutputFn` return type: `Result<RpcOutput, RpcErr>` (new, experimental).
-- `route_bytes` is not pushed into `router.procedures()` (no codegen entry);
-  `route_raw` is likewise not in codegen.
+- `route_bytes` is not pushed into `router.procedures()` (no contract generation entry);
+  `route_raw` is likewise not in contract generation.
 - axum body: `axum::body::Body`; xitca body: `xitca_web::body::ResponseBody`.
 
 ## Status

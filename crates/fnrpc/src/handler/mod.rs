@@ -69,7 +69,7 @@ pub trait RpcFn<Ctx>: Send + Sync {
 /// A raw RPC function that operates directly on byte buffers.
 ///
 /// Unlike [`RpcFn`], this trait bypasses serde serialization entirely.
-/// Raw handlers are not included in codegen.
+/// Raw handlers are not included in contract generation.
 pub trait RawRpcFn<Ctx>: Send + Sync {
     const KEY: &'static str;
     fn exec<'a>(

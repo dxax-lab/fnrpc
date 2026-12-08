@@ -65,7 +65,7 @@ With compile-time (inventory) registration, declare the context once and use the
 ```rust
 fnrpc::define_ctx!(Ctx);
 
-// Codegen plugins can be attached directly in the macro:
+// Contract generation plugins can be attached directly in the macro:
 let router = fnrpc::router!(Ctx, contract_gen = fnrpc::TsContractGenPlugin);
 ```
 

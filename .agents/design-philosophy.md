@@ -25,7 +25,7 @@ services, managing lifetimes, and composing a dependency graph.
 
 ### 2. TanStack (Start / Query / Router) — typed client state
 - **Philosophy**: headless, framework-agnostic core with adapters; types
-  flow from server to client via codegen; client owns caching/state.
+  flow from server to client via contract generation; client owns caching/state.
 - **Notable**: TanStack Start Server Functions; Query's cache keys and
   typed query options; no single monolithic runtime.
 - **Relevance**: fnrpc's TanStack Query integration and "no .query/.mutate

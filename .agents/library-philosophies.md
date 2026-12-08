@@ -19,7 +19,7 @@ expressions of that worldview (file-system routes, server functions).
 Core: a library owns **one concern** (state, data, routing) and stays
 ignorant of UI, transport, and framework. Adapters connect it to the world.
 - Library relationship: you **compose** it with your choices.
-- Strength: portable, no framework tax, types flow through codegen.
+- Strength: portable, no framework tax, types flow through contract generation.
 - Cost: more assembly; you decide the pieces.
 
 ### 3. Effect — "everything is a typed value"
