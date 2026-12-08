@@ -87,6 +87,25 @@ This is more machinery than fnrpc needs: fnrpc's payload is a single opaque
 byte blob, not a nested object tree with several binary leaves. The relevant
 idea is simply "JSON header frame + separate binary frame for payload" (or,
 since both ends are Rust, just postcard-encode the whole frame).
+
+### socketioxide (Rust socket.io server, cloned at `/home/aa/repos/lib_ls/learn_ls/socketioxide`)
+
+The Rust implementation makes the parser a **pluggable trait**:
+`socketioxide_core::parser::Parse` with `encode(packet) -> Value`,
+`decode_str`, `decode_bin`, `encode_value`, `decode_value`. Default
+`CommonParser` implements the standard JSON + attachments protocol. The
+optional `msgpack` feature enables `MsgPackParser`, which msgpack-encodes the
+**whole packet into one binary frame**; `decode_str` simply returns
+`UnexpectedStringPacket` — once msgpack is selected, every frame is binary,
+there is no mixed string/binary mode. Both peers select the same parser via
+feature flags.
+
+This is the mature version of the design fnrpc needs for its Rust-client
+binary-codec scenario: a frame-codec abstraction where JSON is one impl and
+postcard/msgpack is another, selected by both ends. fnrpc already has a
+frame type (`WsRequest`/`WsResponse`, serde-derived) and a codec negotiation
+field (`Hello.codec`); what is missing is the frame-codec abstraction itself
+and routing incoming bytes to `decode_str` vs `decode_bin`.
 | TLS | via `Socket` layer | built-in rustls + custom CA + platform verifier | `tls` feature + `connect_wss` (platform roots) |
 | Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` enforced on recv |
 
