@@ -844,3 +844,26 @@ fn user_error_code_enum_into_rpc_status() {
     let err = RpcErr::new(MyCode::Missing, "missing");
     assert_eq!(err.code, RpcStatusCode::NotFound);
 }
+
+// ── unified #[rpc]: return type decides unary vs stream ──────────────────
+
+#[fnrpc::rpc(description = "unary via unified macro")]
+async fn unified_unary(input: u32) -> u32 { input + 1 }
+
+#[fnrpc::rpc(description = "stream via unified macro")]
+fn unified_stream(input: u32) -> impl futures::Stream<Item = u32> {
+    futures::stream::once(async move { input })
+}
+
+#[test]
+fn unified_rpc_macro_detects_stream_from_return_type() {
+    let router = fnrpc::router::RpcRouterBuilder::<()>::new()
+        .route_fn(__fnrpc_token_unified_unary)
+        .subscribe(__fnrpc_token_unified_stream)
+        .build();
+    let kinds: Vec<_> = router.procedures().iter()
+        .filter(|p| p.key == "unified_unary" || p.key == "unified_stream")
+        .map(|p| (p.key, p.kind)).collect();
+    assert!(kinds.contains(&("unified_unary", "rpc")));
+    assert!(kinds.contains(&("unified_stream", "subscribe")));
+}

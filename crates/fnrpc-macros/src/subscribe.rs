@@ -26,6 +26,10 @@ impl Parse for RpcSubscribeAttr {
                     method = Some(val);
                 } else if ident == "path" || ident == "key" {
                     key = Some(val);
+                } else if ident == "description" || ident == "tool" {
+                    // Accepted for unified #[rpc] compatibility; streams are
+                    // never exposed as tools, so these are ignored.
+                    let _ = val;
                 } else {
                     return Err(syn::Error::new_spanned(ident, "expected method or path"));
                 }
@@ -46,6 +50,42 @@ impl Parse for RpcSubscribeAttr {
         }
 
         Ok(RpcSubscribeAttr { method, key })
+    }
+}
+
+/// Whether a return type contains `Stream<Item = T>` (impl Trait, dyn, or nested).
+/// Used by the unified `#[rpc]` macro to dispatch unary vs stream procedures.
+pub(crate) fn is_stream_return(return_type: &ReturnType) -> bool {
+    fn find<'a>(ty: &'a Type) -> bool {
+        match ty {
+            Type::ImplTrait(it) => it.bounds.iter().any(|b| match b {
+                syn::TypeParamBound::Trait(tb) => has_item(tb),
+                _ => false,
+            }),
+            Type::Path(TypePath { path, .. }) => path.segments.iter().any(|seg| {
+                if let PathArguments::AngleBracketed(a) = &seg.arguments {
+                    a.args.iter().any(|arg| match arg {
+                        GenericArgument::Type(t) => find(t),
+                        _ => false,
+                    })
+                } else { false }
+            }),
+            Type::TraitObject(to) => to.bounds.iter().any(|b| match b {
+                syn::TypeParamBound::Trait(tb) => has_item(tb),
+                _ => false,
+            }),
+            _ => false,
+        }
+    }
+    fn has_item(tb: &syn::TraitBound) -> bool {
+        tb.path.segments.last().map(|seg| {
+            seg.ident == "Stream" && matches!(&seg.arguments, PathArguments::AngleBracketed(a)
+                if a.args.iter().any(|arg| matches!(arg, GenericArgument::AssocType(x) if x.ident == "Item")))
+        }).unwrap_or(false)
+    }
+    match return_type {
+        ReturnType::Type(_, ty) => find(ty),
+        ReturnType::Default => false,
     }
 }
 
@@ -206,6 +246,13 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         })
         .collect();
     let call = quote! { #impl_fn_name(#(#call_args),*) };
+    // async fn -> impl Stream: the call yields a Future<Output = Stream>.
+    // Flatten it into a single Stream via `once(fut).flatten()`.
+    let call = if input_fn.sig.asyncness.is_some() {
+        quote! { ::futures::stream::once(#call).flatten() }
+    } else {
+        call
+    };
     let call = if input_params.len() > 1 {
         let destructure: Vec<_> = (0..input_params.len())
             .map(|i| {

@@ -143,7 +143,32 @@ use proc_macro::TokenStream;
 /// Use `#[rpc(method = "get")]` for GET semantics.
 #[proc_macro_attribute]
 pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl("rpc", attr, item)
+    // One macro, two code-generation paths: the return type decides.
+    // `Stream<Item = T>` in the return type means a stream procedure — Rust's
+    // `RpcFn::Output: Serialize` makes "stream but unary" impossible, so this
+    // is unambiguous (same approach as oRPC/Effect RPC).
+    let item2 = proc_macro2::TokenStream::from(item.clone());
+    let is_stream = match syn::parse2::<syn::ItemFn>(item2.clone()) {
+        Ok(f) => subscribe::is_stream_return(&f.sig.output),
+        Err(_) => false,
+    };
+    if is_stream {
+        // async fn -> impl Stream would yield Future<Output = Stream>; the
+        // subscribe trait expects a plain Stream. Give a clear diagnostic.
+        let is_async = syn::parse2::<syn::ItemFn>(item2.clone())
+            .map(|f| f.sig.asyncness.is_some())
+            .unwrap_or(false);
+        if is_async {
+            return quote::quote! {
+                compile_error!(
+                    "#[rpc] stream procedures must be sync `fn -> impl Stream<Item = T>`;                      use a plain fn and build the stream in its body"
+                );
+            }.into();
+        }
+        subscribe::rpc_subscribe_impl(attr, item2.into())
+    } else {
+        func::rpc_fn_impl("rpc", attr, item)
+    }
 }
 
 #[proc_macro_attribute]
@@ -171,7 +196,10 @@ pub fn rpc_mutate(attr: TokenStream, item: TokenStream) -> TokenStream {
     func::rpc_fn_impl("rpc", attr, item)
 }
 
-/// Register a **sync** function returning a `Stream` as a subscribe RPC.
+/// Register a sync function returning a `Stream` as a subscribe RPC.
+///
+/// Deprecated alias: `#[rpc]` detects `impl Stream<Item = T>` in the return
+/// type and dispatches to the same code path.
 ///
 /// The function must be `fn` (not `async fn`) and may return any type that
 /// implements [`futures::Stream`] — most commonly written as

@@ -48,7 +48,9 @@ fnrpc is inspired by **Next.js Server Functions** and **TanStack Start Server Fu
 `#[rpc]` is the unified unary procedure macro (default HTTP POST). Query vs
 mutation is a client-side choice (TanStack hooks); there is no `KIND =
 "query"/"mutate"` split. `#[rpc_query]` / `#[rpc_mutate]` remain as identical
-aliases. Streams use `#[rpc_subscribe]`. `#[rpc(method = "get")]` opts into GET.
+aliases. `#[rpc]` also handles streams: a sync fn returning `impl Stream<Item = T>` is
+registered as a subscribe. Streams use kind `"subscribe"`. `#[rpc(method = "get")]`
+opts into GET. `#[rpc_query]`/`#[rpc_mutate]`/`#[rpc_subscribe]` are aliases.
 
 Key differences from tRPC:
 - No central router/procedure registry — each function is independently importable and callable
