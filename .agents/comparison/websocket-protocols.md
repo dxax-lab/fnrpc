@@ -339,3 +339,30 @@ signed asset URL (`ASSET_ROUTE_PREFIX = "/api/assets"` in
 HTTP — `assetFileResponse` / `assetResponseHeaders` in `http.ts` set
 `Content-Type` and `Content-Disposition`. Uploads and downloads are symmetric:
 RPC = control plane (sign URLs, metadata), HTTP = data plane (bytes).
+
+## Effect MCP is built on Effect RPC
+
+Effect's MCP implementation (`packages/effect/src/ai/McpClient.ts`,
+`McpServer.ts`, `McpProtocol.ts`) is a large real-world validation of the
+orthogonal RPC design:
+
+- Each MCP protocol version defines its message set as **RpcGroups**:
+  `McpSchema.ClientRpcs`, `ClientNotificationRpcs`, `ServerRequestRpcs`,
+  `ServerNotificationRpcs` (see `internal/mcpProtocol/v2026_07_28.ts:747`).
+- The server runs them with `RpcServer.make(clientRpcs, ...)` (`McpServer.ts:2584`);
+  reverse-direction calls use `RpcClient.makeNoSerialization(...)` (`:1199`).
+- Serialization is a custom `RpcSerialization` service derived from
+  `RpcSerialization.jsonRpc({ controlMessages: false })`
+  (`mcpJsonRpcSerialization`, `McpServer.ts:3232`) — the same pluggable
+  serialization used by plain Effect RPC.
+- Transport is independent: `stdio`, `http`, and `custom` layers
+  (`McpClient.ts:958` `Transport` interface; `McpServer.ts` layerHttp/layerStdio).
+- Client `callTool` returns tool-reported errors as **results**; with a schema
+  they become a typed `ToolError` reason preserving the original result — same
+  "typed error as data" idea as fnrpc's `RpcError`.
+
+So MCP — a protocol with multiple versions, bidirectional requests,
+notifications, and several transports — is expressed entirely as RPC groups +
+serialization + transport. fnrpc's `RpcFn` + `CodecPlugin` (payload codec) +
+transport adapter + typed error envelope is the Rust counterpart of this
+architecture.
