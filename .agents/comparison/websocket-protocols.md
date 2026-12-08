@@ -65,8 +65,11 @@ Effect RPC (TS) deliberately keeps durability out of the transport. When a
 TS user needs "continue after reconnect", the standard answer is layered:
 
 1. **RPC transport**: `retryTransientErrors` + `retryPolicy` reconnect the
-   socket. In-flight calls fail with `SocketReadError`; only *new* calls
-   succeed. There is no stream resume at this layer.
+   socket. Crucially the retry only applies to `SocketOpenError` (failure to
+   open a connection), not to a call that was already executing. When the
+   socket dies, in-flight calls fail via `broadcastError` / `SocketReadError`;
+   only *new* calls succeed. There is no stream resume at this layer — this
+   is connection retry, not durable execution.
 2. **`@effect/cluster` `MessageStorage`**: requests and replies are persisted
    behind a pluggable backend (primary-key dedup, duplicate-result detection,
    `unprocessedMessages` query). A redelivered request is recognised and its
@@ -76,7 +79,11 @@ TS user needs "continue after reconnect", the standard answer is layered:
 
 So Effect's philosophy is: **RPC is a transport; durability belongs to the
 application/cluster layer**. It does not put session/cursor state in the
-protocol.
+protocol. `packages/effect/src/cluster/` is built *on top of* the RPC layer
+(`Entity.ts`, `Runners.ts`, `Sharding.ts` import `rpc/RpcClient`/`RpcServer`):
+cluster uses RPC for runner-to-runner communication, while `MessageStorage`
+and `ClusterWorkflowEngine` implement persistence and "resume" as persisted
+cluster entity messages. That is where the durable-execution logic lives.
 
 id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
