@@ -10,6 +10,7 @@
   - `cargo test -p fnrpc-web --features file` — +2 static file tests
   - `cargo test -p fnrpc-xitca` — 2 integration tests
   - `cargo test -p fnrpc-axum` — 3 integration tests
+  - `cargo test -p fnrpc-mcp` — MCP stdio + HTTP e2e
   - `cargo test -p fnrpc-runtime` — e2e WS via runtime Server
   - `cargo test -p fnrpc-ws` — 13 integration tests (unary/stream + client + bidi)
   - `cargo test -p fnrpc-codec-envelope` / `fnrpc-codec-json-schema` / `fnrpc-codec-grpc` — plugin tests

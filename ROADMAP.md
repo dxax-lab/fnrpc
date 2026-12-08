@@ -21,6 +21,7 @@
 - [x] **文档** — `SUMMARY.md` 更新，API 文档完善
 - [x] **类型化 per-procedure 错误** — `RpcError` trait + `#[derive(RpcError)]`，`Result<T,E>` 的 E 序列化进 RpcErr.data，contract-gen 输出 `error: E`
 - [x] **fnrpc-runtime 基础** — Server::serve_ws + ConnHandle（per-connection 身份，wire 帧 deferred）；core 的 BorrowState 已覆盖 typed state extraction，无需额外装配抽象
+- [x] **fnrpc-mcp 最小可用** — JSON-RPC 2.0 + stdio/HTTP + tools；server-initiated (sampling/roots/elicitation)、resources/prompts、stateless 2026-07-28 留待后续
 - [ ] **gRPC trailers 适配** — `RpcErr.code` → `grpc-status` header/trailer（transport 层）
 - [x] **xitca WS 适配** — `XitcaWsIo` + `serve_ws` 桥接回调模型，端到端测试通过
 - [x] **WS 控制帧** — ack 背压、ping/pong + 超时、interrupt、eof 半关闭、hello 协商、双向流、Rust 客户端 + retry/heartbeat

@@ -1,0 +1,27 @@
+[package]
+name = "fnrpc-mcp"
+version = "0.4.6"
+edition = "2024"
+description = "MCP server (stdio + Streamable HTTP) built on fnrpc"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = ["stdio", "http"]
+stdio = []
+http = ["dep:axum"]
+
+[[bin]]
+name = "mcp_stdio"
+path = "examples/mcp_stdio.rs"
+
+[dependencies]
+fnrpc.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+schemars = "1"
+tokio = { version = "1", features = ["rt", "io-util", "io-std", "sync", "macros"] }
+axum = { version = "0.8", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
