@@ -108,6 +108,6 @@ impl<Ctx: Send + Sync + 'static> GrpcRouterExt<Ctx> for RpcRouterBuilder<Ctx, Gr
         H::Output: Message + Serialize,
     {
         let bound: Box<dyn HandlerFn<Ctx>> = Box::new(GrpcHandler::<Ctx, H>(handler, PhantomData));
-        self.register_bound_handler(H::KEY, H::KIND, H::METHOD, bound);
+        self.register_bound_handler(H::KEY, H::METHOD, bound);
     }
 }

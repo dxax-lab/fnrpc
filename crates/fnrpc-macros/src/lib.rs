@@ -17,7 +17,7 @@ use proc_macro::TokenStream;
 /// Register an async function as a query RPC.
 ///
 /// The function becomes a `RpcFn<Ctx>`- and `TypedHandler<Ctx>`-implementing
-/// struct with [`KIND = "query"`](fnrpc::handler::RpcFn::KIND).
+/// struct with `METHOD = "GET"`.
 ///
 /// # Attribute arguments
 ///
@@ -125,7 +125,6 @@ use proc_macro::TokenStream;
 ///     type Input = ();
 ///     type Output = &'static str;
 ///     const NAME: &'static str = "health_check";
-///     const KIND: &'static str = "query";
 ///     fn exec(_ctx: &T, _input: ()) -> Result<Self::Output, RpcErr> {
 ///         Ok("ok")
 ///     }
@@ -155,19 +154,18 @@ pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
     if is_stream {
         subscribe::rpc_subscribe_impl(attr, item2.into())
     } else {
-        func::rpc_fn_impl("rpc", attr, item)
+        func::rpc_fn_impl(attr, item)
     }
 }
 
 #[proc_macro_attribute]
 pub fn rpc_query(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl("rpc", attr, item)
+    func::rpc_fn_impl(attr, item)
 }
 
 /// Register an async function as a mutate RPC.
 ///
 /// Same semantics as [`rpc_query`], but:
-/// - [`KIND`](fnrpc::handler::RpcFn::KIND) = `"mutate"`.
 /// - Default HTTP method: `"post"`.
 ///
 /// # Attribute arguments
@@ -181,7 +179,7 @@ pub fn rpc_query(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// See [`rpc_query`] for examples — all apply identically.
 #[proc_macro_attribute]
 pub fn rpc_mutate(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl("rpc", attr, item)
+    func::rpc_fn_impl(attr, item)
 }
 
 /// Register a sync function returning a `Stream` as a subscribe RPC.

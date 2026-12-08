@@ -47,7 +47,6 @@ impl<T: 'static> RpcType for T {}
 ///
 /// # Defaults
 ///
-/// - [`KIND`](Self::KIND) = `"rpc"` (streams use `"subscribe"`)
 /// - [`METHOD`](Self::METHOD) = `"POST"`
 ///
 /// There is no query/mutate split — one procedure is one thing. Override
@@ -58,8 +57,6 @@ pub trait RpcFn<Ctx>: Send + Sync {
     const KEY: &'static str;
     /// HTTP method: "POST" (default, input from body) or "GET" (query string).
     const METHOD: &'static str = "POST";
-    /// `"rpc"` for unary procedures, `"subscribe"` for streams.
-    const KIND: &'static str = "rpc";
 
     fn exec(
         ctx: &Ctx,

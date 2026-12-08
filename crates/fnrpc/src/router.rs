@@ -424,20 +424,20 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     ) {
         self.procedures.push(ProcedureMeta {
             key: H::KEY,
-            kind: H::KIND,
+            kind: "rpc",
             method: H::METHOD,
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
             error_rust: std::any::type_name::<E>(),
         });
         let codec_handler = self.codec.bind(handler);
-        self.register_bound_handler(H::KEY, H::KIND, H::METHOD, codec_handler);
+        self.register_bound_handler(H::KEY, H::METHOD, codec_handler);
     }
 
     pub fn register_fn_in_place<H: RpcFn<Ctx> + 'static>(&mut self, handler: H) {
         self.procedures.push(ProcedureMeta {
             key: H::KEY,
-            kind: H::KIND,
+            kind: "rpc",
             method: H::METHOD,
             input_rust: std::any::type_name::<H::Input>(),
             output_rust: std::any::type_name::<H::Output>(),
@@ -448,7 +448,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
         // HandlerFn once, here — while H's Input/Output types are still known.
         // Request-time dispatch stays inside that monomorphized codec.
         let codec_handler = self.codec.bind(handler);
-        self.register_bound_handler(H::KEY, H::KIND, H::METHOD, codec_handler);
+        self.register_bound_handler(H::KEY, H::METHOD, codec_handler);
     }
 
     /// Insert an already-codec-bound handler. Codec plugins with extra trait
@@ -457,7 +457,6 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     pub fn register_bound_handler(
         &mut self,
         key: &'static str,
-        _kind: &'static str,
         _method: &'static str,
         codec_handler: Box<dyn HandlerFn<Ctx>>,
     ) {

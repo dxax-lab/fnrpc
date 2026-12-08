@@ -76,8 +76,8 @@ Builder methods:
 
 | Macro | Kind | Generated struct implements |
 |---|---|---|
-| `#[rpc_query]` | query (GET) | `RpcFn<Ctx>` with `KIND = "query"`, `METHOD = "GET"` |
-| `#[rpc_mutate]` | mutate (POST) | `RpcFn<Ctx>` with `KIND = "mutate"`, `METHOD = "POST"` |
+| `#[rpc_query]` | legacy alias | `RpcFn<Ctx>`, `METHOD = "GET"` (explicit) |
+| `#[rpc_mutate]` | legacy alias | `RpcFn<Ctx>`, `METHOD = "POST"` (default) |
 | `#[rpc_subscribe]` | subscribe | `RpcSubscribe<Ctx>` |
 | `#[rpc_bytes]` | raw bytes | `RawRpcFn<Ctx>` |
 

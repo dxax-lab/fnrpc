@@ -119,7 +119,7 @@ fn is_rpc_err_type(arg: &syn::GenericArgument) -> bool {
     false
 }
 
-pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
+pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let input_fn = parse_macro_input!(item as ItemFn);
     let fn_name = &input_fn.sig.ident;
     let fn_vis = &input_fn.vis;
@@ -141,7 +141,6 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     } else {
         quote! { false }
     };
-    let _ = kind; // all unary procedures share the same kind ("rpc")
     let method_str = rpc_attr.method.unwrap_or_else(|| "post".to_string());
     let path_str = rpc_attr.path.unwrap_or_else(|| fn_name.to_string());
 
@@ -404,7 +403,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         const #reg_ident: fnrpc::registry::RpcRegistration =
             fnrpc::registry::RpcRegistration::new(
                 #path_val,
-                #kind,
+                "rpc",
                 #method_upper,
                 ::std::stringify!(#input_ty),
                 ::std::stringify!(#output_ty),
@@ -522,7 +521,6 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 type Input = #input_ty;
                 type Output = #output_ty;
                 const KEY: &'static str = #path_val;
-                const KIND: &'static str = "rpc";
                 const METHOD: &'static str = #method_upper;
 
                 fn exec(
@@ -551,7 +549,6 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 type Input = #input_ty;
                 type Output = #output_ty;
                 const KEY: &'static str = #path_val;
-                const KIND: &'static str = "rpc";
                 const METHOD: &'static str = #method_upper;
 
                 fn exec(
@@ -577,7 +574,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
             const #reg_ident: fnrpc::registry::RpcRegistration =
                 fnrpc::registry::RpcRegistration::new(
                     #path_val,
-                    #kind,
+                    "rpc",
                     #method_upper,
                     ::std::stringify!(#input_ty),
                     ::std::stringify!(#output_ty),
