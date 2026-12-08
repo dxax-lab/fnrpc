@@ -38,35 +38,37 @@ The ADR's own re-evaluation trigger — "fnrpc gains Rust typed client + bidi
 transport, and can accept external crate types" — is now met for the first two
 conditions (specta optionality affects the third).
 
-## Important nuance: t3code WS is RPC, aacode WS is ACP
+## Correction: aacode's client↔server WS is already RPC-shaped, not ACP-shaped
 
-Verified in source:
+I previously wrote that aacode's WS carries ACP session semantics and cannot
+be mapped to fnrpc procedures. That was wrong. Verified in source:
 
-- **t3code** WS is pure RPC. `packages/contracts/src/rpc.ts` defines every
-  method with `Rpc.make(method, {payload, success, error})` and groups them in
-  `WsRpcGroup`; the server dispatches through
-  `RpcServer.make(ServerWsRpcGroup, ...)` with
-  `{ [WS_METHODS.xxx]: (input) => ... }` handlers, wrapped by
-  `RpcScopeAuthorization` / `RpcInstrumentation` middleware. Semantics are
-  procedure-call + subscribe — the same model as fnrpc.
-- **aacode** WS carries ACP session semantics: `ClientMethod::ElicitationDecide`,
-  `PermissionDecide`, `ThreadEvent::PermissionRequested`, etc.
-  (`packages/contracts/src/lib.rs`, `packages/apps/cli/src/remote.rs`).
-  It is a bidirectional session protocol with a tagged enum, not a procedure
-  registry.
+- The client connects to the **server**, not to an agent. The server owns the
+  environment/projects/sessions and spawns/discovers ACP agents
+  (`architecture-boundaries.md`). ACP session semantics live on the
+  server↔agent side; they should not define the client↔server protocol.
+- `packages/contracts/src/lib.rs` `ClientMethod` is already a procedure enum:
+  wire form `{"method":"...","payload":{...}}` (v5 note: "request payload
+  structured"). It contains SubscribeShell/SubscribeThread/SettingsGet/
+  ProjectAdd/Prompt/Cancel/... — procedure calls plus subscriptions.
+- `SubscribeShell` / `SubscribeThread` already implement the t3code pattern:
+  cursor (`after_sequence`), snapshot, replay-or-`snapshot-required`. The
+  comments explicitly say "aligned with t3code subscribeShell/subscribeThread".
+- ACP domain types (`PermissionPrompt`, `ElicitationPrompt`) appear only as
+  **payload fields** inside procedures/events — exactly like t3code uses
+  `Schema` types as payloads. That is not "ACP semantics leaking into the
+  transport"; it is normal typed payloads.
 
-So "fnrpc covers t3code's needs ⇒ covers aacode's target needs" holds for the
-**transport/RPC capabilities** (unary, stream, ack, heartbeat, reconnect,
-middleware, auth, file transfer). It does **not** mean aacode can mechanically
-replace its ACP message enum with fnrpc procedures — the ACP session state
-machine (session/elicitation/permission turns) would need to be re-expressed
-as procedures + streams. That is the real migration design question.
+So the architecture is: client↔server = RPC (procedure + subscribe),
+server↔agent = ACP. That is precisely the shape fnrpc supports. The previous
+claim that migration would need a "re-modelling exercise from ACP session
+state machine to procedures" was incorrect — the modelling is already done.
 
 ## What still stands
 
-- aacode's WS protocol carries ACP semantics (session/elicitation/permission),
-  not fnrpc's procedure-call semantics; migration is not automatic — it is a
-  re-modelling exercise, not a transport swap.
+- aacode's `ClientMethod` is hand-written rather than generated from a schema;
+  fnrpc would require registering each as a `#[rpc_*]` function. This is a
+  mechanical port of ~50 methods, not a semantic redesign.
 - External ACP types still need serde support (but not specta if TS bindings off).
 - The decision to use axum Router for HTTP structure remains sound regardless.
 
