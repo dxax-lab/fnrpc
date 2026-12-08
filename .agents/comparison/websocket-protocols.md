@@ -88,6 +88,36 @@ implementation). Cross-connection resume would require a shared session
 store — i.e. adopting the id_effect_rpc model. Given Effect TS users solve
 this at the app layer, it is reasonable to leave it there too.
 
+### The local answer: aa-workflow
+
+There is already a Rust durable-execution engine at
+`/home/aa/repos/lib_ls/aa-workflow` (Rust counterpart to TanStack Workflow /
+Effect's `ClusterWorkflowEngine`):
+
+- Code is the DAG: `ctx.step(id, f)` is the only checkpointed side effect;
+  the engine replays the handler from the start on each drive, short-circuiting
+  successful steps by `step_id`.
+- `RunStore` is the persistence contract: `append_event(run_id,
+  expected_next_index, event)` with optimistic concurrency, `get_events`,
+  `subscribe` (replay from an index + live tail), and buffered signals.
+  Postgres and in-memory stores exist.
+- Reusing `run_id` in `RunWorkflowOptions` means resume.
+
+This maps almost directly onto fnrpc's WS resume:
+
+| fnrpc WS | aa-workflow |
+|---|---|
+| `Hello.session` | `run_id` |
+| chunk `seq` / cursor | event log index |
+| `Resume{session, [(id, cursor)]}` | `RunStore::subscribe(run_id)` + `expected_next_index` |
+| in-memory chunk buffer | `RunStore` (Postgres) |
+
+So the right architecture is: **fnrpc WS stays a transport with cursor-based
+resume, and aa-workflow is the durable session store underneath it**. No need
+to build a bespoke session store into fnrpc — the replay engine already exists
+locally. This also matches Effect's layering (transport vs durability), except
+the durable layer is a Rust crate we already own rather than a TS cluster.
+
 ## Gaps worth closing (in rough priority order)
 
 1. Cross-connection session store for resume (only id_effect_rpc has it;
