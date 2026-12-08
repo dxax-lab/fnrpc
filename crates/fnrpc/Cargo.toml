@@ -19,10 +19,12 @@ specta = { workspace = true, optional = true }
 specta-typescript = { workspace = true, optional = true }
 specta-serde = { workspace = true, optional = true }
 specta-util = { workspace = true, optional = true }
+specta-jsonschema = { workspace = true, optional = true }
 tracing = { version = "0.1", optional = true }
 
 [features]
 fnrpc-server = []
+mcp = ["dep:specta-jsonschema", "dep:specta", "dep:specta-serde"]
 default = ["ts-bindings", "contract-gen", "fnrpc-server"]
 tracing = ["dep:tracing"]
 ts-bindings = []

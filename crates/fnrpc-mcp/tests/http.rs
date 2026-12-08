@@ -6,12 +6,12 @@ use serde_json::json;
 #[derive(Clone)]
 struct AppState;
 
-#[derive(Deserialize, schemars::JsonSchema)]
+#[derive(Deserialize, specta::Type)]
 struct EchoInput {
     text: String,
 }
 
-#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
+#[derive(Debug, serde::Serialize, specta::Type, fnrpc::RpcError)]
 struct EchoErr {
     msg: String,
 }
@@ -21,21 +21,19 @@ impl std::fmt::Display for EchoErr {
     }
 }
 
-async fn echo(
-    _s: &AppState,
-    _c: fnrpc_mcp::context::McpRequestContext,
-    input: EchoInput,
-) -> Result<String, EchoErr> {
+#[fnrpc::rpc_query(tool, description = "Echo text")]
+async fn echo(_s: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     Ok(input.text)
 }
 
 #[tokio::test]
 async fn http_handshake_and_tools_call() {
-    let app = fnrpc_mcp::Server::new(AppState)
-        .tool("echo", "Echo", |s, c, i| {
-            Box::pin(echo(s, c, i)) as fnrpc_mcp::tool::BoxFuture<'_, Result<String, EchoErr>>
-        })
-        .into_router();
+    let router = std::sync::Arc::new(
+        fnrpc::router::RpcRouterBuilder::<AppState>::new()
+            .route_fn(__fnrpc_token_echo)
+            .build(),
+    );
+    let app = fnrpc_mcp::Server::from_router(AppState, router).into_router();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

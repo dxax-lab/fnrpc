@@ -1,15 +1,8 @@
 //! Builder with axum-like ergonomics.
 
-use schemars::JsonSchema;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 use std::sync::Arc;
 
-use crate::context::McpRequestContext;
 use crate::dispatch::McpServer;
-use crate::tool::RegisteredTool;
-use fnrpc::error::RpcError;
 
 /// Public server builder. `Ctx` is the application state, extracted by tool
 /// handlers via `BorrowState`/`StateRef` (fNRPC core, no DI mechanism here).
@@ -24,60 +17,26 @@ impl<Ctx: Send + Sync + Clone + 'static> Server<Ctx> {
         }
     }
 
-    /// Register a typed tool. `input_schema` comes from `schemars::JsonSchema`.
-    pub fn tool<I, O, E, F>(mut self, name: &str, description: &str, f: F) -> Self
-    where
-        I: DeserializeOwned + JsonSchema + Send + 'static,
-        O: Serialize + Send + 'static,
-        E: RpcError + Send + 'static,
-        F: for<'a> Fn(&'a Ctx, McpRequestContext, I) -> crate::tool::BoxFuture<'a, Result<O, E>>
-            + Send
-            + Sync
-            + 'static,
-    {
-        let schema = schemars::schema_for!(I);
-        let schema = serde_json::to_value(schema).unwrap_or(Value::Null);
-        self.engine
-            .tools
-            .insert(RegisteredTool::new(name, Some(description), schema, f));
-        self
-    }
-
-    /// Register a typed tool by mutable reference (used by `#[mcp_tool]`).
-    pub fn register_tool<I, O, E, F>(&mut self, name: &str, description: &str, schema: Value, f: F)
-    where
-        I: serde::de::DeserializeOwned + schemars::JsonSchema + Send + 'static,
-        O: Serialize + Send + 'static,
-        E: RpcError + Send + 'static,
-        F: for<'a> Fn(&'a Ctx, McpRequestContext, I) -> crate::tool::BoxFuture<'a, Result<O, E>>
-            + Send
-            + Sync
-            + 'static,
-    {
-        self.engine
-            .tools
-            .insert(RegisteredTool::new(name, Some(description), schema, f));
-    }
-
-    /// Build a server from all `#[fnrpc_mcp::tool]` registrations matching Ctx.
-    /// Works for MCP-only tools (no fnrpc router needed).
-    pub fn from_registry(ctx: Ctx) -> Self {
-        let mut server = Self::new(ctx);
-        let wanted = std::any::TypeId::of::<Ctx>();
-        for reg in crate::registry::registrations() {
-            if (reg.ctx_type)() == wanted {
-                (reg.register)(&mut server);
-            }
-        }
-        server
-    }
-
-    /// Build a server whose tools are the `#[rpc_query(description = "...")]`
-    /// procedures from an fnrpc router. One function = RPC + MCP tool.
+    /// Build from `#[rpc_query(tool)]` registrations matching Ctx.
+    /// Requires a router to dispatch calls (tools are RPC procedures).
     pub fn from_router(ctx: Ctx, router: Arc<fnrpc::router::RpcRouter<Ctx>>) -> Self {
-        Self {
-            engine: McpServer::from_router(ctx, router),
+        let mut engine = McpServer::new(ctx);
+        let wanted = std::any::TypeId::of::<Ctx>();
+        for reg in fnrpc::registry::registrations() {
+            if !reg.is_tool || (reg.ctx_type)() != wanted {
+                continue;
+            }
+            engine
+                .tools
+                .insert(crate::tool::RegisteredTool::from_router(
+                    reg.key,
+                    reg.description,
+                    (reg.schema)(),
+                    Arc::clone(&router),
+                    reg.key,
+                ));
         }
+        Self { engine }
     }
 
     pub fn into_engine(self) -> McpServer<Ctx> {

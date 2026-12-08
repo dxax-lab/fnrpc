@@ -20,12 +20,9 @@ name = "mcp_stdio"
 path = "examples/mcp_stdio.rs"
 
 [dependencies]
-fnrpc.workspace = true
-fnrpc-macros.workspace = true
-inventory = "0.3"
+fnrpc = { workspace = true, features = ["mcp"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
-schemars = "1"
 specta = { workspace = true }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "io-util", "io-std", "sync", "macros"] }
 axum = "0.8"

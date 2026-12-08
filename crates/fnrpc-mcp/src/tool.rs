@@ -1,23 +1,21 @@
-//! Tool registry and typed handler binding.
+//! Tool registry. Tools are RPC procedures marked with `#[rpc_query(tool)]`;
+//! calls dispatch through the typed `RpcRouter`.
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::context::McpRequestContext;
 use crate::protocol::{CallToolResult, ToolDescriptor};
 use fnrpc::Extensions;
-use fnrpc::error::RpcError;
 use fnrpc::router::RpcRouter;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// A registered MCP tool: descriptor + a boxed call that deserializes JSON
-/// params into the handler's typed input.
+/// A registered MCP tool backed by an fnrpc procedure.
 pub struct RegisteredTool<Ctx: Send + Sync + 'static> {
     pub descriptor: ToolDescriptor,
     call: Box<
@@ -28,51 +26,7 @@ pub struct RegisteredTool<Ctx: Send + Sync + 'static> {
 }
 
 impl<Ctx: Send + Sync + 'static> RegisteredTool<Ctx> {
-    pub fn new<I, O, E, F>(name: &str, description: Option<&str>, schema: Value, f: F) -> Self
-    where
-        I: DeserializeOwned + Send + 'static,
-        O: serde::Serialize + Send + 'static,
-        E: RpcError + Send + 'static,
-        F: for<'a> Fn(&'a Ctx, McpRequestContext, I) -> BoxFuture<'a, Result<O, E>>
-            + Send
-            + Sync
-            + 'static,
-    {
-        let f = Arc::new(f);
-        let call = move |ctx: Arc<Ctx>,
-                         mctx: McpRequestContext,
-                         params: Value|
-              -> BoxFuture<'static, CallToolResult> {
-            let input = serde_json::from_value::<I>(params);
-            let f = Arc::clone(&f);
-            Box::pin(async move {
-                let input = match input {
-                    Ok(v) => v,
-                    Err(e) => return CallToolResult::error(format!("invalid params: {e}")),
-                };
-                let result = f(&ctx, mctx, input).await;
-                match result {
-                    Ok(v) => match serde_json::to_value(v) {
-                        Ok(Value::String(s)) => CallToolResult::text(s),
-                        Ok(v) => CallToolResult::text(v.to_string()),
-                        Err(e) => CallToolResult::error(format!("serialize: {e}")),
-                    },
-                    Err(e) => CallToolResult::error(e.into_rpc_err().message),
-                }
-            })
-        };
-        Self {
-            descriptor: ToolDescriptor {
-                name: name.into(),
-                description: description.map(str::to_string),
-                input_schema: schema,
-            },
-            call: Box::new(call),
-        }
-    }
-
-    /// Build a tool that dispatches through an fnrpc RpcRouter by procedure
-    /// key — used by `#[rpc_query(description = "...")]` auto-registration.
+    /// Dispatch through an fnrpc RpcRouter by procedure key.
     pub fn from_router(
         name: &str,
         description: Option<&str>,
@@ -84,8 +38,8 @@ impl<Ctx: Send + Sync + 'static> RegisteredTool<Ctx> {
                          _mctx: McpRequestContext,
                          params: Value|
               -> BoxFuture<'static, CallToolResult> {
-            let router = Arc::clone(&router);
             let ctx = ctx.clone();
+            let router = Arc::clone(&router);
             Box::pin(async move {
                 let input = serde_json::to_vec(&params).unwrap_or_default();
                 let mut ext = Extensions::new();
@@ -124,7 +78,6 @@ impl<Ctx: Send + Sync + 'static> RegisteredTool<Ctx> {
     }
 }
 
-/// Registry of tools keyed by name.
 pub struct ToolRegistry<Ctx: Send + Sync + 'static> {
     tools: HashMap<String, RegisteredTool<Ctx>>,
 }

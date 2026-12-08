@@ -13,6 +13,7 @@ pub mod output;
 pub mod plugin;
 pub mod registry;
 pub mod router;
+pub mod schema;
 /// BigInt schema reflection (re-exported from codec for compatibility).
 #[cfg(feature = "contract-gen")]
 pub use codec::schema as serializer;

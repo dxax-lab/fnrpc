@@ -27,6 +27,12 @@ pub struct RpcRegistration {
     pub ctx_type: fn() -> TypeId,
     /// Register into the builder (downcasts to the declared Ctx type).
     pub register: fn(&mut dyn Any),
+    /// Optional documentation, useful for OpenAPI / MCP tools.
+    pub description: Option<&'static str>,
+    /// Whether this procedure is exposed as an MCP tool.
+    pub is_tool: bool,
+    /// JSON Schema of the input type (feature-gated; Null when mcp is off).
+    pub schema: fn() -> serde_json::Value,
 }
 
 inventory::collect!(RpcRegistration);
@@ -41,6 +47,9 @@ impl RpcRegistration {
         output_rust: &'static str,
         ctx_type: fn() -> TypeId,
         register: fn(&mut dyn Any),
+        description: Option<&'static str>,
+        is_tool: bool,
+        schema: fn() -> serde_json::Value,
     ) -> Self {
         Self {
             key,
@@ -50,6 +59,9 @@ impl RpcRegistration {
             output_rust,
             ctx_type,
             register,
+            description,
+            is_tool,
+            schema,
         }
     }
 

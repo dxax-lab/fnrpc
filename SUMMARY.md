@@ -147,12 +147,12 @@ let app = Router::new()
 - Control frames: `ack_mode` backpressure, `ping`/`Pong`, `interrupt(reason)`, `eof` half-close, `hello` negotiation, `item` (bidi), `resume` (wire field only)
 - `BidiFn` / `BidiRegistry` + `handle_connection_bidi` — client-to-server streaming
 - Client-side stream resume is **not** in the library: see `examples/with-ws-resume` (app-level `replay(cursor)` procedure), zero cost for non-resume users.
-- `fnrpc-mcp`: MCP server (stdio NDJSON + Streamable HTTP POST) with JSON-RPC 2.0
-  wire types, `initialize`/`ping`/`tools/list`/`tools/call`, error mapping
-  (`isError:true` / `-32601`). Tool role is explicit via `#[fnrpc_mcp::tool]`,
-  composable with `#[rpc_query]`; `Server::from_router(router)` auto-discovers
-  marked tools. `#[tool]` also works standalone (MCP-only, no router).
-  Core's RpcRegistration stays MCP-agnostic. Protocol version 2025-11-25.
+- `fnrpc-mcp`: MCP server (stdio NDJSON + Streamable HTTP POST) with JSON-RPC 2.0.
+  Tools are `#[rpc_query(tool, description = "...")]` — one function is both an
+  RPC and an MCP tool. `description` is generic RPC metadata (OpenAPI-ready);
+  `tool` is a bool marker; `inputSchema` generated from the strong Input type
+  via `specta-jsonschema`, feature-gated behind `fnrpc/mcp` (zero cost when off).
+  Protocol version 2025-11-25.
 - `fnrpc-runtime`: server wiring outside core (no separate assembly abstraction —
   core `BorrowState` + `#[derive(State)]` already covers typed state extraction)
   and `Server::serve_ws` wiring outside core; `ConnHandle` carries per-connection

@@ -10,7 +10,7 @@ struct AppState {
     prefix: String,
 }
 
-#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
+#[derive(Debug, serde::Serialize, specta::Type, fnrpc::RpcError)]
 #[rpc_error(code = "ECHO_FAIL")]
 struct EchoErr {
     msg: String,
@@ -21,16 +21,13 @@ impl std::fmt::Display for EchoErr {
     }
 }
 
-#[derive(Deserialize, schemars::JsonSchema)]
+#[derive(Deserialize, specta::Type)]
 struct EchoInput {
     text: String,
 }
 
-async fn echo(
-    _state: &AppState,
-    _ctx: fnrpc_mcp::context::McpRequestContext,
-    input: EchoInput,
-) -> Result<String, EchoErr> {
+#[fnrpc::rpc_query(tool, description = "Echo text")]
+async fn echo(_state: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     if input.text == "fail" {
         Err(EchoErr { msg: "boom".into() })
     } else {
@@ -38,18 +35,19 @@ async fn echo(
     }
 }
 
+#[fnrpc::rpc_query]
+async fn rpc_only(_state: &AppState, _input: EchoInput) -> Result<String, EchoErr> {
+    Ok("rpc".into())
+}
+
 fn engine() -> McpServer<AppState> {
-    let mut e = McpServer::new(AppState { prefix: ">".into() });
-    e.tools.insert(fnrpc_mcp::tool::RegisteredTool::new(
-        "echo",
-        Some("Echo text"),
-        json!({"type": "object"}),
-        |state: &AppState, ctx, input| {
-            Box::pin(echo(state, ctx, input))
-                as fnrpc_mcp::tool::BoxFuture<'_, Result<String, EchoErr>>
-        },
-    ));
-    e
+    let router = std::sync::Arc::new(
+        fnrpc::router::RpcRouterBuilder::<AppState>::new()
+            .route_fn(__fnrpc_token_echo)
+            .route_fn(__fnrpc_token_rpc_only)
+            .build(),
+    );
+    fnrpc_mcp::Server::from_router(AppState { prefix: ">".into() }, router).into_engine()
 }
 
 fn req(method: &str, params: serde_json::Value) -> RpcRequest {
@@ -143,78 +141,36 @@ async fn notification_gets_no_response() {
     let _ = RpcErrorBody::new(-1, "x");
 }
 
-// ── role separation: rpc_query without #[tool] is not an MCP tool ────────
-
-#[derive(Deserialize, schemars::JsonSchema, specta::Type)]
-struct PingInput {}
-
-#[fnrpc::rpc_query]
-async fn rpc_only(_ctx: &AppState2, _input: PingInput) -> Result<String, fnrpc::error::RpcErr> {
-    Ok("pong".into())
-}
-
-#[derive(Clone)]
-struct AppState2;
-
-#[fnrpc_mcp::tool(description = "MCP only")]
-#[fnrpc::rpc_query]
-async fn both(_ctx: &AppState2, _input: PingInput) -> Result<String, fnrpc::error::RpcErr> {
-    Ok("both".into())
-}
-
 #[tokio::test]
-async fn only_explicit_tools_are_exposed() {
-    let router = std::sync::Arc::new(
-        fnrpc::router::RpcRouterBuilder::<AppState2>::new()
-            .route_fn(__fnrpc_token_rpc_only)
-            .route_fn(__fnrpc_token_both)
-            .build(),
-    );
-    let e = fnrpc_mcp::dispatch::McpServer::from_router(AppState2, router);
-    let names: Vec<String> = e.tools.list().into_iter().map(|t| t.name).collect();
-    assert_eq!(names, vec!["both"], "rpc_only must not leak into MCP tools");
-}
-
-// ── MCP-only tool (no #[rpc_query], no router) ───────────────────────────
-
-#[derive(Clone)]
-struct ToolOnlyState;
-
-#[derive(Deserialize, schemars::JsonSchema)]
-struct ToolOnlyInput {
-    text: String,
-}
-
-#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
-struct ToolOnlyErr {
-    msg: String,
-}
-impl std::fmt::Display for ToolOnlyErr {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
-}
-
-#[fnrpc_mcp::tool(description = "MCP-only tool")]
-async fn tool_only(_ctx: &ToolOnlyState, input: ToolOnlyInput) -> Result<String, ToolOnlyErr> {
-    Ok(input.text)
-}
-
-#[tokio::test]
-async fn mcp_only_tool_works_without_router() {
-    let e = fnrpc_mcp::Server::from_registry(ToolOnlyState).into_engine();
-    let names: Vec<String> = e.tools.list().into_iter().map(|t| t.name).collect();
-    assert_eq!(names, vec!["tool_only"]);
-    let resp = e
-        .handle_message(
-            req(
-                "tools/call",
-                json!({"name":"tool_only","arguments":{"text":"hello"}}),
-            ),
-            conn(),
-            None,
-        )
+async fn only_marked_procedures_are_tools() {
+    let e = engine();
+    let list = e
+        .handle_message(req("tools/list", json!({})), conn(), None)
         .await
         .unwrap();
-    assert_eq!(resp.result.unwrap()["content"][0]["text"], "hello");
+    let names: Vec<String> = list.result.unwrap()["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect();
+    assert!(names.contains(&"echo".to_string()));
+    assert!(!names.contains(&"rpc_only".to_string()));
+}
+
+#[tokio::test]
+async fn tool_has_generated_input_schema() {
+    use fnrpc::registry::registrations;
+    let reg = registrations().find(|r| r.key == "echo").unwrap();
+    assert!(reg.is_tool);
+    assert_eq!(reg.description, Some("Echo text"));
+    let schema = (reg.schema)();
+    assert!(
+        schema.is_object(),
+        "schema should be a JSON object: {schema}"
+    );
+    assert!(
+        schema.get("properties").is_some() || schema.get("$defs").is_some(),
+        "schema has type definitions: {schema}"
+    );
 }
