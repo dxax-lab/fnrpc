@@ -1,0 +1,23 @@
+[package]
+name = "fnrpc-runtime"
+version = "0.4.6"
+edition = "2024"
+description = "Dependency assembly and server runtime for fnrpc — outside core"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = ["fnrpc-server"]
+fnrpc-server = []
+
+[dependencies]
+fnrpc.workspace = true
+fnrpc-macros.workspace = true
+tokio = { version = "1", features = ["rt", "net", "macros"] }
+serde_json.workspace = true
+specta = { workspace = true }
+futures = "0.3"
+tokio-tungstenite = "0.28"
+fnrpc-ws = { workspace = true, features = [] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }

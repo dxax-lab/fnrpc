@@ -112,6 +112,7 @@ async fn serve_request<Ctx>(
     ctx: Ctx,
     req: WsRequest,
     tx: mpsc::UnboundedSender<Vec<u8>>,
+    session: u64,
     cancel: oneshot::Receiver<()>,
     mut ack_rx: Option<mpsc::Receiver<()>>,
 ) where
@@ -119,6 +120,7 @@ async fn serve_request<Ctx>(
 {
     let input = fnrpc::ws_protocol::decode_input(&req.input);
     let mut extensions = fnrpc::Extensions::new();
+    extensions.insert(ConnHandle::new(session, tx.clone()));
     let result = match router.dispatch_call(&ctx, &req.path, &input, false, &mut extensions) {
         Ok(result) => result,
         Err(err) => {
@@ -348,7 +350,7 @@ where
                     Some(ack_rx)
                 } else { None };
                 tokio::spawn(async move {
-                    serve_request(router, ctx, req, tx, cancel_rx, ack_rx).await;
+                    serve_request(router, ctx, req, tx, session, cancel_rx, ack_rx).await;
                 });
             }
             Some(bytes) = rx.recv() => {
@@ -359,4 +361,60 @@ where
     cancels.clear();
     let _ = ws.close().await;
     Ok(())
+}
+
+/// Per-connection handle injected into request `Extensions`.
+///
+/// Handlers extract it as a typed state field via `StateRef<ConnHandle>`.
+/// It identifies the connection and provides the outbound channel later used
+/// by server-initiated MCP requests/notifications. Wire frames are deferred
+/// until MCP defines them; `request`/`notify` are skeletons today.
+#[derive(Debug, Clone)]
+pub struct ConnHandle {
+    id: u64,
+    tx: mpsc::UnboundedSender<Vec<u8>>,
+}
+
+impl ConnHandle {
+    pub fn new(id: u64, tx: mpsc::UnboundedSender<Vec<u8>>) -> Self {
+        Self { id, tx }
+    }
+
+    /// Stable id for this connection (two calls on one connection see the
+    /// same id; different connections see different ids).
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// Send raw bytes to the client. Used by the WS driver today; the typed
+    /// `request`/`notify` API will use it once server-initiated frames exist.
+    pub fn send_raw(&self, bytes: Vec<u8>) -> Result<(), String> {
+        self.tx.send(bytes).map_err(|e| e.to_string())
+    }
+
+    /// Server-initiated request awaiting a client reply.
+    /// Deferred until MCP fixes the wire frame shape.
+    pub async fn request(
+        &self,
+        _method: &str,
+        _params: serde_json::Value,
+    ) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
+        Err(fnrpc::error::RpcErr::new(
+            "UNIMPLEMENTED",
+            "server-initiated requests are not wired yet (MCP task)",
+        ))
+    }
+
+    /// Server-initiated notification (no reply expected).
+    /// Deferred until MCP fixes the wire frame shape.
+    pub fn notify(
+        &self,
+        _method: &str,
+        _params: serde_json::Value,
+    ) -> Result<(), fnrpc::error::RpcErr> {
+        Err(fnrpc::error::RpcErr::new(
+            "UNIMPLEMENTED",
+            "server-initiated notifications are not wired yet (MCP task)",
+        ))
+    }
 }
