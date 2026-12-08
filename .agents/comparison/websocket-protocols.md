@@ -70,20 +70,24 @@ TS user needs "continue after reconnect", the standard answer is layered:
    socket dies, in-flight calls fail via `broadcastError` / `SocketReadError`;
    only *new* calls succeed. There is no stream resume at this layer — this
    is connection retry, not durable execution.
-2. **`@effect/cluster` `MessageStorage`**: requests and replies are persisted
-   behind a pluggable backend (primary-key dedup, duplicate-result detection,
-   `unprocessedMessages` query). A redelivered request is recognised and its
-   original reply is returned — idempotency rather than byte-level replay.
-3. **Durable workflows** (`ClusterWorkflowEngine`): "resume" is a persisted
-   cluster entity message; an execution can replay on another runner.
+2. **`@effect/cluster`** — but note its purpose is **sharded distributed
+   parallelism**, not client resume. Entities are assigned to shards and
+   runners; `MessageStorage` persists requests/replies so a request abandoned
+   by one runner can be redelivered to another (server-side failover). A
+   redelivered request is deduplicated and its stored reply returned —
+   idempotency, not byte-level stream replay.
+3. **Durable workflows** (`ClusterWorkflowEngine`) — workflow executions,
+   signals, and resumes are persisted cluster entity messages. This is
+   server-side durable execution: the workflow continues regardless of any
+   client connection.
 
 So Effect's philosophy is: **RPC is a transport; durability belongs to the
 application/cluster layer**. It does not put session/cursor state in the
 protocol. `packages/effect/src/cluster/` is built *on top of* the RPC layer
-(`Entity.ts`, `Runners.ts`, `Sharding.ts` import `rpc/RpcClient`/`RpcServer`):
-cluster uses RPC for runner-to-runner communication, while `MessageStorage`
-and `ClusterWorkflowEngine` implement persistence and "resume" as persisted
-cluster entity messages. That is where the durable-execution logic lives.
+(`Entity.ts`, `Runners.ts`, `Sharding.ts` import `rpc/RpcClient`/`RpcServer`),
+but its durability exists for **server-side failover and distributed
+execution**, not for continuing a client's stream across a reconnect.
+There is no Effect API for "client reconnects and resumes a dropped stream".
 
 id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
@@ -110,20 +114,22 @@ Effect's `ClusterWorkflowEngine`):
   Postgres and in-memory stores exist.
 - Reusing `run_id` in `RunWorkflowOptions` means resume.
 
-This maps almost directly onto fnrpc's WS resume:
+But be careful with the analogy. aa-workflow (like `ClusterWorkflowEngine`)
+is **server-side durable execution** — it keeps a workflow running across
+runner failures. fnrpc's `Resume` is a **client-side stream replay** — a client
+reconnects and wants the rest of a dropped stream. These are different problems:
 
-| fnrpc WS | aa-workflow |
-|---|---|
-| `Hello.session` | `run_id` |
-| chunk `seq` / cursor | event log index |
-| `Resume{session, [(id, cursor)]}` | `RunStore::subscribe(run_id)` + `expected_next_index` |
-| in-memory chunk buffer | `RunStore` (Postgres) |
+| Concern | Effect / aa-workflow | fnrpc WS resume |
+|---|---|---|
+| Server execution survives failure | `MessageStorage` / `RunStore` | not related |
+| Client stream survives reconnect | **no such API** | `Resume{cursor}` (this repo) |
 
-So the right architecture is: **fnrpc WS stays a transport with cursor-based
-resume, and aa-workflow is the durable session store underneath it**. No need
-to build a bespoke session store into fnrpc — the replay engine already exists
-locally. This also matches Effect's layering (transport vs durability), except
-the durable layer is a Rust crate we already own rather than a TS cluster.
+The fields do look similar (`run_id` vs `session`, event index vs chunk `seq`,
+`subscribe(from_index)` vs `Resume(cursor)`), but the similar shapes solve
+different problems. If a fnrpc user needs durable *server* execution, they can
+put aa-workflow behind a procedure (the procedure drives a workflow and streams
+its events). If they need client-side stream resume, that stays in fnrpc.
+Do not conflate the two by trying to make aa-workflow be fnrpc's session store.
 
 ## Gaps worth closing (in rough priority order)
 
