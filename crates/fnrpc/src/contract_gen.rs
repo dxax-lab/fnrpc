@@ -129,7 +129,7 @@ mod tests {
     fn meta() -> ProcedureMeta {
         ProcedureMeta {
             key: "greet",
-            kind: "query",
+            kind: "rpc",
             method: "GET",
             input: crate::handler::TsTypeInfo {
                 ts_ref: "GreetInput".into(),

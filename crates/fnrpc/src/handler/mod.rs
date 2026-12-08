@@ -44,17 +44,19 @@ impl<T: 'static> RpcType for T {}
 ///
 /// # Defaults
 ///
-/// - [`KIND`](Self::KIND) = `"query"`
-/// - [`METHOD`](Self::METHOD) = `"GET"`
+/// - [`KIND`](Self::KIND) = `"rpc"` (streams use `"subscribe"`)
+/// - [`METHOD`](Self::METHOD) = `"POST"`
 ///
-/// Override these constants to register as a mutate (POST) procedure.
+/// There is no query/mutate split — one procedure is one thing. Override
+/// `METHOD` with `#[rpc(method = "get")]` when GET semantics are wanted.
 pub trait RpcFn<Ctx>: Send + Sync {
     type Input: DeserializeOwned + RpcType;
     type Output: Serialize + RpcType;
     const KEY: &'static str;
-    /// HTTP method: "GET" (default, input from query string) or "POST" (input from body).
-    const METHOD: &'static str = "GET";
-    const KIND: &'static str = "query";
+    /// HTTP method: "POST" (default, input from body) or "GET" (query string).
+    const METHOD: &'static str = "POST";
+    /// `"rpc"` for unary procedures, `"subscribe"` for streams.
+    const KIND: &'static str = "rpc";
 
     fn exec(
         ctx: &Ctx,

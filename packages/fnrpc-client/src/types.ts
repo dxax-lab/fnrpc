@@ -7,11 +7,13 @@ export type JoinPath<
 /**
  * The kind of an RPC procedure.
  *
- * - `"query"`: idempotent read, typically `GET`.
- * - `"mutate"`: state-changing write, typically `POST`.
+ * - `"rpc"`: a unary procedure (default HTTP POST; overridable via `method`).
  * - `"subscribe"`: long-lived SSE stream of events.
+ *
+ * Query vs mutation is a client-side choice (e.g. TanStack hook), not a
+ * procedure identity.
  */
-export type ProcedureKind = "query" | "mutate" | "subscribe";
+export type ProcedureKind = "rpc" | "subscribe";
 
 /**
  * A single RPC procedure type descriptor — the core type primitive.

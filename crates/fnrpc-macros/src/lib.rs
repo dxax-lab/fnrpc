@@ -136,9 +136,19 @@ use proc_macro::TokenStream;
 ///     fn method() -> &'static str { "get" }
 /// }
 /// ```
+/// Register an async function as an RPC procedure (default HTTP POST).
+///
+/// There is no query/mutate split: one procedure is one thing. The client
+/// decides whether to use it as a query or mutation (e.g. TanStack hooks).
+/// Use `#[rpc(method = "get")]` for GET semantics.
+#[proc_macro_attribute]
+pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
+    func::rpc_fn_impl("rpc", attr, item)
+}
+
 #[proc_macro_attribute]
 pub fn rpc_query(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl("query", attr, item)
+    func::rpc_fn_impl("rpc", attr, item)
 }
 
 /// Register an async function as a mutate RPC.
@@ -158,7 +168,7 @@ pub fn rpc_query(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// See [`rpc_query`] for examples — all apply identically.
 #[proc_macro_attribute]
 pub fn rpc_mutate(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl("mutate", attr, item)
+    func::rpc_fn_impl("rpc", attr, item)
 }
 
 /// Register a **sync** function returning a `Stream` as a subscribe RPC.

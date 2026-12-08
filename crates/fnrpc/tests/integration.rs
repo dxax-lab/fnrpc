@@ -209,7 +209,8 @@ async fn test_macro_mutate_kind() {
         .iter()
         .find(|m| m.key == "macro_mutate")
         .unwrap();
-    assert_eq!(meta.kind, "mutate");
+    assert_eq!(meta.kind, "rpc");
+    assert_eq!(meta.method, "POST");
 }
 
 #[tokio::test]

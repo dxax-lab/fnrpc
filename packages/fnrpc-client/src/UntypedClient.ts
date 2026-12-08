@@ -41,11 +41,12 @@ export const fetchTransport = (config: { url: string; plugin?: RpcCodecPlugin })
       return createSSEIterable(config.url, path, input, signal, (method || "GET") as "GET" | "POST", plugin)
     }
 
-    // query / mutate
-    const isQuery = kind === "query"
+    // Unary RPC: HTTP method comes from the procedure's declared `method`,
+    // not from a query/mutate kind (there is no such split).
+    const isGet = (method || "POST").toUpperCase() === "GET"
     const body = JSON.stringify(plugin.encodeInput(input, path))
 
-    if (isQuery) {
+    if (isGet) {
       const params = new URLSearchParams({ input: body })
       return fetch(`${config.url}/${path}?${params}`, {
         method: "GET",

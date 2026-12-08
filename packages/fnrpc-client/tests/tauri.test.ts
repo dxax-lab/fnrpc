@@ -24,7 +24,7 @@ describe("tauriTransport", () => {
     const { core, calls } = makeCore();
     const transport = tauriTransport(() => Promise.resolve(core));
 
-    await transport("get_user", { id: 1 }, "query");
+    await transport("get_user", { id: 1 }, "rpc");
 
     expect(calls).toHaveLength(1);
     expect(calls[0].cmd).toBe("__fnrpc_rpc_fn");
@@ -56,7 +56,7 @@ describe("tauriTransport", () => {
     const { core, calls } = makeCore();
     const transport = tauriTransport(() => Promise.resolve(core));
 
-    await transport("get_user", { id: 1 }, "query");
+    await transport("get_user", { id: 1 }, "rpc");
 
     const cmds = calls.map((c) => c.cmd);
     expect(cmds).not.toContain("rpc_fn");

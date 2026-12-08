@@ -67,12 +67,12 @@ impl std::fmt::Display for TypedError {
     }
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn typed_error_proc(input: u64) -> Result<Scalars, TypedError> {
     Err(TypedError::NotFound { id: input })
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn scalars_get(input: Scalars) -> Scalars {
     input
 }
@@ -169,20 +169,20 @@ fn generates_expected_ts_types_and_metadata() {
     // GET query carries method "GET" (within an inline object literal)
     assert_contains(
         &generated,
-        "scalars_get: { kind: \"query\"; method: \"GET\"; input: Scalars; output: Scalars; error: RpcErr };",
+        "scalars_get: { kind: \"rpc\"; method: \"GET\"; input: Scalars; output: Scalars; error: RpcErr };",
     );
 
     // POST query carries method "POST" — this is the part Specta cannot
     // express and fnrpc must generate from the macro attribute.
     assert_contains(
         &generated,
-        "scalars_post: { kind: \"query\"; method: \"POST\"; input: Scalars; output: Scalars; error: RpcErr };",
+        "scalars_post: { kind: \"rpc\"; method: \"POST\"; input: Scalars; output: Scalars; error: RpcErr };",
     );
 
     // mutate carries kind "mutate"
     assert_contains(
         &generated,
-        "scalars_mutate: { kind: \"mutate\"; method: \"POST\"; input: Scalars; output: Scalars; error: RpcErr };",
+        "scalars_mutate: { kind: \"rpc\"; method: \"POST\"; input: Scalars; output: Scalars; error: RpcErr };",
     );
 
     // subscribe is present with its input/output types
@@ -195,7 +195,7 @@ fn generates_expected_ts_types_and_metadata() {
     assert_contains(&generated, "export const __procedureMeta = {");
     assert_contains(
         &generated,
-        "scalars_post: { kind: \"query\", method: \"POST\" },",
+        "scalars_post: { kind: \"rpc\", method: \"POST\" },",
     );
 
     // ── error type ────────────────────────────────────────────────────────
@@ -293,6 +293,6 @@ fn typed_error_contract_emits_error_type() {
     assert_contains(&generated, "export type TypedError =");
     assert_contains(
         &generated,
-        "typed_error_proc: { kind: \"query\"; method: \"GET\"; input: bigint; output: Scalars; error: TypedError };",
+        "typed_error_proc: { kind: \"rpc\"; method: \"GET\"; input: bigint; output: Scalars; error: TypedError };",
     );
 }

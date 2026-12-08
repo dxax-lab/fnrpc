@@ -45,9 +45,14 @@ adopt or implement them: look for evidence or discuss the rationale first.
 
 fnrpc is inspired by **Next.js Server Functions** and **TanStack Start Server Functions**, NOT tRPC.
 
+`#[rpc]` is the unified unary procedure macro (default HTTP POST). Query vs
+mutation is a client-side choice (TanStack hooks); there is no `KIND =
+"query"/"mutate"` split. `#[rpc_query]` / `#[rpc_mutate]` remain as identical
+aliases. Streams use `#[rpc_subscribe]`. `#[rpc(method = "get")]` opts into GET.
+
 Key differences from tRPC:
 - No central router/procedure registry — each function is independently importable and callable
-- No `.query()` / `.mutate()` distinction on the client — just `call("method", input)`
+- No query/mutate distinction on server or client — just `call("method", input)`
 - The `RpcRouter` exists only as a server-side collection for HTTP transport; on the client, you just call functions
 - `query`/`mutate` on the server side are just semantic hints (default HTTP method), not architectural boundaries
 

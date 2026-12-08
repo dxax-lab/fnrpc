@@ -54,7 +54,7 @@ export type Client<P extends Procedures> = ClientProceduresProxy<P>;
  *
  * @param path - Dot-separated procedure path (e.g. `"users.get"`).
  * @param input - Serialised JSON input.
- * @param kind - `"query"`, `"mutate"`, or `"subscribe"`.
+ * @param kind - `"rpc"` or `"subscribe"`.
  * @param signal - Optional abort signal for cancellation.
  * @param method - HTTP method override (`"GET"` or `"POST"`).
  */

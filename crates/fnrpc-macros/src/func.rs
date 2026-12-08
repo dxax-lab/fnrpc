@@ -141,10 +141,8 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     } else {
         quote! { false }
     };
-    let method_str = rpc_attr.method.unwrap_or_else(|| match kind {
-        "mutate" => "post".to_string(),
-        _ => "get".to_string(),
-    });
+    let _ = kind; // all unary procedures share the same kind ("rpc")
+    let method_str = rpc_attr.method.unwrap_or_else(|| "post".to_string());
     let path_str = rpc_attr.path.unwrap_or_else(|| fn_name.to_string());
 
     // Attribute-declared extractors: names listed in `extract(...)` are
@@ -466,7 +464,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 type Input = #input_ty;
                 type Output = #output_ty;
                 const KEY: &'static str = #path_val;
-                const KIND: &'static str = #kind;
+                const KIND: &'static str = "rpc";
                 const METHOD: &'static str = #method_upper;
 
                 fn exec(
@@ -494,7 +492,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 type Input = #input_ty;
                 type Output = #output_ty;
                 const KEY: &'static str = #path_val;
-                const KIND: &'static str = #kind;
+                const KIND: &'static str = "rpc";
                 const METHOD: &'static str = #method_upper;
 
                 fn exec(
