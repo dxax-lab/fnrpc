@@ -94,6 +94,14 @@ Verified in `RpcClient.ts`: socket failure calls `broadcastError`, which
 After reconnect the client can only issue new calls. So fnrpc's `Resume` is a
 feature Effect RPC does not have at all.
 
+What a TS user actually does instead: every RPC call is an
+`Effect<A, RpcClientError>`, so they wrap the call in `Effect.retry` with a
+`Schedule` (the library itself does this at the transport layer for
+`SocketOpenError` only). On a dead socket the call fails, and retrying means
+**re-issuing the whole call from scratch** — for a stream that means
+re-subscribing and receiving all items again, unless the application builds
+its own dedup/cursor logic around the results.
+
 id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
 server to maintain a session store and replay buffered chunks.
