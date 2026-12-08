@@ -88,6 +88,11 @@ protocol. `packages/effect/src/cluster/` is built *on top of* the RPC layer
 but its durability exists for **server-side failover and distributed
 execution**, not for continuing a client's stream across a reconnect.
 There is no Effect API for "client reconnects and resumes a dropped stream".
+Verified in `RpcClient.ts`: socket failure calls `broadcastError`, which
+`clearEntries(Exit.die(...))` — every in-flight stream queue is failed with
+`ClientProtocolError`; no cursor/position is recorded and nothing is replayed.
+After reconnect the client can only issue new calls. So fnrpc's `Resume` is a
+feature Effect RPC does not have at all.
 
 id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
