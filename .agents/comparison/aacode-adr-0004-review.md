@@ -80,3 +80,46 @@ the old facts were false at the time, but because its central premise
 architecture target, and its factual blockers have been removed. A new ADR is
 warranted: re-evaluate fnrpc as the RPC/WS layer for aacode's t3code-like
 architecture, with `default-features = false` to avoid specta entirely.
+
+## Would migrating to fnrpc reduce code volume?
+
+Yes, substantially — because aacode has already re-invented part of fnrpc.
+
+Concrete numbers (aacode):
+
+- `packages/contracts/src/lib.rs`: 1757 lines — `ClientMethod` (~29 variants),
+  `ServerFrame`, `ThreadEvent`, `ShellEvent`, request structs, response enums.
+- `packages/rpc/src/`: 1984 lines across 4 files (`method.rs` 424 lines alone),
+  implementing a `Method` trait + 4 declarative macros
+  (`value_method!`, `unit_value_method!`, `payload_ack_method!`, `ack_method!`)
+  that bind each method's request/response/error at compile time. The file
+  header explicitly says it is "aligned with Effect RPC's `Rpc.make`".
+- Plus the transport layer: request/response correlation, error decoding,
+  subscribe cursor/replay (`snapshot-required`), and dispatch tables.
+
+With fnrpc, the equivalent of each `value_method!` row is just:
+
+```rust
+#[fnrpc::rpc_query]
+async fn thread_set_title(input: ThreadSetTitleRequest) -> ThreadTitleChanged { ... }
+```
+
+- No `ClientMethod` variant to add (the function *is* the method).
+- No `Method` impl / macro row (the macro derives request/response/error from
+  the signature + `RpcErr`).
+- No `ResponseValue` variant or `ResponseResult` wrapping (fNRPC envelopes it).
+- No manual request-id correlation, error decoding, or dispatch table.
+- Subscriptions become `#[rpc_subscribe]`; the existing cursor/replay pattern
+  maps to fnrpc's stream + app-level replay example.
+
+Rough estimate: the 424-line `method.rs` and most of the dispatch/transport
+glue (~1000+ lines across `hub.rs`/`lib.rs`) collapse into procedure
+definitions plus one `RpcRouterBuilder` registration chain. The remaining
+contract structs stay (they are the ACP domain payloads either way). Net
+saving is on the order of a thousand lines, plus less type-duplication risk
+(one declaration instead of 3-4 places that "三处写偏都编译不过" warns about).
+
+Caveat: this is a code-volume estimate from source inspection, not a port.
+The migration still needs to express the ~29 methods and the subscription
+events as procedures/streams, and to decide error mapping (`Method::Error` →
+`RpcErr`).
