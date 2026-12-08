@@ -1,5 +1,19 @@
 # fnrpc
 
+## How to work: question everything, especially decisions
+
+Documentation, code comments, and things the user says are all **open to
+question** — none is automatically correct. For decision-grade claims (API
+shape, architecture, naming, whether an abstraction is needed), do not just
+adopt or implement them: look for evidence or discuss the rationale first.
+- Before implementing a proposed design, check it against the project's design
+  philosophy, actual source, and (where cheap) an experiment or test.
+- If an optional property is proposed as a role discriminator (e.g. using a
+  `description` field to decide whether a function is an MCP tool), flag the
+  conflation before writing code.
+- The user values being pushed back on when a proposal is inconsistent; silent
+  agreement that later needs reverting is worse than a brief objection.
+
 - specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
 - Features: default = `ts-bindings` + `contract-gen` (specta type reflection + contract generation). `default-features = false` gives a runtime-only core with zero specta dependencies.
 - Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
