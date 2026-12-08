@@ -22,6 +22,29 @@ Sources (local checkouts):
 | Bidirectional stream | no | yes (`WsCall::send`/`next`) | `WsRequest::item` + `BidiFn`/`BidiRegistry` |
 | Resume | no | `Resume{session, calls:[{id,cursor}]}` + `Cursor` | `resume(session, calls)` with in-memory chunk buffer |
 | Binary codec | via `RpcSerialization` pluggable | postcard (`idrpc.postcard.v1`, typed codecs) | codec bytes carried as JSON string; postcard not implemented |
+| Binary codec | via `RpcSerialization` pluggable | postcard (`idrpc.postcard.v1`, typed codecs) | codec bytes carried as JSON string via `from_utf8_lossy`; binary codecs are lossy |
+
+### How id_effect_rpc solves binary codecs over WS
+
+No UTF-8 conversion at all — the codec determines the **WS message kind**:
+
+- JSON codec (`idrpc.json.v1`) → every frame is `Message::Text`, a JSON object
+  whose `payload` is a JSON value.
+- postcard codec (`idrpc.postcard.v1`) → every frame is `Message::Binary`, the
+  **whole frame** serialized with postcard. `encode_frame(Frame<Vec<u8>>)` /
+  `decode_frame(bytes)` in `codec/postcard.rs`; typed codecs for each procedure
+  come from `RpcGroup` (`WireSchema::with_serde` bridges), so the client knows
+  how to encode input / decode output without a self-describing format.
+- The codec is negotiated at connection level in `Hello`, then fixed for the
+  connection; a server that cannot serve postcard refuses the upgrade (415),
+  never silently falls back to JSON.
+
+So there is no "binary payload inside a JSON string" case: binary codecs get
+binary frames end-to-end. fnrpc currently uses `String::from_utf8_lossy` on
+`input`/`data`, which corrupts protobuf/postcard bytes. Adopting id_effect's
+model means: codec-aware frame encoding (JSON text vs binary frame) plus
+connection-level codec negotiation. Our `Hello` frame already carries a
+`codec` field, so the negotiation half exists; the frame-encoding half does not.
 | TLS | via `Socket` layer | built-in rustls + custom CA + platform verifier | `tls` feature + `connect_wss` (platform roots) |
 | Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` enforced on recv |
 
