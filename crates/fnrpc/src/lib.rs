@@ -30,7 +30,7 @@ pub use output::{HttpInfo, RpcOutput};
 pub use http::Extensions;
 
 /// Derive `BorrowState<T>` for fields marked `#[borrow]`.
-pub use fnrpc_macros::{RpcError, State, define_ctx, router};
+pub use fnrpc_macros::{RpcError, RpcErrorCode, State, define_ctx, router};
 
 /// Re-export of `inventory::submit!` so generated code does not require users
 /// to depend on `inventory` directly.

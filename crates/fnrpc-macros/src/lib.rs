@@ -8,6 +8,7 @@ mod func;
 mod params;
 mod raw_handler;
 mod rpc_error;
+mod rpc_error_code;
 mod state;
 mod subscribe;
 
@@ -460,4 +461,13 @@ pub fn define_ctx(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(RpcError, attributes(rpc_error))]
 pub fn derive_rpc_error(item: TokenStream) -> TokenStream {
     rpc_error::derive_rpc_error(item)
+}
+
+/// Derive `From<MyEnum> for RpcCode` for a user-defined error-code enum.
+///
+/// Unit variants map to `RpcCode::Custom("VariantName")`; use
+/// `#[rpc_code("CODE")]` on a variant to map it to a standard or custom code.
+#[proc_macro_derive(RpcErrorCode, attributes(rpc_code))]
+pub fn derive_rpc_error_code(item: TokenStream) -> TokenStream {
+    rpc_error_code::derive_rpc_error_code(item)
 }

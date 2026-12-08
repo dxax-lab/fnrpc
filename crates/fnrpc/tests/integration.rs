@@ -801,8 +801,14 @@ fn rpc_code_wire_compat_and_zero_alloc_borrowed() {
     assert_eq!(serde_json::to_string(&code).unwrap(), r#""BAD_REQUEST""#);
     // Static custom codes borrow (zero allocation).
     let code = RpcCode::from("TITLE_ROLLED_BACK");
-    assert!(matches!(code, RpcCode::Custom(std::borrow::Cow::Borrowed(_))));
-    assert_eq!(serde_json::to_string(&code).unwrap(), r#""TITLE_ROLLED_BACK""#);
+    assert!(matches!(
+        code,
+        RpcCode::Custom(std::borrow::Cow::Borrowed(_))
+    ));
+    assert_eq!(
+        serde_json::to_string(&code).unwrap(),
+        r#""TITLE_ROLLED_BACK""#
+    );
     // Runtime codes own their string.
     let code = RpcCode::from(format!("DOMAIN_{}", 42));
     assert!(matches!(code, RpcCode::Custom(std::borrow::Cow::Owned(_))));
@@ -810,4 +816,27 @@ fn rpc_code_wire_compat_and_zero_alloc_borrowed() {
     // Deserialize back from wire string.
     let back: RpcCode = serde_json::from_str(r#""TITLE_ROLLED_BACK""#).unwrap();
     assert_eq!(back.as_str(), "TITLE_ROLLED_BACK");
+}
+
+// ── User-supplied error-code enum ─────────────────────────────────────────
+
+#[derive(Debug, Clone, Copy, fnrpc::RpcErrorCode)]
+enum MyCode {
+    TitleRolledBack,
+    #[rpc_code("NOT_FOUND")]
+    Missing,
+}
+
+#[test]
+fn user_error_code_enum_into_rpc_code() {
+    use fnrpc::error::{RpcCode, RpcErr};
+    // User enum flows into RpcErr::new via Into<RpcCode> — no envelope generics.
+    let err = RpcErr::new(MyCode::TitleRolledBack, "rolled back");
+    assert_eq!(err.code.as_str(), "TitleRolledBack");
+    assert!(matches!(
+        err.code,
+        RpcCode::Custom(std::borrow::Cow::Borrowed(_))
+    ));
+    let err = RpcErr::new(MyCode::Missing, "missing");
+    assert_eq!(err.code, RpcCode::NotFound);
 }
