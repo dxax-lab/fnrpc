@@ -68,7 +68,9 @@ pub(crate) fn is_stream_return(return_type: &ReturnType) -> bool {
                         GenericArgument::Type(t) => find(t),
                         _ => false,
                     })
-                } else { false }
+                } else {
+                    false
+                }
             }),
             Type::TraitObject(to) => to.bounds.iter().any(|b| match b {
                 syn::TypeParamBound::Trait(tb) => has_item(tb),
@@ -371,7 +373,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             FnArg::Receiver(_) => unreachable!(),
         })
         .collect();
-    let server_call = quote! { #impl_fn_name(#(#all_names),*) };
+    let mut server_call = quote! { #impl_fn_name(#(#all_names),*) };
+    if input_fn.sig.asyncness.is_some() {
+        server_call = quote! { #server_call.await };
+    }
     let client_bind = if all_names.len() == 1 {
         let n = all_names[0];
         quote! { let input = #n; }
@@ -380,9 +385,10 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     } else {
         quote! { let input = (#(#all_names,)*); }
     };
+    let asyncness = &input_fn.sig.asyncness;
     let wrapper = quote! {
         #[allow(clippy::unused_async)]
-        #fn_vis fn #fn_name #generics (#inputs) #output {
+        #fn_vis #asyncness fn #fn_name #generics (#inputs) #output {
             #[cfg(feature = "fnrpc-server")]
             { #server_call }
 

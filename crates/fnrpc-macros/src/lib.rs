@@ -153,18 +153,6 @@ pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
         Err(_) => false,
     };
     if is_stream {
-        // async fn -> impl Stream would yield Future<Output = Stream>; the
-        // subscribe trait expects a plain Stream. Give a clear diagnostic.
-        let is_async = syn::parse2::<syn::ItemFn>(item2.clone())
-            .map(|f| f.sig.asyncness.is_some())
-            .unwrap_or(false);
-        if is_async {
-            return quote::quote! {
-                compile_error!(
-                    "#[rpc] stream procedures must be sync `fn -> impl Stream<Item = T>`;                      use a plain fn and build the stream in its body"
-                );
-            }.into();
-        }
         subscribe::rpc_subscribe_impl(attr, item2.into())
     } else {
         func::rpc_fn_impl("rpc", attr, item)
@@ -509,4 +497,3 @@ pub fn derive_rpc_error(item: TokenStream) -> TokenStream {
 pub fn derive_rpc_status_code(item: TokenStream) -> TokenStream {
     rpc_status_code::derive_rpc_status_code(item)
 }
-
