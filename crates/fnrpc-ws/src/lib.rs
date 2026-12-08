@@ -102,7 +102,7 @@ where
     Ctx: Send + Sync + Clone + 'static,
     W: 'static,
 {
-    handle_connection_impl(router, ctx, ws, None, None).await
+    handle_connection_impl(router, ctx, ws, None).await
 }
 
 /// Serve one request: either one response (unary) or an incremental stream
@@ -231,23 +231,7 @@ where
     W: WsIo + 'static,
 {
     // The bidi path shares the normal driver with item routing layered on top.
-    handle_connection_impl(router, ctx, ws, Some(bidi), None).await
-}
-
-/// Serve a connection with a shared session store, enabling cross-connection
-/// resume: the client can disconnect and later send `Resume` with the session
-/// id from `Hello` plus cursors to replay missed chunks.
-pub async fn handle_connection_with_sessions<Ctx, W>(
-    router: Arc<RpcRouter<Ctx>>,
-    ctx: Ctx,
-    ws: W,
-    store: Arc<dyn SessionStore>,
-) -> Result<(), String>
-where
-    Ctx: Send + Sync + Clone + 'static,
-    W: WsIo + 'static,
-{
-    handle_connection_impl(router, ctx, ws, None, Some(store)).await
+    handle_connection_impl(router, ctx, ws, Some(bidi)).await
 }
 
 /// Internal driver with optional bidi support.
@@ -256,23 +240,19 @@ async fn handle_connection_impl<Ctx, W>(
     ctx: Ctx,
     mut ws: W,
     bidi: Option<BidiRegistry>,
-    sessions: Option<Arc<dyn SessionStore>>,
 ) -> Result<(), String>
 where
     Ctx: Send + Sync + Clone + 'static,
     W: WsIo + 'static,
 {
-    let session = sessions
-        .as_ref()
-        .map(|s| s.new_session())
-        .unwrap_or_else(|| {
-            let mut seed = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos() as u64;
-            seed ^= (&router as *const _ as usize) as u64;
-            seed
-        });
+    let session = {
+        let mut seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos() as u64;
+        seed ^= (&router as *const _ as usize) as u64;
+        seed
+    };
     let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
     let mut acks: HashMap<u64, mpsc::Sender<()>> = HashMap::new();
@@ -298,16 +278,6 @@ where
                         continue;
                     }
                 };
-                if let Some((resume_session, calls)) = req.resume {
-                    if let Some(store) = &sessions {
-                        for (id, cursor) in calls {
-                            for bytes in store.after(resume_session, id, cursor) {
-                                let _ = tx.send(bytes);
-                            }
-                        }
-                    }
-                    continue;
-                }
                 if req.eof {
                     if req.id == 0 {
                         // Connection-level half-close: no more calls will be
@@ -382,18 +352,6 @@ where
                 });
             }
             Some(bytes) = rx.recv() => {
-                // Resume recording is opt-in: only connections opened with a
-                // SessionStore pay for per-chunk parsing and buffering.
-                // The default handle_connection path is a straight send.
-                if let Some(store) = &sessions {
-                    if let Ok(resp) = WsResponse::from_bytes(&bytes) {
-                        if let WsResponseKind::Chunk { seq, .. } = resp.kind {
-                            if seq > 0 {
-                                store.record(session, resp.id, seq, bytes.clone());
-                            }
-                        }
-                    }
-                }
                 if ws.send(bytes).await.is_err() { break; }
             }
         }
@@ -401,94 +359,4 @@ where
     cancels.clear();
     let _ = ws.close().await;
     Ok(())
-}
-
-// ── Cross-connection session store ────────────────────────────────────────
-
-/// Durable-enough state for cross-connection resume.
-///
-/// The server hands out a session id in `Hello`; the client can reconnect and
-/// send `Resume{session, [(call_id, cursor)]}` to replay chunks after a
-/// cursor. Implementations can keep state in memory or back it with a store.
-pub trait SessionStore: Send + Sync + 'static {
-    /// Create a new session and return its id.
-    fn new_session(&self) -> u64;
-    /// Append a chunk frame `(seq, bytes)` for a call in a session.
-    fn record(&self, session: u64, call_id: u64, seq: u64, bytes: Vec<u8>);
-    /// Return chunk frames for `call_id` with `seq > cursor`.
-    fn after(&self, session: u64, call_id: u64, cursor: u64) -> Vec<Vec<u8>>;
-    /// Forget a session (e.g. after all its calls are done).
-    fn drop_session(&self, session: u64);
-}
-
-/// In-memory session store. Shared between connections via `Arc`, with a
-/// bounded ring buffer per call (oldest chunks dropped when full).
-pub struct InMemorySessionStore {
-    inner: std::sync::Mutex<Inner>,
-}
-
-struct Inner {
-    next: u64,
-    sessions: HashMap<u64, HashMap<u64, Vec<(u64, Vec<u8>)>>>,
-}
-
-impl Default for InMemorySessionStore {
-    fn default() -> Self {
-        Self {
-            inner: std::sync::Mutex::new(Inner {
-                next: 1,
-                sessions: HashMap::new(),
-            }),
-        }
-    }
-}
-
-impl InMemorySessionStore {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Maximum chunks retained per call.
-    pub const MAX_PER_CALL: usize = 1024;
-}
-
-impl SessionStore for InMemorySessionStore {
-    fn new_session(&self) -> u64 {
-        let mut inner = self.inner.lock().unwrap();
-        let id = inner.next;
-        inner.next = inner.next.wrapping_add(1);
-        inner.sessions.insert(id, HashMap::new());
-        id
-    }
-
-    fn record(&self, session: u64, call_id: u64, seq: u64, bytes: Vec<u8>) {
-        let mut inner = self.inner.lock().unwrap();
-        if let Some(calls) = inner.sessions.get_mut(&session) {
-            let entry = calls.entry(call_id).or_default();
-            entry.push((seq, bytes));
-            if entry.len() > Self::MAX_PER_CALL {
-                entry.remove(0);
-            }
-        }
-    }
-
-    fn after(&self, session: u64, call_id: u64, cursor: u64) -> Vec<Vec<u8>> {
-        let inner = self.inner.lock().unwrap();
-        inner
-            .sessions
-            .get(&session)
-            .and_then(|calls| calls.get(&call_id))
-            .map(|frames| {
-                frames
-                    .iter()
-                    .filter(|(s, _)| *s > cursor)
-                    .map(|(_, b)| b.clone())
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    fn drop_session(&self, session: u64) {
-        self.inner.lock().unwrap().sessions.remove(&session);
-    }
 }

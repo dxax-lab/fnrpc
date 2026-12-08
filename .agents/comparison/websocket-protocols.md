@@ -129,17 +129,13 @@ id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
 server to maintain a session store and replay buffered chunks.
 
-Resume is **opt-in** at the server entry point: the default `handle_connection`
-does no chunk parsing or buffering at all (a straight `rx.recv() -> ws.send()`),
-so users who resubscribe-from-scratch pay zero resume cost. Only
-`handle_connection_with_sessions(..., store)` enables per-chunk record/replay.
+Client-side stream resume is **not in the library at all**. It is demonstrated
+in `examples/with-ws-resume`: the application records stream items in its own
+store and exposes a `replay(cursor)` subscription; a reconnecting client calls
+that procedure. This keeps `fnrpc-ws` minimal and, crucially, means users who
+resubscribe-from-scratch (like T3 Code) pay zero resume cost. It also gives
+applications full control over the store (memory, Postgres, Redis, ...).
 
-fnrpc has `Resume` with a pluggable `SessionStore` (default: shared in-memory
-ring buffer, 1024 chunks per call). `handle_connection_with_sessions` hands
-out a stable session id in `Hello` and replays chunks after a cursor on a
-**different connection**. The plain `handle_connection` has no store and only
-supports same-connection replay (kept for compatibility). This is now a real
-cross-connection resume — a feature Effect RPC does not have at all.
 
 ### The local answer: aa-workflow
 

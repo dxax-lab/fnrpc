@@ -7146,6 +7146,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "with-ws-resume"
+version = "0.1.0"
+dependencies = [
+ "fnrpc",
+ "fnrpc-ws",
+ "futures",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.28.0",
+]
+
+[[package]]
 name = "with-ws-with-axum"
 version = "0.1.0"
 dependencies = [
