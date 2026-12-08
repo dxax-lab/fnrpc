@@ -366,3 +366,30 @@ notifications, and several transports — is expressed entirely as RPC groups +
 serialization + transport. fnrpc's `RpcFn` + `CodecPlugin` (payload codec) +
 transport adapter + typed error envelope is the Rust counterpart of this
 architecture.
+
+## Why Effect expresses transports as Layers
+
+In Effect, `Layer<ROut, E, RIn>` (`Layer.ts:1-14`) is a **construction recipe
+for dependency injection**: `ROut` = services provided, `RIn` = services
+required, `E` = errors during construction. Layers manage scoped resources,
+memoize shared services, and compose.
+
+The transport is **not** the Layer itself — the runtime transport is a service
+object (e.g. `McpClient.Transport` at `McpClient.ts:958`, with `request` /
+`notify` / `isCallable`). The Layer is how that service is **built and wired**:
+
+- `McpServer.layer` returns `Layer<McpServer | ..., ..., RpcServer.Protocol | ...>`
+  (`McpServer.ts:2684`) — it *requires* a `RpcServer.Protocol` as input (RIn).
+- `layerHttp` / `layerStdio` build that Protocol and register with `HttpRouter`
+  or spawn a subprocess; you inject them with
+  `Layer.provide(layerProtocolHttp(...))`.
+- Transports have lifecycle (bind port, spawn process, accept connections) and
+  dependencies (HttpRouter, SocketServer) — exactly what Layer's scope and RIn
+  model. They are composable and memoizable (one HTTP server, many consumers).
+
+So "transport is a Layer" really means: the transport's **construction and
+injection** is a Layer; its **runtime behavior** is a service object. Rust has
+no equivalent of Layer — fnrpc models this with explicit adapters
+(`WsIo`, `fnrpc-web` / `fnrpc-axum` / `fnrpc-xitca` handlers) constructed in
+`main`. The tradeoff: Effect gets compile-time dependency wiring and scoped
+lifecycle; fnrpc gets zero-cost concrete types with no DI machinery.
