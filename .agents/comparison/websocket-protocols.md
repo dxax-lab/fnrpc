@@ -73,6 +73,25 @@ the frame envelope itself — serde derive suffices. Payload codecs (JSON,
 protobuf, postcard) remain opaque bytes inside the envelope and need no
 UTF-8 conversion.
 
+**Correction — no WS-specific codec abstraction is needed.** `CodecPlugin` is
+already transport-independent: it is bound into `RpcRouterBuilder<Ctx, C>` and
+all transports (HTTP, SSE, WS) dispatch through the same `router.dispatch_call()`.
+Payload codecs are shared; only the WS **frame envelope** is WS-specific. The
+lossy conversion is in `WsRequest.input` / `WsResponse.data` being `String`
+fields built with `from_utf8_lossy`, while `RpcCodec`/`CodecPlugin` produce raw
+`Vec<u8>` (e.g. `GrpcCodecPlugin::encode_frame` returns protobuf bytes).
+
+So the real choice is narrower than a pluggable frame-codec trait:
+1. Make binary codec plugins emit UTF-8-safe payloads (e.g. base64) — no WS
+   change, TS-compatible, but codec plugins become transport-aware.
+2. Add a binary-frame variant to the WS envelope only — keeps codec plugins
+   transport-independent, changes one WS-specific place (similar to socket.io
+   attachments or socketioxide's msgpack parser, but only for the envelope).
+
+socketioxide's `Parse` trait looks like a frame codec, but its `Packet` *is* the
+transport format; fnrpc already has `CodecPlugin` for that role. Do not add a
+second codec abstraction.
+
 ### socket.io (cloned at `/home/aa/repos/lib_ls/learn_ls/socket.io`)
 
 socket.io-parser protocol v5 handles binary by **attachments**: a packet whose
