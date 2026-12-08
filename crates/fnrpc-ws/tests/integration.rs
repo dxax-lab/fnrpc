@@ -361,7 +361,7 @@ async fn typed_error_uses_ws_err_frame() {
     };
     match resp.kind {
         WsResponseKind::Err { error } => {
-            assert_eq!(error.code, "ROLLBACK");
+            assert_eq!(error.code.as_str(), "ROLLBACK");
             assert_eq!(error.data["title"], "old");
             assert_eq!(error.message, "rollback: old");
         }

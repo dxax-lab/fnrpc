@@ -10,6 +10,91 @@ use serde_json::Value;
 #[cfg(feature = "contract-gen")]
 use specta::Type;
 
+/// Wire error code: framework-standard codes are zero-allocation variants;
+/// user-defined codes use a static string (the common case for
+/// `#[rpc_error(code = "...")]`) or an owned string for runtime-built codes.
+///
+/// Serializes as a plain string on the wire, so existing clients keep working.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RpcCode {
+    BadRequest,
+    NotFound,
+    Internal,
+    Unimplemented,
+    /// User-defined code: borrowed for `&'static str` (zero allocation),
+    /// owned for runtime-built codes.
+    Custom(std::borrow::Cow<'static, str>),
+}
+
+impl RpcCode {
+    /// Borrow the code as a string slice.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::BadRequest => "BAD_REQUEST",
+            Self::NotFound => "NOT_FOUND",
+            Self::Internal => "INTERNAL_SERVER_ERROR",
+            Self::Unimplemented => "UNIMPLEMENTED",
+            Self::Custom(cow) => cow.as_ref(),
+        }
+    }
+}
+
+impl std::fmt::Display for RpcCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for RpcCode {
+    type Err = std::convert::Infallible;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "BAD_REQUEST" => Self::BadRequest,
+            "NOT_FOUND" => Self::NotFound,
+            "INTERNAL_SERVER_ERROR" => Self::Internal,
+            "UNIMPLEMENTED" => Self::Unimplemented,
+            _ => Self::Custom(std::borrow::Cow::Owned(s.to_string())),
+        })
+    }
+}
+
+impl From<&'static str> for RpcCode {
+    fn from(s: &'static str) -> Self {
+        match s {
+            "BAD_REQUEST" => Self::BadRequest,
+            "NOT_FOUND" => Self::NotFound,
+            "INTERNAL_SERVER_ERROR" => Self::Internal,
+            "UNIMPLEMENTED" => Self::Unimplemented,
+            _ => Self::Custom(std::borrow::Cow::Borrowed(s)),
+        }
+    }
+}
+
+impl From<String> for RpcCode {
+    fn from(s: String) -> Self {
+        match s.as_str() {
+            "BAD_REQUEST" => Self::BadRequest,
+            "NOT_FOUND" => Self::NotFound,
+            "INTERNAL_SERVER_ERROR" => Self::Internal,
+            "UNIMPLEMENTED" => Self::Unimplemented,
+            _ => Self::Custom(std::borrow::Cow::Owned(s)),
+        }
+    }
+}
+
+impl serde::Serialize for RpcCode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for RpcCode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        Ok(s.parse().unwrap())
+    }
+}
+
 /// An RPC error returned by any handler (query, mutate, subscribe).
 ///
 /// Maps to [`RpcError`](https://docs.rs/fnrpc-client/latest/fnrpc_client/class.RpcError.html)
@@ -29,7 +114,8 @@ use specta::Type;
 #[cfg_attr(feature = "contract-gen", derive(Type))]
 pub struct RpcErr {
     pub name: &'static str,
-    pub code: String,
+    #[cfg_attr(feature = "contract-gen", specta(type = String))]
+    pub code: RpcCode,
     pub message: String,
     // `data` is a required `Value` (serialized as `null` when unset) rather than
     // `Option<Value>`: an `Option` field makes `PhasesFormat` split `RpcErr`
@@ -42,7 +128,7 @@ pub struct RpcErr {
 
 impl RpcErr {
     /// Create an error with any code and message.
-    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub fn new(code: impl Into<RpcCode>, message: impl Into<String>) -> Self {
         Self {
             name: "RpcErr",
             code: code.into(),
@@ -110,8 +196,8 @@ impl From<&str> for RpcErr {
 /// handlers that return `Result<T, RpcErr>` keep working unchanged.
 pub trait RpcError: fmt::Display + Serialize {
     /// Wire error code. Defaults to the Rust type name.
-    fn code(&self) -> String {
-        std::any::type_name::<Self>().to_string()
+    fn code(&self) -> RpcCode {
+        RpcCode::Custom(std::borrow::Cow::Borrowed(std::any::type_name::<Self>()))
     }
 
     /// Structured error payload. Defaults to serializing the error itself.
@@ -132,7 +218,7 @@ pub trait RpcError: fmt::Display + Serialize {
 }
 
 impl RpcError for RpcErr {
-    fn code(&self) -> String {
+    fn code(&self) -> RpcCode {
         self.code.clone()
     }
     fn data(&self) -> Value {
@@ -144,8 +230,8 @@ impl RpcError for RpcErr {
 }
 
 impl RpcError for String {
-    fn code(&self) -> String {
-        "INTERNAL_SERVER_ERROR".to_string()
+    fn code(&self) -> RpcCode {
+        RpcCode::Internal
     }
     fn data(&self) -> Value {
         Value::Null
@@ -153,8 +239,8 @@ impl RpcError for String {
 }
 
 impl RpcError for &str {
-    fn code(&self) -> String {
-        "INTERNAL_SERVER_ERROR".to_string()
+    fn code(&self) -> RpcCode {
+        RpcCode::Internal
     }
     fn data(&self) -> Value {
         Value::Null

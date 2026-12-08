@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use http::StatusCode;
 
-use crate::error::RpcErr;
+use crate::error::{RpcCode, RpcErr};
 use crate::middlewares::hook::HookLayer;
 use crate::output::RpcOutput;
 
@@ -38,9 +38,9 @@ pub fn error_status_layer<Ctx: Send + Sync + 'static>(mapper: StatusMapper) -> H
 
 /// Default mapper: `BAD_REQUEST → 400`, `NOT_FOUND → 404`, else 500.
 pub fn default_status(err: &RpcErr) -> StatusCode {
-    match err.code.as_str() {
-        "BAD_REQUEST" => StatusCode::BAD_REQUEST,
-        "NOT_FOUND" => StatusCode::NOT_FOUND,
+    match err.code {
+        RpcCode::BadRequest => StatusCode::BAD_REQUEST,
+        RpcCode::NotFound => StatusCode::NOT_FOUND,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }

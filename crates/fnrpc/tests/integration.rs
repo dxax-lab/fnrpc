@@ -368,7 +368,7 @@ async fn test_middleware_before_hook_short_circuit() {
 
     let result = router.dispatch(&(), "macro_health", b"null", false).await;
     assert!(result.is_err());
-    assert_eq!(result.unwrap_err().code, "BLOCKED");
+    assert_eq!(result.unwrap_err().code.as_str(), "BLOCKED");
     // Before hook was called
     assert_eq!(call_count.load(Ordering::SeqCst), 1);
 }
@@ -773,7 +773,7 @@ async fn typed_error_uses_trait_code_and_data() {
     )
     .await
     .unwrap_err();
-    assert_eq!(err.code, "TITLE_ROLLED_BACK");
+    assert_eq!(err.code.as_str(), "TITLE_ROLLED_BACK");
     assert_eq!(err.data["title"], "old");
     assert_eq!(err.message, "typed error: old");
 }
@@ -788,4 +788,26 @@ async fn typed_error_ok_path_still_works() {
     .await
     .unwrap();
     assert_eq!(out, "ok");
+}
+
+// ── RpcCode ────────────────────────────────────────────────────────────────
+
+#[test]
+fn rpc_code_wire_compat_and_zero_alloc_borrowed() {
+    use fnrpc::error::RpcCode;
+    // Standard codes parse back to their variants (no allocation).
+    let code: RpcCode = "BAD_REQUEST".parse().unwrap();
+    assert_eq!(code, RpcCode::BadRequest);
+    assert_eq!(serde_json::to_string(&code).unwrap(), r#""BAD_REQUEST""#);
+    // Static custom codes borrow (zero allocation).
+    let code = RpcCode::from("TITLE_ROLLED_BACK");
+    assert!(matches!(code, RpcCode::Custom(std::borrow::Cow::Borrowed(_))));
+    assert_eq!(serde_json::to_string(&code).unwrap(), r#""TITLE_ROLLED_BACK""#);
+    // Runtime codes own their string.
+    let code = RpcCode::from(format!("DOMAIN_{}", 42));
+    assert!(matches!(code, RpcCode::Custom(std::borrow::Cow::Owned(_))));
+    assert_eq!(code.as_str(), "DOMAIN_42");
+    // Deserialize back from wire string.
+    let back: RpcCode = serde_json::from_str(r#""TITLE_ROLLED_BACK""#).unwrap();
+    assert_eq!(back.as_str(), "TITLE_ROLLED_BACK");
 }
