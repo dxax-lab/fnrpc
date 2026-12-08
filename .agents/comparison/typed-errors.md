@@ -111,3 +111,40 @@ an **opt-in** `ErrorStatusLayer` that rewrites `Err(RpcErr)` into an
 using the existing `HookLayer::after` hook (`middlewares/hook.rs:69-74`) which
 already receives `&mut Result<RpcOutput, RpcErr>`. Transports then only honour
 `out.http.status` (they already do) and stop mapping codes themselves.
+
+## Proposal: an `RpcError` trait implemented by user error types
+
+Question: RpcErr.code is currently an unconstrained `String`, with conventional
+values (`BAD_REQUEST`, `NOT_FOUND`, `INTERNAL_SERVER_ERROR`, ...) matched by
+string in three transports. User proposed: let error types implement an
+`RpcError` trait; fall back to a default for types that do not.
+
+Key Rust constraint: **no specialization**. A blanket
+`impl<T: Display> RpcError for T` conflicts with user `impl RpcError for MyError`,
+so "auto default + optional override" cannot be expressed that way.
+
+Viable shape:
+
+```rust
+pub trait RpcError: std::fmt::Display + serde::Serialize {
+    fn code(&self) -> &str { "INTERNAL_SERVER_ERROR" }
+    fn data(&self) -> serde_json::Value { serde_json::to_value(self).unwrap_or_default() }
+}
+```
+- Blanket impls for `String`, `&str`, and `RpcErr` itself keep common errors
+  working with no user code.
+- Custom errors add `#[derive(RpcError)]` (or a one-line manual impl) to opt
+  into a custom `code` and structured `data`.
+- The `#[rpc_query]` macro requires `E: RpcError` in the generated bound;
+  `Err(e)` becomes `RpcErr::new(e.code(), e.to_string()).with_data(e.data())`.
+- Contract-gen emits `error: E` from the declared Err type.
+
+Tradeoff vs the user's "no impl → default" wording: with this shape a custom
+error still needs a derive/impl, but the *implementation* is empty when the
+defaults suffice. Silent fallback for arbitrary types is not possible on
+stable Rust, and would hide mistakes anyway — a compile error telling the user
+to derive `RpcError` is safer.
+
+This also gives a natural place to eventually turn `code` into an enum:
+the trait's `code()` can return a typed `RpcErrorCode` instead of `&str`, and
+the transports' `code.as_str()` matches become exhaustive.
