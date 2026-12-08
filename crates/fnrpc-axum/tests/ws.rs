@@ -42,7 +42,9 @@ async fn ws_over_axum_handles_call() {
     let req = WsRequest {
         id: 1,
         path: "greet".into(),
-        input: serde_json::to_string(&serde_json::json!("world")).unwrap(),
+        input: fnrpc::ws_protocol::WsPayload::from(
+            serde_json::to_string(&serde_json::json!("world")).unwrap(),
+        ),
         cancel: false,
         ..Default::default()
     };
@@ -63,7 +65,7 @@ async fn ws_over_axum_handles_call() {
     match resp.kind {
         WsResponseKind::Ok { data } => {
             assert_eq!(
-                serde_json::from_str::<String>(&data).unwrap(),
+                serde_json::from_slice::<String>(data.as_bytes()).unwrap(),
                 "Hello, world!"
             );
         }

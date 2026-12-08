@@ -116,9 +116,11 @@ fnrpc has the analogous split already: `CodecPlugin` is bound into the router
 (payload codec, transport-independent) and `WsIo` is the transport adapter.
 The only missing piece is not a new codec layer — it is that the WS envelope
 currently hardcodes a JSON `String` representation for codec-produced bytes.
-If that envelope gets a binary-payload variant, fnrpc matches Effect's
-orthogonality: change the codec via the router, change the transport via the
-adapter, no cross-dependency.
+fnrpc now has that binary-payload variant: `WsPayload` serializes valid UTF-8
+bytes as a plain JSON string (historical wire format) and other bytes as
+`{"b64":"..."}`. Codec plugins still emit raw `Vec<u8>` and stay transport-
+independent; only the WS envelope handles the UTF-8 concern. This gives the
+same orthogonality as Effect: change codec via router, transport via adapter.
 
 ### socket.io (cloned at `/home/aa/repos/lib_ls/learn_ls/socket.io`)
 

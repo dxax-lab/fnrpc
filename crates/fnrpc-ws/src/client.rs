@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
+use fnrpc::ws_protocol::{WsPayload, WsRequest, WsResponse, WsResponseKind};
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};
@@ -196,7 +196,7 @@ impl WsClient {
         self.call_frame(WsRequest {
             id: self.id(),
             path: path.into(),
-            input: input.to_owned(),
+            input: WsPayload::new(input.as_bytes().to_vec()),
             ..Default::default()
         })
         .await
@@ -430,7 +430,7 @@ impl WsCall {
     pub fn send(&self, data: impl Into<String>) -> Result<(), String> {
         self.tx
             .send(Outgoing {
-                frame: WsRequest::item(self.id, data),
+                frame: WsRequest::item(self.id, data.into().into_bytes()),
                 reply: None,
             })
             .map_err(|_| "ws client driver stopped".to_string())

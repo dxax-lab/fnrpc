@@ -18,7 +18,114 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use base64::Engine as _;
+
 use crate::error::RpcErr;
+
+/// Codec-produced bytes carried in a WS envelope field.
+///
+/// Wire format stays compatible with plain JSON strings: if the bytes are
+/// valid UTF-8 they are serialized as a JSON string (the historical format);
+/// otherwise they are serialized as `{"b64":"..."}`. This keeps JSON codecs
+/// byte-for-byte identical on the wire while making binary codecs (protobuf,
+/// postcard, msgpack) lossless — no `from_utf8_lossy` corruption.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WsPayload(Vec<u8>);
+
+impl WsPayload {
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.0
+    }
+}
+
+impl From<Vec<u8>> for WsPayload {
+    fn from(b: Vec<u8>) -> Self {
+        Self(b)
+    }
+}
+impl From<String> for WsPayload {
+    fn from(s: String) -> Self {
+        Self(s.into_bytes())
+    }
+}
+impl From<&str> for WsPayload {
+    fn from(s: &str) -> Self {
+        Self(s.as_bytes().to_vec())
+    }
+}
+impl PartialEq<str> for WsPayload {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other.as_bytes()
+    }
+}
+impl PartialEq<&str> for WsPayload {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == other.as_bytes()
+    }
+}
+impl PartialEq<String> for WsPayload {
+    fn eq(&self, other: &String) -> bool {
+        self.0 == other.as_bytes()
+    }
+}
+
+impl serde::Serialize for WsPayload {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match std::str::from_utf8(&self.0) {
+            Ok(s) => serializer.serialize_str(s),
+            Err(_) => {
+                use serde::ser::SerializeMap;
+                let mut map = serializer.serialize_map(Some(1))?;
+                map.serialize_entry(
+                    "b64",
+                    &base64::engine::general_purpose::STANDARD.encode(&self.0),
+                )?;
+                map.end()
+            }
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for WsPayload {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::{MapAccess, Visitor};
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = WsPayload;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a string or a {b64: ...} object")
+            }
+            fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<WsPayload, E> {
+                Ok(WsPayload(s.as_bytes().to_vec()))
+            }
+            fn visit_string<E: serde::de::Error>(self, s: String) -> Result<WsPayload, E> {
+                Ok(WsPayload(s.into_bytes()))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<WsPayload, A::Error> {
+                let mut b64: Option<String> = None;
+                while let Some(key) = map.next_key::<String>()? {
+                    if key == "b64" {
+                        b64 = Some(map.next_value()?);
+                    } else {
+                        let _: serde::de::IgnoredAny = map.next_value()?;
+                    }
+                }
+                let b64 = b64.ok_or_else(|| serde::de::Error::custom("missing b64"))?;
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(&b64)
+                    .map_err(serde::de::Error::custom)?;
+                Ok(WsPayload(bytes))
+            }
+        }
+        deserializer.deserialize_any(V)
+    }
+}
 
 /// A request frame sent by a WS client.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -31,7 +138,7 @@ pub struct WsRequest {
     ///
     /// Encoding bytes as a string (rather than a JSON array of numbers)
     /// keeps the frame small and works with binary codecs transparently.
-    pub input: String,
+    pub input: WsPayload,
     /// If true, cancel a running subscription with this id instead of
     /// starting a new call. The server drops the stream and stops pushing
     /// chunks; no response frame is sent for the cancel itself.
@@ -55,7 +162,7 @@ pub struct WsRequest {
     pub hello: Option<Vec<String>>,
     /// Bidirectional stream item: payload for an open call.
     #[serde(default)]
-    pub item: Option<String>,
+    pub item: Option<WsPayload>,
     /// Resume request: (session_id, [(call_id, cursor)]).
     #[serde(default)]
     pub resume: Option<(u64, Vec<(u64, u64)>)>,
@@ -115,10 +222,10 @@ impl WsRequest {
     }
 
     /// Send a bidirectional stream item to an open call.
-    pub fn item(id: u64, data: impl Into<String>) -> Self {
+    pub fn item(id: u64, data: impl Into<Vec<u8>>) -> Self {
         Self {
             id,
-            item: Some(data.into()),
+            item: Some(WsPayload::new(data.into())),
             ..Self::default()
         }
     }
@@ -173,13 +280,13 @@ pub struct WsResponse {
 #[serde(rename_all = "snake_case")]
 pub enum WsResponseKind {
     /// A single-value result (query / mutate).
-    Ok { data: String },
+    Ok { data: WsPayload },
     /// An application or protocol error.
     Err { error: WsError },
     /// One item from a streaming result (subscribe).
     /// `seq` is a 1-based position for resume.
     Chunk {
-        data: String,
+        data: WsPayload,
         #[serde(default)]
         seq: u64,
     },
@@ -202,7 +309,7 @@ impl WsResponse {
         Self {
             id,
             kind: WsResponseKind::Ok {
-                data: String::from_utf8_lossy(&data).into_owned(),
+                data: WsPayload::new(data),
             },
         }
     }
@@ -227,7 +334,7 @@ impl WsResponse {
         Self {
             id,
             kind: WsResponseKind::Chunk {
-                data: String::from_utf8_lossy(&data).into_owned(),
+                data: WsPayload::new(data),
                 seq,
             },
         }
@@ -286,7 +393,7 @@ impl WsRequest {
 /// `String::from_utf8_lossy` used when building responses; for UTF-8 codecs
 /// (JSON, protobuf-text) this is a no-op, and binary codecs are expected to
 /// use a base64-like encoding of their own inside `data`.
-pub fn decode_input(input: &str) -> Vec<u8> {
+pub fn decode_input(input: &WsPayload) -> Vec<u8> {
     input.as_bytes().to_vec()
 }
 
@@ -297,6 +404,49 @@ pub type WsMeta = Value;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn binary_payload_roundtrip() {
+        // Bytes that are not valid UTF-8 must survive the JSON envelope.
+        let raw = vec![0xff, 0xfe, 0x00, 0x80, 0x7f];
+        let payload = WsPayload::new(raw.clone());
+        let json = serde_json::to_string(&payload).unwrap();
+        assert!(json.contains("b64"), "binary payload should use b64 object");
+        let back: WsPayload = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.as_bytes(), raw.as_slice());
+    }
+
+    #[test]
+    fn utf8_payload_stays_plain_string() {
+        let payload = WsPayload::from("hello");
+        let json = serde_json::to_string(&payload).unwrap();
+        assert_eq!(json, r#""hello""#);
+        let back: WsPayload = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, "hello");
+    }
+
+    #[test]
+    fn binary_payload_via_request_and_response() {
+        // Simulate a binary codec (e.g. protobuf) whose bytes are not UTF-8.
+        let codec_bytes = vec![0x08, 0xff, 0xff, 0xff, 0xff, 0x0f, 0x12, 0x80];
+        let req = WsRequest {
+            id: 9,
+            path: "binary.echo".into(),
+            input: WsPayload::new(codec_bytes.clone()),
+            ..Default::default()
+        };
+        let req_json = serde_json::to_string(&req).unwrap();
+        let req_back = WsRequest::from_bytes(req_json.as_bytes()).unwrap();
+        assert_eq!(decode_input(&req_back.input), codec_bytes);
+
+        let resp = WsResponse::ok(9, codec_bytes.clone());
+        let resp_json = serde_json::to_string(&resp).unwrap();
+        let resp_back = WsResponse::from_bytes(resp_json.as_bytes()).unwrap();
+        match resp_back.kind {
+            WsResponseKind::Ok { data } => assert_eq!(data.as_bytes(), codec_bytes.as_slice()),
+            _ => panic!(),
+        }
+    }
 
     #[test]
     fn request_roundtrip() {
@@ -311,7 +461,7 @@ mod tests {
         let parsed = WsRequest::from_bytes(&bytes).unwrap();
         assert_eq!(parsed.id, 42);
         assert_eq!(parsed.path, "echo");
-        assert_eq!(parsed.input, r#""hello""#);
+        assert_eq!(parsed.input.as_bytes(), r#""hello""#.as_bytes());
     }
 
     #[test]
@@ -322,7 +472,7 @@ mod tests {
         assert_eq!(parsed.id, 1);
         match parsed.kind {
             WsResponseKind::Ok { data } => {
-                assert_eq!(data, r#"{"json":"hi","meta":[]}"#);
+                assert_eq!(data.as_bytes(), r#"{"json":"hi","meta":[]}"#.as_bytes());
             }
             _ => panic!("expected ok"),
         }

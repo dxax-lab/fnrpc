@@ -147,7 +147,7 @@ let app = Router::new()
 - Control frames: `ack_mode` backpressure, `ping`/`Pong`, `interrupt(reason)`, `eof` half-close, `hello` negotiation, `item` (bidi), `resume` (wire field only)
 - `BidiFn` / `BidiRegistry` + `handle_connection_bidi` — client-to-server streaming
 - Client-side stream resume is **not** in the library: see `examples/with-ws-resume` (app-level `replay(cursor)` procedure), zero cost for non-resume users.
-- Known gap: WS payload fields use `String::from_utf8_lossy`, so binary codecs (protobuf/postcard) are lossy over WS. Needs base64 or binary frames.
+- Binary payloads: `WsPayload` wraps codec bytes — valid UTF-8 stays a plain JSON string (wire-compatible), binary bytes use `{"b64":...}`. No `from_utf8_lossy`; codec plugins stay transport-independent.
 
 ## Built-in plugin crates (`packages/plugins/`)
 

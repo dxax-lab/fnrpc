@@ -60,7 +60,9 @@ async fn rpc_call_over_xitca_ws() {
     let req = fnrpc::ws_protocol::WsRequest {
         id: 1,
         path: "greet".into(),
-        input: serde_json::to_string(&serde_json::json!("world")).unwrap(),
+        input: fnrpc::ws_protocol::WsPayload::from(
+            serde_json::to_string(&serde_json::json!("world")).unwrap(),
+        ),
         cancel: false,
         ..Default::default()
     };
@@ -81,7 +83,7 @@ async fn rpc_call_over_xitca_ws() {
     match resp.kind {
         fnrpc::ws_protocol::WsResponseKind::Ok { data } => {
             assert_eq!(
-                serde_json::from_str::<String>(&data).unwrap(),
+                serde_json::from_slice::<String>(data.as_bytes()).unwrap(),
                 "Hello, world!"
             );
         }

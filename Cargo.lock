@@ -1664,6 +1664,7 @@ dependencies = [
 name = "fnrpc"
 version = "0.4.6"
 dependencies = [
+ "base64 0.22.1",
  "fnrpc-codec-envelope",
  "fnrpc-codec-json-schema",
  "fnrpc-macros",
