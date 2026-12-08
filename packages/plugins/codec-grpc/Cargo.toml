@@ -7,10 +7,10 @@ license.workspace = true
 
 [features]
 default = ["fnrpc-server"]
-fnrpc-server = []
+fnrpc-server = ["fnrpc/fnrpc-server"]
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, default-features = false }
 prost = "0.14"
 bytes = "1"
 serde = { version = "1", features = ["derive"] }

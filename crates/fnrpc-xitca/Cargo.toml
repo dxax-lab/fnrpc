@@ -7,10 +7,10 @@ license = "MIT"
 
 [features]
 default = ["fnrpc-server"]
-fnrpc-server = []
+fnrpc-server = ["fnrpc/fnrpc-server"]
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, default-features = false }
 fnrpc-ws.workspace = true
 tokio = { version = "1", features = ["sync", "rt"] }
 xitca-web = { version = "0.8", features = ["json", "params", "urlencoded", "websocket"] }

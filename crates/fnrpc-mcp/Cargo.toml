@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 
 [features]
 default = ["stdio", "http", "fnrpc-server", "fnrpc-contract"]
-fnrpc-server = []
+fnrpc-server = ["fnrpc/fnrpc-server"]
 fnrpc-contract = []
 stdio = []
 http = []
@@ -21,7 +21,7 @@ name = "mcp_stdio"
 path = "examples/mcp_stdio.rs"
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, default-features = false }
 fnrpc-contract.workspace = true
 inventory = "0.3"
 serde = { version = "1", features = ["derive"] }

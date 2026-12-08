@@ -21,7 +21,7 @@ specta-serde = { workspace = true, optional = true }
 
 [features]
 fnrpc-server = []
-default = ["ts-bindings", "fnrpc-server"]
+default = ["ts-bindings"]
 bigint-schema = ["dep:specta", "dep:specta-serde"]
 tracing = ["dep:tracing"]
 ts-bindings = []

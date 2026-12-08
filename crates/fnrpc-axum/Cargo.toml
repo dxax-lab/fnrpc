@@ -8,10 +8,10 @@ repository = "https://github.com/dxax-lab/fnrpc"
 
 [features]
 default = ["fnrpc-server"]
-fnrpc-server = []
+fnrpc-server = ["fnrpc/fnrpc-server"]
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, default-features = false }
 fnrpc-ws.workspace = true
 axum = { version = "0.8", features = ["ws"] }
 serde_json.workspace = true

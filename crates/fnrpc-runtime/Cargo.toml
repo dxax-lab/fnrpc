@@ -7,10 +7,10 @@ license = "MIT OR Apache-2.0"
 
 [features]
 default = ["fnrpc-server"]
-fnrpc-server = []
+fnrpc-server = ["fnrpc/fnrpc-server"]
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, default-features = false }
 tokio = { version = "1", features = ["rt", "net", "macros"] }
 serde_json.workspace = true
 specta = { workspace = true }

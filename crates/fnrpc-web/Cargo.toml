@@ -6,7 +6,7 @@ description = "Standalone fnrpc HTTP server on xitca-http + xitca-server — zer
 license = "MIT"
 
 [dependencies]
-fnrpc.workspace = true
+fnrpc = { workspace = true, default-features = false }
 xitca-server = { version = "0.7", features = ["io-uring"] }
 xitca-http = { version = "0.9", features = ["http1", "http2", "io-uring"] }
 xitca-service = "0.3"
@@ -18,7 +18,7 @@ http-file = { version = "0.3", optional = true }
 tokio = { version = "1", features = ["fs"], optional = true }
 
 [features]
-fnrpc-server = []
+fnrpc-server = ["fnrpc/fnrpc-server"]
 default = ["fnrpc-server"]
 # HTTP/2 support (h2c prior-knowledge or ALPN via a TLS-enabled builder).
 http2 = []
