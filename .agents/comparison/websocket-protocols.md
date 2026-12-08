@@ -59,10 +59,40 @@ fnrpc's current resume keeps the last 1024 chunks per call in memory and
 replays after a cursor on the same connection. Cross-connection resume needs a
 shared session store; TS Effect RPC does not have this either.
 
+## Cross-connection resume: Effect TS has no such feature
+
+Effect RPC (TS) deliberately keeps durability out of the transport. When a
+TS user needs "continue after reconnect", the standard answer is layered:
+
+1. **RPC transport**: `retryTransientErrors` + `retryPolicy` reconnect the
+   socket. In-flight calls fail with `SocketReadError`; only *new* calls
+   succeed. There is no stream resume at this layer.
+2. **`@effect/cluster` `MessageStorage`**: requests and replies are persisted
+   behind a pluggable backend (primary-key dedup, duplicate-result detection,
+   `unprocessedMessages` query). A redelivered request is recognised and its
+   original reply is returned — idempotency rather than byte-level replay.
+3. **Durable workflows** (`ClusterWorkflowEngine`): "resume" is a persisted
+   cluster entity message; an execution can replay on another runner.
+
+So Effect's philosophy is: **RPC is a transport; durability belongs to the
+application/cluster layer**. It does not put session/cursor state in the
+protocol.
+
+id_effect_rpc (Rust) made the opposite choice: it pushes durability down
+into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
+server to maintain a session store and replay buffered chunks.
+
+fnrpc currently sits in between: we have `Resume` with an in-memory chunk
+buffer, which works on a single connection (and already exceeds the TS
+implementation). Cross-connection resume would require a shared session
+store — i.e. adopting the id_effect_rpc model. Given Effect TS users solve
+this at the app layer, it is reasonable to leave it there too.
+
 ## Gaps worth closing (in rough priority order)
 
-1. Cross-connection session store for resume (only id_effect_rpc has it).
-3. postcard codec plugin (codec-layer concern, not WS transport).
+1. Cross-connection session store for resume (only id_effect_rpc has it;
+   Effect TS solves this at the app/cluster layer instead).
+2. postcard codec plugin (codec-layer concern, not WS transport).
 
 Done since this note was written: ping timeout detection (liveness from any
 frame, per TS Effect RPC), `MAX_FRAME_BYTES` enforcement on recv, and `Eof`
