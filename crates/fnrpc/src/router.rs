@@ -38,6 +38,11 @@ pub struct ProcedureMeta {
     /// Fully-qualified Rust type name, used by non-TS contract-gen backends.
     pub input_rust: &'static str,
     pub output_rust: &'static str,
+    /// Rust type of the typed error (RpcErr when the procedure uses the
+    /// framework error channel).
+    pub error_rust: &'static str,
+    /// TS ref of the typed error, resolved under contract-gen.
+    pub error_ts_ref: Option<String>,
 }
 
 /// Metadata for a single procedure (minimal form without contract generation).
@@ -49,6 +54,11 @@ pub struct ProcedureMeta {
     pub method: &'static str,
     pub input_rust: &'static str,
     pub output_rust: &'static str,
+    /// Rust type of the typed error (RpcErr when the procedure uses the
+    /// framework error channel).
+    pub error_rust: &'static str,
+    /// TS ref of the typed error, resolved under contract-gen.
+    pub error_ts_ref: Option<String>,
 }
 
 // ── ErasedHandler ─────────────────────────────────────
@@ -530,6 +540,49 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
 
     /// In-place variant of [`route_fn`](Self::route_fn), used by the
     /// compile-time inventory registry where the builder is behind `&mut`.
+    /// Like [`register_fn_in_place`](Self::register_fn_in_place) but records
+    /// the typed error declared by a `Result<T, E>` handler. Called by the
+    /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` macros.
+    pub fn register_fn_typed<H: RpcFn<Ctx> + 'static, E: crate::handler::RpcType>(
+        &mut self,
+        handler: H,
+    ) {
+        #[cfg(feature = "contract-gen")]
+        {
+            use specta::Type;
+            let input_dt = <H::Input as Type>::definition(&mut self.types);
+            let output_dt = <H::Output as Type>::definition(&mut self.types);
+            let error_dt = <E as Type>::definition(&mut self.types);
+            self.procedures.push(ProcedureMeta {
+                key: H::KEY,
+                kind: H::KIND,
+                method: H::METHOD,
+                input: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&input_dt, &self.types),
+                },
+                output: crate::handler::TsTypeInfo {
+                    ts_ref: gen_ts_client::resolve_ts_ref(&output_dt, &self.types),
+                },
+                input_rust: std::any::type_name::<H::Input>(),
+                output_rust: std::any::type_name::<H::Output>(),
+                error_rust: std::any::type_name::<E>(),
+                error_ts_ref: Some(gen_ts_client::resolve_ts_ref(&error_dt, &self.types)),
+            });
+        }
+        #[cfg(not(feature = "contract-gen"))]
+        self.procedures.push(ProcedureMeta {
+            key: H::KEY,
+            kind: H::KIND,
+            method: H::METHOD,
+            input_rust: std::any::type_name::<H::Input>(),
+            output_rust: std::any::type_name::<H::Output>(),
+            error_rust: std::any::type_name::<E>(),
+            error_ts_ref: None,
+        });
+        let codec_handler = self.codec.bind(handler);
+        self.register_bound_handler(H::KEY, H::KIND, H::METHOD, codec_handler);
+    }
+
     pub fn register_fn_in_place<H: RpcFn<Ctx> + 'static>(&mut self, handler: H) {
         #[cfg(feature = "contract-gen")]
         {
@@ -547,6 +600,8 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 },
                 input_rust: std::any::type_name::<H::Input>(),
                 output_rust: std::any::type_name::<H::Output>(),
+                error_rust: std::any::type_name::<crate::error::RpcErr>(),
+                error_ts_ref: None,
             });
         }
         #[cfg(not(feature = "contract-gen"))]
@@ -765,6 +820,8 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 },
                 input_rust: std::any::type_name::<H::Input>(),
                 output_rust: std::any::type_name::<H::Output>(),
+                error_rust: std::any::type_name::<crate::error::RpcErr>(),
+                error_ts_ref: None,
             });
         }
         #[cfg(not(feature = "contract-gen"))]

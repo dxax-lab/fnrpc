@@ -219,11 +219,16 @@ pub(crate) fn render(types: &specta::Types, procedures: &[ProcedureMeta]) -> Str
     for meta in procedures {
         let kind = meta.kind;
         let method = meta.method;
+        let error_ref = meta
+            .error_ts_ref
+            .clone()
+            .unwrap_or_else(|| "RpcErr".to_string());
         out.push_str(&format!(
-            "  {}: {{ kind: \"{kind}\"; method: \"{method}\"; input: {}; output: {}; error: RpcErr }};\n",
+            "  {}: {{ kind: \"{kind}\"; method: \"{method}\"; input: {}; output: {}; error: {} }};\n",
             meta.key,
             meta.input.ts_ref,
             meta.output.ts_ref,
+            error_ref,
         ));
     }
     out.push_str("}\n");

@@ -3,8 +3,8 @@
 #![allow(dead_code)]
 
 fnrpc::define_ctx!();
-use fnrpc::error::RpcErr;
 use fnrpc::direct::RpcFnDirect;
+use fnrpc::error::RpcErr;
 use fnrpc::handler::RpcFn;
 use fnrpc::middlewares::hook::HookLayer;
 use fnrpc::output::RpcOutput;
@@ -201,7 +201,9 @@ async fn test_ts_info() {
 
 #[tokio::test]
 async fn test_macro_mutate_kind() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_macro_mutate).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .route_fn(__fnrpc_token_macro_mutate)
+        .build();
     let meta = router
         .procedures()
         .iter()
@@ -235,7 +237,10 @@ async fn test_macro_ctx_rpc() {
     };
     let input = serde_json::json!({ "name": "world" });
 
-    let result = __fnrpc_token_macro_ctx_greet.call(&ctx, input).await.unwrap();
+    let result = __fnrpc_token_macro_ctx_greet
+        .call(&ctx, input)
+        .await
+        .unwrap();
     let output: GreetOutput = serde_json::from_value(payload_of(result)).unwrap();
     assert_eq!(output.message, "yo world");
 }
@@ -320,13 +325,18 @@ async fn test_multi_param_ctx() {
         prefix: "x".to_string(),
     };
     let input = serde_json::json!([3, 4]);
-    let result = __fnrpc_token_multi_param_ctx.call(&ctx, input).await.unwrap();
+    let result = __fnrpc_token_multi_param_ctx
+        .call(&ctx, input)
+        .await
+        .unwrap();
     assert_eq!(payload_of(result), serde_json::json!("7x"));
 }
 
 #[tokio::test]
 async fn test_multi_param_ts_info() {
-    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_multi_param).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .route_fn(__fnrpc_token_multi_param)
+        .build();
     let meta = router
         .procedures()
         .iter()
@@ -674,7 +684,9 @@ fn test_subscribe_input_type_is_generated() {
     // `export type` definition, not just a dangling reference in `Procedures`.
     // Previously `subscribe` skipped registering types into the shared
     // registry, so `SubInput` was referenced but never defined.
-    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_sub_struct).build();
+    let router = RpcRouterBuilder::<()>::new()
+        .subscribe(__fnrpc_token_sub_struct)
+        .build();
     let bindings = fnrpc::gen_ts_client::generate_ts_client(&router);
 
     assert!(
@@ -727,4 +739,53 @@ async fn test_route_bytes_stays_untouched() {
         .unwrap();
     assert_eq!(&*out.data, b"ok");
     assert!(out.http.is_none());
+}
+
+// ── Typed RpcError ─────────────────────────────────────────────────────────
+
+#[derive(Debug, serde::Serialize, fnrpc::RpcError)]
+#[cfg_attr(feature = "contract-gen", derive(specta::Type))]
+#[rpc_error(code = "TITLE_ROLLED_BACK")]
+struct TypedError {
+    title: &'static str,
+}
+impl std::fmt::Display for TypedError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "typed error: {}", self.title)
+    }
+}
+
+#[fnrpc::rpc_query]
+fn typed_err_proc(input: bool) -> Result<String, TypedError> {
+    if input {
+        Ok("ok".into())
+    } else {
+        Err(TypedError { title: "old" })
+    }
+}
+
+#[tokio::test]
+async fn typed_error_uses_trait_code_and_data() {
+    use fnrpc::handler::RpcFn;
+    let err = <__fnrpc_token_typed_err_proc as RpcFn<()>>::exec(
+        &(),
+        serde_json::from_str("false").unwrap(),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(err.code, "TITLE_ROLLED_BACK");
+    assert_eq!(err.data["title"], "old");
+    assert_eq!(err.message, "typed error: old");
+}
+
+#[tokio::test]
+async fn typed_error_ok_path_still_works() {
+    use fnrpc::handler::RpcFn;
+    let out = <__fnrpc_token_typed_err_proc as RpcFn<()>>::exec(
+        &(),
+        serde_json::from_str("true").unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out, "ok");
 }

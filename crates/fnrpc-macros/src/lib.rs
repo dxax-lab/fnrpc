@@ -7,6 +7,7 @@ mod bytes_handler;
 mod func;
 mod params;
 mod raw_handler;
+mod rpc_error;
 mod state;
 mod subscribe;
 
@@ -450,4 +451,13 @@ pub fn define_ctx(input: TokenStream) -> TokenStream {
         pub type __FnrpcCtx = #ctx;
     }
     .into()
+}
+
+/// Derive [`RpcError`](fnrpc::error::RpcError) for a typed error.
+///
+/// By default `code()` is the Rust type name and `data()` is the serialized
+/// error. Override with `#[rpc_error(code = "MY_CODE")]`.
+#[proc_macro_derive(RpcError, attributes(rpc_error))]
+pub fn derive_rpc_error(item: TokenStream) -> TokenStream {
+    rpc_error::derive_rpc_error(item)
 }

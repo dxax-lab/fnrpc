@@ -1804,7 +1804,9 @@ dependencies = [
  "futures",
  "rustls",
  "rustls-pki-types",
+ "serde",
  "serde_json",
+ "specta",
  "tokio",
  "tokio-tungstenite 0.28.0",
 ]

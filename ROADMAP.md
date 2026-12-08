@@ -19,6 +19,7 @@
 - [x] **`ContractGenPlugin`** — 可注册多个契约生成后端（ts / rust / json-schema）
 - [ ] **`fnrpc-web` 静态文件优化** — 用 `http-file` crate 替换手写的 `tokio::fs::read`
 - [x] **文档** — `SUMMARY.md` 更新，API 文档完善
+- [x] **类型化 per-procedure 错误** — `RpcError` trait + `#[derive(RpcError)]`，`Result<T,E>` 的 E 序列化进 RpcErr.data，contract-gen 输出 `error: E`
 - [ ] **gRPC trailers 适配** — `RpcErr.code` → `grpc-status` header/trailer（transport 层）
 - [x] **xitca WS 适配** — `XitcaWsIo` + `serve_ws` 桥接回调模型，端到端测试通过
 - [x] **WS 控制帧** — ack 背压、ping/pong + 超时、interrupt、eof 半关闭、hello 协商、双向流、Rust 客户端 + retry/heartbeat

@@ -92,3 +92,71 @@ impl From<&str> for RpcErr {
         Self::internal(s)
     }
 }
+
+/// A typed per-procedure error.
+///
+/// `#[rpc_query]` / `#[rpc_subscribe]` accept `Result<T, E>` where `E`
+/// implements this trait, and convert the error into the canonical
+/// [`RpcErr`] envelope: `code()` → `code`, `Display` → `message`,
+/// `data()` → structured payload. This keeps one error channel across
+/// HTTP, WS, and gRPC while preserving the error's type and structure.
+///
+/// Implement it with `#[derive(RpcError)]` (or by hand). The defaults are
+/// enough when the type name is an acceptable code and serializing `self`
+/// is an acceptable payload; override `code` with
+/// `#[rpc_error(code = "MY_CODE")]` on the derive.
+///
+/// Blanket impls exist for `RpcErr`, `String`, and `&str`, so existing
+/// handlers that return `Result<T, RpcErr>` keep working unchanged.
+pub trait RpcError: fmt::Display + Serialize {
+    /// Wire error code. Defaults to the Rust type name.
+    fn code(&self) -> String {
+        std::any::type_name::<Self>().to_string()
+    }
+
+    /// Structured error payload. Defaults to serializing the error itself.
+    fn data(&self) -> Value {
+        serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+
+    /// Convert into the canonical [`RpcErr`] envelope.
+    fn into_rpc_err(self) -> RpcErr
+    where
+        Self: Sized,
+    {
+        let code = self.code();
+        let message = self.to_string();
+        let data = self.data();
+        RpcErr::new(code, message).with_data(data)
+    }
+}
+
+impl RpcError for RpcErr {
+    fn code(&self) -> String {
+        self.code.clone()
+    }
+    fn data(&self) -> Value {
+        self.data.clone()
+    }
+    fn into_rpc_err(self) -> RpcErr {
+        self
+    }
+}
+
+impl RpcError for String {
+    fn code(&self) -> String {
+        "INTERNAL_SERVER_ERROR".to_string()
+    }
+    fn data(&self) -> Value {
+        Value::Null
+    }
+}
+
+impl RpcError for &str {
+    fn code(&self) -> String {
+        "INTERNAL_SERVER_ERROR".to_string()
+    }
+    fn data(&self) -> Value {
+        Value::Null
+    }
+}

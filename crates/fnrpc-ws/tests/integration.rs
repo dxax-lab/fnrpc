@@ -9,7 +9,7 @@ use fnrpc::{rpc_query, rpc_subscribe};
 use fnrpc_ws::{TungsteniteIo, WsRequest, WsResponse, WsResponseKind, handle_connection};
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
-use tokio_tungstenite::{connect_async, tungstenite::Message};
+use tokio_tungstenite::{accept_async, connect_async, tungstenite::Message};
 
 #[rpc_query]
 async fn echo(input: String) -> String {
@@ -309,4 +309,62 @@ async fn interrupt_stops_stream() {
     .await
     .unwrap();
     assert!(matches!(end.kind, WsResponseKind::End));
+}
+
+// ── Typed error over WS ───────────────────────────────────────────────────
+
+#[derive(Debug, serde::Serialize, specta::Type, fnrpc::RpcError)]
+#[rpc_error(code = "ROLLBACK")]
+struct Rollback {
+    title: &'static str,
+}
+impl std::fmt::Display for Rollback {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "rollback: {}", self.title)
+    }
+}
+
+#[fnrpc::rpc_query]
+fn typed_error_ws(ok: bool) -> Result<String, Rollback> {
+    if ok { Ok("ok".into()) } else { Err(Rollback { title: "old" }) }
+}
+
+#[tokio::test]
+async fn typed_error_uses_ws_err_frame() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let router = Arc::new(
+        RpcRouterBuilder::<()>::new()
+            .route_fn(__fnrpc_token_typed_error_ws)
+            .build(),
+    );
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            let ws = accept_async(socket).await.unwrap();
+            let r = router.clone();
+            tokio::spawn(handle_connection(r, (), TungsteniteIo(ws)));
+        }
+    });
+
+    let mut ws = connect_async(&url).await.unwrap().0;
+    ws.send(Message::Binary(
+        serde_json::to_vec(&WsRequest {
+            id: 1, path: "typed_error_ws".into(),
+            input: "false".into(), ..Default::default()
+        }).unwrap().into(),
+    )).await.unwrap();
+    let resp = loop {
+        let m = ws.next().await.unwrap().unwrap();
+        let bytes = match m { Message::Binary(b) => b.to_vec(), Message::Text(t) => t.as_bytes().to_vec(), _ => continue };
+        let resp = WsResponse::from_bytes(&bytes).unwrap();
+        if resp.id == 1 { break resp; }
+    };
+    match resp.kind {
+        WsResponseKind::Err { error } => {
+            assert_eq!(error.code, "ROLLBACK");
+            assert_eq!(error.data["title"], "old");
+            assert_eq!(error.message, "rollback: old");
+        }
+        _ => panic!("expected Err frame"),
+    }
 }

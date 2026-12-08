@@ -21,4 +21,6 @@ futures = "0.3"
 serde_json.workspace = true
 
 [dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+specta = { workspace = true }
 tokio = { version = "1", features = ["full"] }

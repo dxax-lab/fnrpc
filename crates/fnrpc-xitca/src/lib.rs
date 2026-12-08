@@ -172,10 +172,7 @@ where
                     .unwrap())
             }
             Err(e) => {
-                let status = match e.code.as_str() {
-                    "NOT_FOUND" => StatusCode::NOT_FOUND,
-                    _ => StatusCode::INTERNAL_SERVER_ERROR,
-                };
+                let status = StatusCode::INTERNAL_SERVER_ERROR;
                 let body = serde_json::to_vec(&e).unwrap_or_default();
                 Ok(xitca_web::http::Response::builder()
                     .status(status)
@@ -220,11 +217,7 @@ where
                 Ok(builder.body(resp_body).unwrap())
             }
             Err(e) => {
-                let status = match e.code.as_str() {
-                    "BAD_REQUEST" => StatusCode::BAD_REQUEST,
-                    "NOT_FOUND" => StatusCode::NOT_FOUND,
-                    _ => StatusCode::INTERNAL_SERVER_ERROR,
-                };
+                let status = StatusCode::INTERNAL_SERVER_ERROR;
                 let body = serde_json::to_vec(&e).unwrap_or_default();
                 Ok(xitca_web::http::Response::builder()
                     .status(status)

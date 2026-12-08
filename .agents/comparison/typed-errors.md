@@ -148,3 +148,22 @@ to derive `RpcError` is safer.
 This also gives a natural place to eventually turn `code` into an enum:
 the trait's `code()` can return a typed `RpcErrorCode` instead of `&str`, and
 the transports' `code.as_str()` matches become exhaustive.
+
+## Implemented (2026-12-08)
+
+- `RpcError` trait in `crates/fnrpc/src/error.rs`: `code()` defaults to the
+  Rust type name, `data()` defaults to the serialized error, `into_rpc_err()`
+  builds the canonical RpcErr. Blanket impls for `RpcErr`, `String`, `&str`.
+- `#[derive(RpcError)]` in `crates/fnrpc-macros/src/rpc_error.rs`, with
+  `#[rpc_error(code = "...")]` to override the code.
+- `#[rpc_query]` / `#[rpc_subscribe]` now convert `Result<T, E>` errors through
+  `E::into_rpc_err()`; structured data and custom code survive on the wire.
+- `register_fn_typed::<_, E>` records the typed error for contract-gen;
+  `ProcedureMeta.error_ts_ref` is emitted as `error: E` in `Procedures`.
+- `middlewares::error_status::error_status_layer(mapper)` is an opt-in
+  `HookLayer` that rewrites `Err(RpcErr)` into `Ok(RpcOutput)` with an explicit
+  status. Default framework error status in all three HTTP transports is 500;
+  the optional layer maps `BAD_REQUEST → 400`, `NOT_FOUND → 404` via
+  `default_status`, or a user mapper.
+- Tests: typed error code/data on the wire (Rust unit + WS end-to-end),
+  contract-gen emits the typed error, plain/`Result<T,RpcErr>` still work.

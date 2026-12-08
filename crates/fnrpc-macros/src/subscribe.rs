@@ -22,17 +22,27 @@ impl Parse for RpcSubscribeAttr {
                 let ident: syn::Ident = input.parse()?;
                 input.parse::<syn::Token![=]>()?;
                 let val = input.parse::<LitStr>()?.value();
-                if ident == "method" { method = Some(val); }
-                else if ident == "path" || ident == "key" { key = Some(val); }
-                else { return Err(syn::Error::new_spanned(ident, "expected method or path")); }
+                if ident == "method" {
+                    method = Some(val);
+                } else if ident == "path" || ident == "key" {
+                    key = Some(val);
+                } else {
+                    return Err(syn::Error::new_spanned(ident, "expected method or path"));
+                }
             } else if input.peek(LitStr) && method.is_none() && key.is_none() {
                 method = Some(input.parse::<LitStr>()?.value());
                 if input.peek(syn::Token![,]) && input.peek2(LitStr) {
                     let _: syn::Token![,] = input.parse()?;
                     key = Some(input.parse::<LitStr>()?.value());
                 }
-            } else { break; }
-            if input.peek(syn::Token![,]) { let _: syn::Token![,] = input.parse()?; } else { break; }
+            } else {
+                break;
+            }
+            if input.peek(syn::Token![,]) {
+                let _: syn::Token![,] = input.parse()?;
+            } else {
+                break;
+            }
         }
 
         Ok(RpcSubscribeAttr { method, key })
@@ -253,7 +263,12 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         quote! {
             Box::pin({
                 use ::futures::StreamExt;
-                #call.map(|__item| __item.map_err(|__e: _| fnrpc::error::RpcErr::internal(__e.to_string())))
+                #call.map(|__item| __item.map_err(|__e: _| {
+                    fn __convert<E: fnrpc::error::RpcError>(e: E) -> fnrpc::error::RpcErr {
+                        e.into_rpc_err()
+                    }
+                    __convert(__e)
+                }))
             })
         }
     } else {

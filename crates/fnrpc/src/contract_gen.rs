@@ -139,6 +139,8 @@ mod tests {
             },
             input_rust: "greet::GreetInput",
             output_rust: "greet::GreetOutput",
+            error_rust: "fnrpc::error::RpcErr",
+            error_ts_ref: None,
         }
     }
 

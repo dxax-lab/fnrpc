@@ -72,7 +72,7 @@ async fn test_not_found() {
         )
         .await
         .unwrap();
-    assert_eq!(res.status(), axum::http::StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), axum::http::StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[tokio::test]

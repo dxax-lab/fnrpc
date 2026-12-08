@@ -56,6 +56,22 @@ pub struct Orphan {
     pub nested: Inner,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Type, fnrpc::RpcError)]
+pub enum TypedError {
+    NotFound { id: u64 },
+}
+
+impl std::fmt::Display for TypedError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "not found")
+    }
+}
+
+#[fnrpc::rpc_query]
+pub async fn typed_error_proc(input: u64) -> Result<Scalars, TypedError> {
+    Err(TypedError::NotFound { id: input })
+}
+
 #[fnrpc::rpc_query]
 pub async fn scalars_get(input: Scalars) -> Scalars {
     input
@@ -268,3 +284,15 @@ fn register_type_exports_types_without_a_procedure() {
     );
 }
 
+#[test]
+fn typed_error_contract_emits_error_type() {
+    // Inventory registration uses the macro-generated `register_fn_typed`,
+    // which records the typed error for contract-gen.
+    let router = fnrpc::registry::build_from_registry(RpcRouterBuilder::<()>::new());
+    let generated = generate_ts_client(&router);
+    assert_contains(&generated, "export type TypedError =");
+    assert_contains(
+        &generated,
+        "typed_error_proc: { kind: \"query\"; method: \"GET\"; input: bigint; output: Scalars; error: TypedError };",
+    );
+}

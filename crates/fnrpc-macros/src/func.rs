@@ -25,11 +25,21 @@ impl Parse for RpcFnAttr {
         // Optional named arguments: `method = "..."`, `path = "..."`.
         // Also accept the legacy positional form: method, then path.
         while !input.is_empty() {
-            if input.peek(syn::Ident) && input.fork().parse::<syn::Ident>().map(|i| i == "method" || i == "path").unwrap_or(false) {
+            if input.peek(syn::Ident)
+                && input
+                    .fork()
+                    .parse::<syn::Ident>()
+                    .map(|i| i == "method" || i == "path")
+                    .unwrap_or(false)
+            {
                 let key: syn::Ident = input.parse()?;
                 input.parse::<syn::Token![=]>()?;
                 let val = input.parse::<LitStr>()?.value();
-                if key == "method" { method = Some(val); } else { path = Some(val); }
+                if key == "method" {
+                    method = Some(val);
+                } else {
+                    path = Some(val);
+                }
             } else if input.peek(LitStr) && method.is_none() && path.is_none() {
                 // Legacy positional form: first string is method.
                 method = Some(input.parse::<LitStr>()?.value());
@@ -201,7 +211,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     }
 
     // --- Extract output type (auto-wrap non-Result in Ok) ---
-    let (output_ty, is_result_return, is_rpc_err) = match &input_fn.sig.output {
+    let (output_ty, is_result_return, is_rpc_err, _err_ty_opt) = match &input_fn.sig.output {
         ReturnType::Type(_, ty) => {
             if let Type::Path(type_path) = ty.as_ref() {
                 let last_seg = type_path.path.segments.last().unwrap();
@@ -211,7 +221,8 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                             GenericArgument::Type(t) => {
                                 let is_rpc_err =
                                     args.args.len() > 1 && is_rpc_err_type(&args.args[1]);
-                                (quote! { #t }, true, is_rpc_err)
+                                let err_ty = args.args.get(1);
+                                (quote! { #t }, true, is_rpc_err, err_ty.cloned())
                             }
                             _ => panic!("expected type in Result<T, E>"),
                         }
@@ -219,10 +230,10 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                         panic!("expected Result<T, E>");
                     }
                 } else {
-                    (quote! { #ty }, false, false)
+                    (quote! { #ty }, false, false, None)
                 }
             } else {
-                (quote! { #ty }, false, false)
+                (quote! { #ty }, false, false, None)
             }
         }
         ReturnType::Default => panic!("function must have a return type"),
@@ -290,12 +301,15 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
         if is_rpc_err {
             quote! { #call_expr }
         } else {
-            quote! {
+            quote! {{
+                fn __convert<E: fnrpc::error::RpcError>(e: E) -> fnrpc::error::RpcErr {
+                    e.into_rpc_err()
+                }
                 match #call_expr {
                     Ok(val) => Ok(val),
-                    Err(e) => Err(fnrpc::error::RpcErr::internal(e.to_string())),
+                    Err(e) => Err(__convert(e)),
                 }
-            }
+            }}
         }
     } else {
         quote! { Ok(#call_expr) }
@@ -338,12 +352,23 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
     // Registration code is generated in both branches. The register fn
     // downcasts to the handler's concrete Ctx type (known from the signature
     // at macro-expansion time), so no runtime state lookup is needed.
+    // Custom typed error: register with E so contract-gen emits `error: E`.
+    // RpcErr / plain returns keep the framework error channel.
+    let reg_call = if !is_rpc_err && is_result_return {
+        let e = _err_ty_opt
+            .as_ref()
+            .expect("Result must have an error type");
+        quote! { builder.register_fn_typed::<_, #e>(#struct_name); }
+    } else {
+        quote! { builder.register_fn_in_place(#struct_name); }
+    };
+
     let registration = quote! {
         fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
             let builder = builder
                 .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty>>()
                 .expect("fnrpc: inventory registration Ctx mismatch");
-            builder.register_fn_in_place(#struct_name);
+            #reg_call
         }
 
         #[allow(non_upper_case_globals)]
@@ -453,7 +478,7 @@ pub(crate) fn rpc_fn_impl(kind: &str, attr: TokenStream, item: TokenStream) -> T
                 let builder = builder
                     .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
                     .expect("fnrpc: inventory registration Ctx mismatch");
-                builder.register_fn_in_place(#struct_name);
+                #reg_call
             }
 
             #[cfg(feature = "fnrpc-server")]

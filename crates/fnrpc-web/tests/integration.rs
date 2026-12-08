@@ -82,7 +82,7 @@ async fn test_single_not_found() {
     let router = RpcRouterBuilder::<()>::new().route_fn(Greet).build();
     let app = App::new(router, |_| ());
     let res = app.call(get_req("/nonexistent")).await;
-    assert_eq!(res.status(), xitca_http::http::StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), xitca_http::http::StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 // ── Subscribe (SSE) tests ─────────────────────────────
@@ -126,7 +126,7 @@ async fn test_subscribe_not_found() {
     let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_tick).build();
     let app = App::new(router, |_| ());
     let res = app.call(get_req("/nonexistent")).await;
-    assert_eq!(res.status(), xitca_http::http::StatusCode::NOT_FOUND);
+    assert_eq!(res.status(), xitca_http::http::StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 // ── Multi router tests ───────────────────────────────

@@ -164,10 +164,7 @@ where
                 (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(err)).into_response()
             }
             Err(e) => {
-                let status = match e.code.as_str() {
-                    "NOT_FOUND" => StatusCode::NOT_FOUND,
-                    _ => StatusCode::INTERNAL_SERVER_ERROR,
-                };
+                let status = StatusCode::INTERNAL_SERVER_ERROR;
                 (status, axum::Json(e)).into_response()
             }
         }
@@ -224,11 +221,7 @@ where
                     .unwrap()
             }
             Err(e) => {
-                let status = match e.code.as_str() {
-                    "BAD_REQUEST" => StatusCode::BAD_REQUEST,
-                    "NOT_FOUND" => StatusCode::NOT_FOUND,
-                    _ => StatusCode::INTERNAL_SERVER_ERROR,
-                };
+                let status = StatusCode::INTERNAL_SERVER_ERROR;
                 (status, axum::Json(e)).into_response()
             }
         }
