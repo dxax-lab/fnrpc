@@ -45,6 +45,33 @@ binary frames end-to-end. fnrpc currently uses `String::from_utf8_lossy` on
 model means: codec-aware frame encoding (JSON text vs binary frame) plus
 connection-level codec negotiation. Our `Hello` frame already carries a
 `codec` field, so the negotiation half exists; the frame-encoding half does not.
+
+### Effect RPC (TS) serialization
+
+`RpcSerialization` is a pluggable service (`packages/effect/src/rpc/RpcSerialization.ts`):
+`json`, `ndjson`, `jsonRpc`, `ndJsonRpc`, and `schemaBinary`. `SchemaBinary`
+(`packages/effect/src/encoding/SchemaBinary.ts`) is a compact codec derived
+from the encoded side of a Schema: row runs, string back-references for
+schema evolution, and an optional fingerprint mode (8-byte layout hash,
+positional layout, smaller frames but requires identical layouts). Like
+id_effect_rpc's postcard support, serialization is negotiated/configured
+per-connection and is independent of the transport.
+
+### fnrpc-specific note: both ends are Rust
+
+fnrpc's main target is Rust↔Rust. The `WsIo` trait is already a raw byte
+channel (`Vec<u8>`) and adapters already send `Message::Binary` — so the
+transport imposes no UTF-8 constraint. The loss is purely in the serde
+representation of `WsRequest.input` / `WsResponse.data` (`String` built with
+`from_utf8_lossy`).
+
+Since both ends are Rust, the simplest fix is to encode the **whole frame**
+with postcard (serde derives already exist) into a binary WS message, selected
+via the existing `Hello.codec` negotiation, while keeping the JSON text frame
+for TS clients. Unlike id_effect_rpc, no typed codec bridges are needed for
+the frame envelope itself — serde derive suffices. Payload codecs (JSON,
+protobuf, postcard) remain opaque bytes inside the envelope and need no
+UTF-8 conversion.
 | TLS | via `Socket` layer | built-in rustls + custom CA + platform verifier | `tls` feature + `connect_wss` (platform roots) |
 | Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` enforced on recv |
 
