@@ -393,3 +393,31 @@ no equivalent of Layer — fnrpc models this with explicit adapters
 (`WsIo`, `fnrpc-web` / `fnrpc-axum` / `fnrpc-xitca` handlers) constructed in
 `main`. The tradeoff: Effect gets compile-time dependency wiring and scoped
 lifecycle; fnrpc gets zero-cost concrete types with no DI machinery.
+
+## Serialization is a Service + Layer too; naming if fnrpc adopted assembly
+
+Effect's `RpcSerialization` is a `Context.Service` (runtime object with
+`makeUnsafe` / `contentType` / `codecFor`). Its constructors
+`layerJson` / `layerNdjson` / `layerJsonRpc` / `layerSchemaBinary` are
+`Layer.succeed(RpcSerialization)(json)` — the service wrapped as an injectable
+layer (`RpcSerialization.ts:683-746`). So Effect uses the same Service + Layer
+mechanism uniformly for serialization, protocol, and transport — "Layer" is
+the injection mechanism, not a particular runtime concept.
+
+If fnrpc introduced an assembly/DI mechanism, `Layer` is a bad name because
+`RpcLayer` already means middleware (`HookLayer`, `TracingLayer`). Suggested
+naming from the **construction/assembly perspective**:
+
+| Effect | fnrpc suggestion |
+|---|---|
+| `Layer<ROut,E,RIn>` | `Provider<Provides, Requires>` (or `Assembly`) |
+| `layerProtocolHttp` | `http_transport()` |
+| `Layer.provide` | `.provide(...)` / `.install(...)` |
+| `Layer.succeed` | `Provider::fixed(service)` |
+
+Recommendation: **do not introduce it yet**. fnrpc's dependency graph is
+shallow (router + codec + transport) and Rust generics already express the
+assembly (`RpcRouterBuilder<Ctx, C>` where C is the codec). A DI mechanism
+would add concepts against fnrpc's zero-cost philosophy. Revisit only if a
+combinatorial surface appears (e.g. MCP server: multiple protocol versions ×
+serializations × transports) where compile-time assembly pays for itself.
