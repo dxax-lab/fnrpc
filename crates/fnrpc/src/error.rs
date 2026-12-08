@@ -127,6 +127,14 @@ pub struct RpcErr {
 }
 
 impl RpcErr {
+    /// Build an envelope from any typed error with a single argument.
+    ///
+    /// `RpcErr::of(MyError::TitleRolledBack)` is equivalent to
+    /// `MyError::TitleRolledBack.into_rpc_err()`.
+    pub fn of<E: RpcError>(error: E) -> Self {
+        error.into_rpc_err()
+    }
+
     /// Create an error with any code and message.
     pub fn new(code: impl Into<RpcStatusCode>, message: impl Into<String>) -> Self {
         Self {
@@ -166,18 +174,6 @@ impl fmt::Display for RpcErr {
 }
 
 impl std::error::Error for RpcErr {}
-
-impl From<String> for RpcErr {
-    fn from(s: String) -> Self {
-        Self::internal(s)
-    }
-}
-
-impl From<&str> for RpcErr {
-    fn from(s: &str) -> Self {
-        Self::internal(s)
-    }
-}
 
 /// A typed per-procedure error.
 ///

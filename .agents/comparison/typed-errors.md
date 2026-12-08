@@ -180,8 +180,10 @@ goal is achieved with `Into<RpcStatusCode>`:
 - Unit variants map to `RpcStatusCode::Custom("VariantName")` (borrowed, zero
   allocation); `#[rpc_status("CODE")]` or `#[rpc_status(code = "CODE")]` maps a
   variant to a standard or custom code.
-- Because `RpcErr::new(code: impl Into<RpcStatusCode>)`, users can write
-  `RpcErr::new(MyCode::TitleRolledBack, msg)` directly.
+- `RpcErr::of(error)` builds the envelope from one argument:
+  `RpcErr::of(MyCode::TitleRolledBack)`. (`RpcErr::from` cannot be used for
+  this because it conflicts with core's `From<T> for T` when `E = RpcErr`;
+  `into_rpc_err()` is the equivalent method form.)
 - Type safety and exhaustiveness live in the user's enum; the envelope stays
   one concrete type, so no trait/middleware/transport changes are needed.
 
