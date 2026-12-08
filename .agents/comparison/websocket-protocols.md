@@ -129,6 +129,11 @@ id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
 server to maintain a session store and replay buffered chunks.
 
+Resume is **opt-in** at the server entry point: the default `handle_connection`
+does no chunk parsing or buffering at all (a straight `rx.recv() -> ws.send()`),
+so users who resubscribe-from-scratch pay zero resume cost. Only
+`handle_connection_with_sessions(..., store)` enables per-chunk record/replay.
+
 fnrpc has `Resume` with a pluggable `SessionStore` (default: shared in-memory
 ring buffer, 1024 chunks per call). `handle_connection_with_sessions` hands
 out a stable session id in `Hello` and replays chunks after a cursor on a

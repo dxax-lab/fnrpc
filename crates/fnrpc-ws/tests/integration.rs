@@ -44,12 +44,19 @@ async fn spawn_server() -> String {
     );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
+    let store = Arc::new(fnrpc_ws::InMemorySessionStore::new());
 
     tokio::spawn(async move {
         while let Ok((socket, _)) = listener.accept().await {
             let ws = tokio_tungstenite::accept_async(socket).await.unwrap();
             let router = Arc::clone(&router);
-            tokio::spawn(handle_connection(router, (), TungsteniteIo(ws)));
+            let store = Arc::clone(&store);
+            tokio::spawn(fnrpc_ws::handle_connection_with_sessions(
+                router,
+                (),
+                TungsteniteIo(ws),
+                store,
+            ));
         }
     });
 

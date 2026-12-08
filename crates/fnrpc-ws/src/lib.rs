@@ -277,8 +277,6 @@ where
     let mut cancels: HashMap<u64, oneshot::Sender<()>> = HashMap::new();
     let mut acks: HashMap<u64, mpsc::Sender<()>> = HashMap::new();
     let mut bidi_items: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
-    // Per-session resume buffer: call id -> (sequence, frames).
-    let mut buffer: HashMap<u64, Vec<(u64, Vec<u8>)>> = HashMap::new();
     let mut client_eof = false;
 
     loop {
@@ -301,15 +299,12 @@ where
                     }
                 };
                 if let Some((resume_session, calls)) = req.resume {
-                    for (id, cursor) in calls {
-                        let frames = match &sessions {
-                            Some(store) => store.after(resume_session, id, cursor),
-                            None if resume_session == session => buffer.get(&id)
-                                .map(|f| f.iter().filter(|(s, _)| *s > cursor).map(|(_, b)| b.clone()).collect())
-                                .unwrap_or_default(),
-                            None => Vec::new(),
-                        };
-                        for bytes in frames { let _ = tx.send(bytes); }
+                    if let Some(store) = &sessions {
+                        for (id, cursor) in calls {
+                            for bytes in store.after(resume_session, id, cursor) {
+                                let _ = tx.send(bytes);
+                            }
+                        }
                     }
                     continue;
                 }
@@ -387,16 +382,14 @@ where
                 });
             }
             Some(bytes) = rx.recv() => {
-                // Record chunk frames for resume replay.
-                if let Ok(resp) = WsResponse::from_bytes(&bytes) {
-                    if let WsResponseKind::Chunk { seq, .. } = resp.kind {
-                        if seq > 0 {
-                            if let Some(store) = &sessions {
+                // Resume recording is opt-in: only connections opened with a
+                // SessionStore pay for per-chunk parsing and buffering.
+                // The default handle_connection path is a straight send.
+                if let Some(store) = &sessions {
+                    if let Ok(resp) = WsResponse::from_bytes(&bytes) {
+                        if let WsResponseKind::Chunk { seq, .. } = resp.kind {
+                            if seq > 0 {
                                 store.record(session, resp.id, seq, bytes.clone());
-                            } else {
-                                let entry = buffer.entry(resp.id).or_default();
-                                entry.push((seq, bytes.clone()));
-                                if entry.len() > 1024 { entry.remove(0); }
                             }
                         }
                     }
