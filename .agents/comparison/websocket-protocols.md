@@ -72,6 +72,21 @@ for TS clients. Unlike id_effect_rpc, no typed codec bridges are needed for
 the frame envelope itself — serde derive suffices. Payload codecs (JSON,
 protobuf, postcard) remain opaque bytes inside the envelope and need no
 UTF-8 conversion.
+
+### socket.io (cloned at `/home/aa/repos/lib_ls/learn_ls/socket.io`)
+
+socket.io-parser protocol v5 handles binary by **attachments**: a packet whose
+data contains binary is encoded as `BINARY_EVENT`/`BINARY_ACK`; the binary
+values are extracted (`deconstructPacket`), replaced with
+`{"_placeholder": true, "num": N}`, and `attachments: N` is set. The encoder
+then emits the JSON packet string followed by N raw binary WS frames;
+`BinaryReconstructor` puts them back on decode. Non-binary packets stay a
+single JSON text frame.
+
+This is more machinery than fnrpc needs: fnrpc's payload is a single opaque
+byte blob, not a nested object tree with several binary leaves. The relevant
+idea is simply "JSON header frame + separate binary frame for payload" (or,
+since both ends are Rust, just postcard-encode the whole frame).
 | TLS | via `Socket` layer | built-in rustls + custom CA + platform verifier | `tls` feature + `connect_wss` (platform roots) |
 | Frame size limit | no | `max_frame` from Hello + fuzz tests | `MAX_FRAME_BYTES` enforced on recv |
 
