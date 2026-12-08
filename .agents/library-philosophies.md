@@ -85,7 +85,8 @@ heavy framework that owns the world.
 - Tower's `Layer` = middleware wrapping a Service, an onion view. Keep it.
 - Effect's `Layer` = dependency injection. The user rejects this name for
   dependency assembly. If fnrpc adds assembly, use a different name
-  (e.g. `Provider`) — do not overload `Layer`.
+  — do not overload `Layer`. If the underlying concept is identical to
+  core's `BorrowState`, do not introduce a second name at all (user correction).
 
 ### Dependency assembly lives OUTSIDE core
 The core must stay ignorant of transport protocols and assembly, just as

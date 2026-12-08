@@ -147,7 +147,8 @@ let app = Router::new()
 - Control frames: `ack_mode` backpressure, `ping`/`Pong`, `interrupt(reason)`, `eof` half-close, `hello` negotiation, `item` (bidi), `resume` (wire field only)
 - `BidiFn` / `BidiRegistry` + `handle_connection_bidi` — client-to-server streaming
 - Client-side stream resume is **not** in the library: see `examples/with-ws-resume` (app-level `replay(cursor)` procedure), zero cost for non-resume users.
-- `fnrpc-runtime`: dependency assembly (`Provider` = core `BorrowState` re-export)
+- `fnrpc-runtime`: server wiring outside core (no separate assembly abstraction —
+  core `BorrowState` + `#[derive(State)]` already covers typed state extraction)
   and `Server::serve_ws` wiring outside core; `ConnHandle` carries per-connection
   identity and a deferred typed API for MCP's server→client calls.
 - Typed errors: `#[derive(RpcError)]` on an error enum; `Result<T, E>` in a

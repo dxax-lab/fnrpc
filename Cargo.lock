@@ -1770,7 +1770,6 @@ name = "fnrpc-runtime"
 version = "0.4.6"
 dependencies = [
  "fnrpc",
- "fnrpc-macros",
  "fnrpc-ws",
  "futures",
  "serde",

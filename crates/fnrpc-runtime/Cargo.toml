@@ -11,7 +11,6 @@ fnrpc-server = []
 
 [dependencies]
 fnrpc.workspace = true
-fnrpc-macros.workspace = true
 tokio = { version = "1", features = ["rt", "net", "macros"] }
 serde_json.workspace = true
 specta = { workspace = true }

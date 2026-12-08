@@ -1,19 +1,18 @@
-//! fnrpc runtime — dependency assembly and server wiring.
+//! fnrpc runtime — server wiring and per-connection handles.
 //!
 //! This crate lives **outside** `fnrpc` core: the core stays ignorant of
-//! transport and assembly, just as Effect RPC consumes `Layer` from the base
-//! `effect` crate but does not own DI. Dependency direction is one-way:
+//! transport and server wiring, just as Effect RPC consumes `Layer` from the
+//! base `effect` crate but does not own DI. Dependency direction is one-way:
 //! transports → fnrpc-runtime → core.
 //!
-//! The assembly mechanism is deliberately minimal: it reuses core's
-//! compile-time `BorrowState` extraction (`#[derive(State)]` with `#[borrow]`)
-//! and gives it a "Provider" name. No runtime `Any` map, no `Layer` (that
-//! name is taken by middleware in fnrpc), no second DI system.
+//! Dependency assembly is not a separate concept here: core's compile-time
+//! typed state extraction (`#[derive(fnrpc::State)]` + `#[borrow]` on context
+//! fields, extracted by handlers as `StateRef<T>` / `StateOwn<T>`) already
+//! covers it. There is no runtime `Any` map, no `Layer` (that name is taken by
+//! middleware in fnrpc), and no second DI abstraction.
 
 pub mod connection;
-pub mod provider;
 pub mod server;
 
 pub use connection::ConnHandle;
-pub use provider::Provider;
 pub use server::{Server, router};
