@@ -102,6 +102,29 @@ What a TS user actually does instead: every RPC call is an
 re-subscribing and receiving all items again, unless the application builds
 its own dedup/cursor logic around the results.
 
+### Real-world evidence: T3 Code
+
+T3 Code (`/home/aa/repos/ade_ls/learn_ls/t3code`) is a heavy Effect RPC user.
+Its client-runtime implements durable subscriptions in
+`packages/client-runtime/src/rpc/client.ts:302-500`:
+
+- `subscribeDynamicMapped` watches session changes with
+  `SubscriptionRef.changes(supervisor.session)` and `Stream.switchMap`; a new
+  session (i.e. reconnect) automatically re-subscribes every stream.
+- A stream that fails on a *healthy* session is also re-subscribed, with
+  backoff (`retryAfter` / `streamFailureRetries`).
+- The test named `resumesOnTheSameSession` (`client.test.ts:342`) asserts
+  `subscriptions === 2` and that the second subscription emits a fresh
+  `resumedValue` — i.e. the stream restarts from the beginning. There is no
+  cursor or item-level replay anywhere.
+- One special case: `searchThreadStream` is deliberately *not* re-subscribed
+  on a healthy session; it parks until the next session to avoid an infinite
+  search.
+
+So even a sophisticated Effect RPC user implements "resume" as
+**resubscribe-from-scratch plus app-level state reconciliation**, not as
+protocol-level stream continuation.
+
 id_effect_rpc (Rust) made the opposite choice: it pushes durability down
 into the WS protocol (`Hello.session`, `Cursor`, `Resume`), which requires the
 server to maintain a session store and replay buffered chunks.
