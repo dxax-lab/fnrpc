@@ -57,13 +57,15 @@ TanStack/composable end, but there are recognizable variants:
 ## fnrpc's position
 
 fNRPC is **family 2 (TanStack-like) expressed in Rust idioms**:
-- headless core (`fnrpc`), adapters for HTTP/WS/SSE/Tauri; transport and
-  codec are orthogonal and replaceable.
+- headless core (`fnrpc`), adapters for HTTP (with SSE streaming response),
+  WS, and Tauri IPC; transport and codec are orthogonal and replaceable.
+  SSE is not a separate transport — it is an HTTP response form
+  (`text/event-stream`).
 - Server Functions inspiration (family 1's idea) but implemented as
   independently callable functions, not a framework-owned world.
 - Typed errors/procedures in the type system (a touch of family 3's spirit)
   but **no DI runtime/Layer** — deliberately, because Rust generics already
-  express assembly and the dependency graph is shallow.
+  express wiring and the dependency graph is shallow.
 
 Open question the user is exploring: should fnrpc borrow from family 3
 (Effect) more deeply — e.g. an explicit assembly/DI mechanism? Current
@@ -83,7 +85,7 @@ heavy framework that owns the world.
 - Tower's `Layer` = middleware wrapping a Service, an onion view. Keep it.
 - Effect's `Layer` = dependency injection. The user rejects this name for
   dependency assembly. If fnrpc adds assembly, use a different name
-  (e.g. `Provider` / `Assembly`) — do not overload `Layer`.
+  (e.g. `Provider`) — do not overload `Layer`.
 
 ### Dependency assembly lives OUTSIDE core
 The core must stay ignorant of transport protocols and assembly, just as
@@ -91,11 +93,11 @@ Effect RPC consumes Context/Layer from the base `effect` crate rather than
 owning DI (`RpcClient.ts:31`, `RpcServer.ts:29` import Layer; `rpc` is a
 consumer, not the owner). Concretely for fnrpc:
 - `fnrpc` core: RpcFn, handler, codec trait, router — no assembly concept.
-- A separate crate/module (e.g. `fnrpc-assembly` or `fnrpc-runtime`) provides
-  the assembly mechanism and wires codecs + transports.
-- Transport-specific assembly (HTTP/WS/SSE adapters) lives in their own
-  crates, depending on core + assembly, never the reverse.
+- A separate crate **`fnrpc-runtime`** provides the assembly mechanism and
+  wires codecs + transports. ("assembly" is rejected — it reads as "汇编".)
+- Transport-specific assembly (HTTP incl. SSE, WS, Tauri adapters) lives in
+  their own crates, depending on core + runtime, never the reverse.
 
-This keeps the dependency direction one-way: transports → assembly → core.
-Core never imports assembly or any transport, matching the Effect RPC
+This keeps the dependency direction one-way: transports → fnrpc-runtime →
+core. Core never imports runtime or any transport, matching the Effect RPC
 precedent and preserving fnrpc's zero-cost, transport-agnostic core.

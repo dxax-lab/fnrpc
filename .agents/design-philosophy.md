@@ -76,7 +76,8 @@ services, managing lifetimes, and composing a dependency graph.
 2. **Compile-time typed, zero-cost** — generics and traits over runtime DI;
    no `Box::pin` on the hot path; `default-features = false` removes specta.
 3. **Orthogonal axes** — procedure (RpcFn) × payload codec (CodecPlugin) ×
-   transport (WS/HTTP/SSE/Tauri) × contract-gen, each replaceable.
+   transport (WS / HTTP incl. SSE response form / Tauri IPC) × contract-gen,
+   each replaceable. SSE is an HTTP response form, not a separate transport.
 4. **Typed errors as envelope + schema** — one RpcErr envelope across all
    transports; per-procedure error schema via `RpcError` + contract-gen.
 5. **Transport owns transport semantics** — HTTP status mapping is opt-in
@@ -88,7 +89,7 @@ services, managing lifetimes, and composing a dependency graph.
 
 Effect's Layer solves a real problem (multi-dimensional composition with
 lifecycle), but fnrpc's dependency graph is shallow. Adding a `Provider`/
-`Assembly` abstraction would conflict with principle 2 and 6 unless a
+`Provider` abstraction would conflict with principle 2 and 6 unless a
 combinatorial surface appears (e.g. an MCP server with multiple protocol
 versions × serializations × transports). Decision: defer, revisit with a
 concrete need.

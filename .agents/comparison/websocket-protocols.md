@@ -75,7 +75,8 @@ UTF-8 conversion.
 
 **Correction — no WS-specific codec abstraction is needed.** `CodecPlugin` is
 already transport-independent: it is bound into `RpcRouterBuilder<Ctx, C>` and
-all transports (HTTP, SSE, WS) dispatch through the same `router.dispatch_call()`.
+all transports (HTTP incl. its SSE streaming response form, WS) dispatch
+through the same `router.dispatch_call()`. SSE is not a separate transport.
 Payload codecs are shared; only the WS **frame envelope** is WS-specific. The
 lossy conversion is in `WsRequest.input` / `WsResponse.data` being `String`
 fields built with `from_utf8_lossy`, while `RpcStatusCodec`/`CodecPlugin` produce raw
