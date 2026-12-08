@@ -69,3 +69,33 @@ Open question the user is exploring: should fnrpc borrow from family 3
 (Effect) more deeply — e.g. an explicit assembly/DI mechanism? Current
 stance: only if a combinatorial need appears; otherwise it conflicts with
 Rust's zero-cost, explicit-wiring norms.
+
+## Design decisions (user-stated, 2026-12-08)
+
+### Writing ergonomics: axum-like, but Rust macros > JS conventions
+The user values axum's "plain async function + extractor" ergonomics, and
+believes Rust macros give more controllable code-generation than JS-style
+convention/configuration (Next.js).  So fnrpc should stay with
+`#[rpc_query] async fn` and explicit, readable wiring — not a convention
+heavy framework that owns the world.
+
+### Naming: "Layer" is fine for Tower (onion/middleware), wrong for DI
+- Tower's `Layer` = middleware wrapping a Service, an onion view. Keep it.
+- Effect's `Layer` = dependency injection. The user rejects this name for
+  dependency assembly. If fnrpc adds assembly, use a different name
+  (e.g. `Provider` / `Assembly`) — do not overload `Layer`.
+
+### Dependency assembly lives OUTSIDE core
+The core must stay ignorant of transport protocols and assembly, just as
+Effect RPC consumes Context/Layer from the base `effect` crate rather than
+owning DI (`RpcClient.ts:31`, `RpcServer.ts:29` import Layer; `rpc` is a
+consumer, not the owner). Concretely for fnrpc:
+- `fnrpc` core: RpcFn, handler, codec trait, router — no assembly concept.
+- A separate crate/module (e.g. `fnrpc-assembly` or `fnrpc-runtime`) provides
+  the assembly mechanism and wires codecs + transports.
+- Transport-specific assembly (HTTP/WS/SSE adapters) lives in their own
+  crates, depending on core + assembly, never the reverse.
+
+This keeps the dependency direction one-way: transports → assembly → core.
+Core never imports assembly or any transport, matching the Effect RPC
+precedent and preserving fnrpc's zero-cost, transport-agnostic core.
