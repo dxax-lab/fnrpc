@@ -297,14 +297,14 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let call = quote! { #impl_fn_name(#(#call_args),*) };
     // Bind extractors before the call; destructure a multi-param input once.
     let call = if input_params.len() > 1 {
-        let destructure: Vec<_> = (0..input_params.len())
-            .map(|i| {
-                let name = match input_params[i] {
+        let destructure: Vec<_> = input_params
+            .iter()
+            .map(|p| {
+                let name = match p {
                     FnArg::Typed(p) => &p.pat,
                     FnArg::Receiver(_) => unreachable!(),
                 };
-                let idx = syn::Index::from(i);
-                quote! { let #name = input.#idx; }
+                quote! { let #name = input.#name; }
             })
             .collect();
         quote! { { #(#extractor_stmts)* #(#destructure)* #call } }
@@ -343,6 +343,9 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         quote! { Ok(#call_expr) }
     };
 
+    // Generated input struct name for multi-parameter handlers.
+    let input_struct_name = syn::Ident::new(&format!("__fnrpc_input_{}", fn_name), fn_name.span());
+
     // --- Extract input type (tuple-ize multiple params) ---
     let input_ty: proc_macro2::TokenStream = if input_params.is_empty() {
         quote! { () }
@@ -355,15 +358,9 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
             _ => panic!("parameter must be typed"),
         }
     } else {
-        let types: Vec<_> = input_params
-            .iter()
-            .copied()
-            .map(|arg| match arg {
-                FnArg::Typed(pat_type) => &pat_type.ty,
-                _ => panic!("parameter must be typed"),
-            })
-            .collect();
-        quote! { (#(#types,)*) }
+        // Multi-parameter handlers get a generated named struct so parameter
+        // names survive into the wire format, JSON Schema, and CLI flags.
+        quote! { #input_struct_name }
     };
 
     // Hidden token name: a unit struct named `greet` would collide with
@@ -437,7 +434,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     } else if all_names.is_empty() {
         quote! { let input = (); }
     } else {
-        quote! { let input = (#(#all_names,)*); }
+        quote! { let input = #input_struct_name { #(#all_names,)* }; }
     };
     let wrapper = quote! {
         #fn_vis #async_kw fn #fn_name #generics (#inputs) #output {
@@ -508,9 +505,40 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     };
 
+    // Generated input struct for multi-parameter handlers. Parameter names
+    // are preserved as field names so they reach the wire format, TS contract,
+    // and CLI flags. Single/zero-parameter handlers keep their original input.
+    let generated_input_struct = if input_params.len() > 1 {
+        let fields: Vec<_> = input_params
+            .iter()
+            .map(|p| match p {
+                FnArg::Typed(pat) => {
+                    let name = &pat.pat;
+                    let ty = &pat.ty;
+                    quote! { pub #name: #ty }
+                }
+                FnArg::Receiver(_) => unreachable!(),
+            })
+            .collect();
+        quote! {
+            #[cfg_attr(
+                any(feature = "fnrpc-contract", feature = "bigint-schema"),
+                derive(specta::Type)
+            )]
+            #[derive(serde::Serialize, serde::Deserialize)]
+            #[allow(non_camel_case_types, dead_code, missing_docs)]
+            #fn_vis struct #input_struct_name {
+                #(#fields,)*
+            }
+        }
+    } else {
+        quote! {}
+    };
+
     let expanded = if has_ctx {
         quote! {
             #impl_fn
+            #generated_input_struct
 
             #[cfg(feature = "fnrpc-server")]
             #[allow(non_camel_case_types, dead_code)]
@@ -539,6 +567,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     } else {
         quote! {
             #impl_fn
+            #generated_input_struct
 
             #[cfg(feature = "fnrpc-server")]
             #[allow(non_camel_case_types, dead_code)]

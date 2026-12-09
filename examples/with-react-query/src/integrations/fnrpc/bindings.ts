@@ -21,7 +21,7 @@ export type RpcErr = {
 	name: string,
 	code: string,
 	message: string,
-	data: unknown | null,
+	data: unknown,
 };
 
 export type User = {
@@ -30,12 +30,27 @@ export type User = {
 	email: string,
 };
 
+export type __fnrpc_input_add = {
+	a: number,
+	b: number,
+};
+
+export type __fnrpc_input_create_user = {
+	name: string,
+	email: string,
+};
+
+export type __fnrpc_input_divide = {
+	a: number | null,
+	b: number | null,
+};
+
 export type Procedures = {
-  greet: { kind: "query"; method: "GET"; input: string; output: string; error: RpcErr };
-  add: { kind: "query"; method: "GET"; input: [number, number]; output: number; error: RpcErr };
-  get_user: { kind: "query"; method: "GET"; input: number; output: User; error: RpcErr };
-  divide: { kind: "query"; method: "GET"; input: [number | null, number | null]; output: number | null; error: RpcErr };
-  create_user: { kind: "mutate"; method: "POST"; input: [string, string]; output: User; error: RpcErr };
+  greet: { kind: "rpc"; method: "POST"; input: string; output: string; error: RpcErr };
+  add: { kind: "rpc"; method: "POST"; input: __fnrpc_input_add; output: number; error: RpcErr };
+  get_user: { kind: "rpc"; method: "POST"; input: number; output: User; error: RpcErr };
+  divide: { kind: "rpc"; method: "POST"; input: __fnrpc_input_divide; output: number | null; error: RpcErr };
+  create_user: { kind: "rpc"; method: "POST"; input: __fnrpc_input_create_user; output: User; error: RpcErr };
   tick: { kind: "subscribe"; method: "GET"; input: bigint; output: bigint; error: RpcErr };
   echo_stream: { kind: "subscribe"; method: "GET"; input: string; output: string; error: RpcErr };
   post_echo_stream: { kind: "subscribe"; method: "POST"; input: string; output: string; error: RpcErr };
@@ -43,11 +58,11 @@ export type Procedures = {
 }
 
 export const __procedureMeta = {
-  greet: { kind: "query", method: "GET" },
-  add: { kind: "query", method: "GET" },
-  get_user: { kind: "query", method: "GET" },
-  divide: { kind: "query", method: "GET" },
-  create_user: { kind: "mutate", method: "POST" },
+  greet: { kind: "rpc", method: "POST" },
+  add: { kind: "rpc", method: "POST" },
+  get_user: { kind: "rpc", method: "POST" },
+  divide: { kind: "rpc", method: "POST" },
+  create_user: { kind: "rpc", method: "POST" },
   tick: { kind: "subscribe", method: "GET" },
   echo_stream: { kind: "subscribe", method: "GET" },
   post_echo_stream: { kind: "subscribe", method: "POST" },

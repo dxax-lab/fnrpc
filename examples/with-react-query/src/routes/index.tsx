@@ -25,9 +25,9 @@ function IndexPage() {
 
 function QuerySection() {
   const greet = useQuery(client.greet.queryOptions("World"));
-  const add = useQuery(client.add.queryOptions([3, 5]));
+  const add = useQuery(client.add.queryOptions({ a: 3, b: 5 }));
   const get_user = useQuery(client.get_user.queryOptions(1));
-  const divide = useQuery(client.divide.queryOptions([10, 2]));
+  const divide = useQuery(client.divide.queryOptions({ a: 10, b: 2 }));
 
   return (
     <section>

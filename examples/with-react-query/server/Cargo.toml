@@ -25,6 +25,6 @@ fnrpc = { path = "../../../crates/fnrpc", features = ["tracing"] }
 fnrpc-axum = { path = "../../../crates/fnrpc-axum" }
 tower-http = { version = "0.6", features = ["cors"] }
 futures = { version = "0.3", default-features = false, features = ["std"] }
-specta.workspace = true
+specta = { version = "=2.0.0-rc.26", features = ["derive", "serde_json"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 async-trait = "0.1"

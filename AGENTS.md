@@ -47,7 +47,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 
 fnrpc is inspired by **Next.js Server Functions** and **TanStack Start Server Functions**, NOT tRPC.
 
-`#[rpc]` is the unified unary procedure macro (default HTTP POST). Query vs
+`#[rpc]` is the unified unary procedure macro (default HTTP POST). Multi-parameter handlers get a generated named input struct so parameter names survive into the wire format (`{a, b}`), TS contract, and CLI flags — single-parameter handlers keep their original input type. Query vs
 mutation is a client-side choice (TanStack hooks); there is no `KIND =
 "query"/"mutate"` split. `#[rpc_query]` / `#[rpc_mutate]` remain as identical
 aliases. `#[rpc]` also handles streams: a sync fn returning `impl Stream<Item = T>` is

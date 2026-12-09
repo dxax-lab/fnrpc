@@ -1712,6 +1712,7 @@ dependencies = [
  "fnrpc",
  "serde",
  "serde_json",
+ "specta",
  "tokio",
 ]
 

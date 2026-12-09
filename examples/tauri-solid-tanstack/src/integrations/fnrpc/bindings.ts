@@ -35,14 +35,24 @@ export type User = {
 	email: string,
 };
 
+export type __fnrpc_input_add = {
+	a: number,
+	b: number,
+};
+
+export type __fnrpc_input_divide = {
+	a: number | null,
+	b: number | null,
+};
+
 export type Procedures = {
   get_count: { kind: "rpc"; method: "POST"; input: null; output: string; error: RpcErr };
   reset_count: { kind: "rpc"; method: "POST"; input: null; output: null; error: RpcErr };
   health_check: { kind: "rpc"; method: "POST"; input: null; output: string; error: RpcErr };
   greet: { kind: "rpc"; method: "POST"; input: string; output: string; error: RpcErr };
-  add: { kind: "rpc"; method: "POST"; input: [number, number]; output: number; error: RpcErr };
+  add: { kind: "rpc"; method: "POST"; input: __fnrpc_input_add; output: number; error: RpcErr };
   get_user: { kind: "rpc"; method: "POST"; input: number; output: User; error: RpcErr };
-  divide: { kind: "rpc"; method: "POST"; input: [number | null, number | null]; output: number | null; error: RpcErr };
+  divide: { kind: "rpc"; method: "POST"; input: __fnrpc_input_divide; output: number | null; error: RpcErr };
   create_user: { kind: "rpc"; method: "POST"; input: CreateUserInput; output: User; error: RpcErr };
   tick: { kind: "subscribe"; method: "GET"; input: bigint; output: bigint; error: RpcErr };
   echo_stream: { kind: "subscribe"; method: "GET"; input: string; output: string; error: RpcErr };
