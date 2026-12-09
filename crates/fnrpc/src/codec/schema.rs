@@ -3,7 +3,7 @@
 //! A `BigInt`-style Rust integer (`u64`/`i64`/`usize`/...) cannot be carried
 //! through JSON as a number without losing precision, so on the wire it is
 //! represented as a string. The TS client encodes these as strings via
-//! [`fnrpc_client::toRustJson`] and sends a **plain JSON value** (no envelope),
+//! the TS client serializer and sends a **plain JSON value** (no envelope),
 //! so the server receives plain JSON with bigint fields already as strings.
 //!
 //! The server knows each field's true type from its own [`specta::Type`] schema
@@ -24,8 +24,8 @@
 //! to restore `BigInt`s. The shape is constant — never bare JSON — so the
 //! client parses it the same way every time. See [`encode_bigint_by_schema`].
 //!
-//! The client-side analogue of the envelope codec lives in the `fnrpc-client`
-//! crate ([`fnrpc_client::unpack_meta`]).
+//! The client-side analogue of the envelope codec lives in the
+//! `fnrpc-codec-envelope-client` plugin (`unpack_meta`).
 
 use std::any::TypeId;
 use std::collections::HashMap;
@@ -44,7 +44,7 @@ use specta_serde::{PhasesFormat, select_phase_datatype};
 /// Convert a bigint-typed JSON value from its wire (string) form into a JSON
 /// number, using the server's own schema rather than a client `meta` envelope.
 ///
-/// The client always sends a plain JSON value (via [`fnrpc_client::toRustJson`])
+/// The client always sends a plain JSON value (via the TS client serializer)
 /// with bigint fields already encoded as strings, so `input` is decoded as-is —
 /// there is no request-side envelope to unwrap.
 ///
@@ -54,7 +54,7 @@ use specta_serde::{PhasesFormat, select_phase_datatype};
 /// narrowed them) are left untouched.
 ///
 /// The BIGINT type ID (`0`) is defined in the TS serializer and in
-/// `fnrpc-client` (`fnrpc_client::unpack_meta`); this decoder does not need it
+/// `fnrpc-codec-envelope-client` (`unpack_meta`); this decoder does not need it
 /// because it is driven entirely by the schema, not by `meta`.
 pub fn decode_bigint_by_schema<T: Type + 'static>(input: Value) -> Value {
     let paths = bigint_paths::<T>(Phase::Deserialize);
@@ -124,7 +124,7 @@ fn bigint_paths<T: Type + 'static>(phase: Phase) -> Arc<Vec<Vec<Segment>>> {
 
 /// Type ID used in the response `meta` array to mark a BigInt leaf.
 ///
-/// Must match `BIGINT` in `packages/fnrpc-client/src/serializer.ts` so the
+/// Must match `BIGINT` in `packages/clients/fnrpc-client-ts/src/plugins/envelope-serializer.ts` so the
 /// TS client's `deserialize` can restore `BigInt` values.
 pub const BIGINT_TYPE_ID: u8 = 0;
 

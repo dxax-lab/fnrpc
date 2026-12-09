@@ -25,7 +25,7 @@ async fn maybe_fail(flag: bool) -> Result<i32, MyError> {
 }
 
 struct SuccessTransport;
-impl fnrpc_client::RawTransport for SuccessTransport {
+impl fnrpc::client::RawTransport for SuccessTransport {
     fn call_with_body(
         &self,
         key: &str,
@@ -53,14 +53,14 @@ impl fnrpc_client::RawTransport for SuccessTransport {
 
 #[tokio::test]
 async fn result_return_decodes_success_as_bare_t() {
-    fnrpc_client::set_raw_transport(SuccessTransport).ok();
+    fnrpc::client::set_raw_transport(SuccessTransport).ok();
     let out: Result<i32, MyError> = maybe_fail(true).await;
     assert_eq!(out, Ok(42));
 }
 
 #[tokio::test]
 async fn result_return_decodes_error_envelope_into_e() {
-    fnrpc_client::set_raw_transport(SuccessTransport).ok();
+    fnrpc::client::set_raw_transport(SuccessTransport).ok();
     let out: Result<i32, MyError> = maybe_fail(false).await;
     assert_eq!(out, Err(MyError { msg: "nope".into() }));
 }

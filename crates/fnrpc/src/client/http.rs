@@ -4,7 +4,6 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
-use crate::Transport;
 
 /// A blocking HTTP transport (used inside a typed call via `spawn_blocking`
 /// or directly in sync contexts). For the PoC we keep it simple.
@@ -56,16 +55,6 @@ impl HttpTransport {
             .map(|i| i + 4)
             .ok_or("no HTTP header terminator")?;
         Ok(resp[body_start..].to_vec())
-    }
-}
-
-impl Transport for HttpTransport {
-    async fn call<H>(&self, key: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
-    where
-        H: fnrpc::handler::RpcFn<()>,
-    {
-        let method = if H::METHOD == "GET" { "GET" } else { "POST" };
-        self.send(key.to_owned(), method.to_owned(), input).await
     }
 }
 

@@ -389,14 +389,14 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let client_entry: syn::Expr = if is_result_return {
         let err_ty = _err_ty_opt.clone().unwrap_or_else(|| syn::parse_quote! { fnrpc::error::RpcErr });
         if method_upper == "GET" {
-            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_query::<_, #err_ty>(#path_val, input) }
+            syn::parse_quote! { fnrpc::client::__fnrpc_client_call_result_query::<_, #err_ty>(#path_val, input) }
         } else {
-            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_body::<_, #err_ty>(#path_val, input) }
+            syn::parse_quote! { fnrpc::client::__fnrpc_client_call_result_body::<_, #err_ty>(#path_val, input) }
         }
     } else if method_upper == "GET" {
-        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_query(#path_val, input) }
+        syn::parse_quote! { fnrpc::client::__fnrpc_client_call_query(#path_val, input) }
     } else {
-        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_body(#path_val, input) }
+        syn::parse_quote! { fnrpc::client::__fnrpc_client_call_body(#path_val, input) }
     };
     // Registration code is generated in both branches. The register fn
     // downcasts to the handler's concrete Ctx type (known from the signature

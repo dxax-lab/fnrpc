@@ -5,6 +5,8 @@ pub mod direct;
 pub use codec::schema as serializer;
 pub mod error;
 pub mod handler;
+/// Client-side same-name call machinery (transport + entries).
+pub mod client;
 pub mod middleware;
 pub mod middlewares;
 pub mod output;

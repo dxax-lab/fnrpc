@@ -42,7 +42,7 @@ pub fn find(key: &str) -> Option<&'static ContractReflection> {
 
 /// An RPC error returned by any handler (query, mutate, subscribe).
 ///
-/// Maps to [`RpcError`](https://docs.rs/fnrpc-client/latest/fnrpc_client/class.RpcError.html)
+/// Maps to [`RpcError`](https://docs.rs/fnrpc/latest/fnrpc/error/struct.RpcErr.html)
 /// in the TypeScript client.
 ///
 /// # TS mirror

@@ -1727,7 +1727,6 @@ dependencies = [
 name = "fnrpc"
 version = "0.4.6"
 dependencies = [
- "fnrpc-client",
  "fnrpc-macros",
  "futures",
  "http 1.4.2",
@@ -1768,20 +1767,8 @@ version = "0.4.6"
 dependencies = [
  "clap",
  "fnrpc",
- "fnrpc-client",
  "fnrpc-contract",
  "inventory",
- "serde",
- "serde_json",
- "specta",
- "tokio",
-]
-
-[[package]]
-name = "fnrpc-client"
-version = "0.4.6"
-dependencies = [
- "fnrpc",
  "serde",
  "serde_json",
  "specta",
@@ -1793,7 +1780,6 @@ name = "fnrpc-codec-envelope"
 version = "0.4.6"
 dependencies = [
  "fnrpc",
- "fnrpc-client",
  "futures",
  "http 1.4.2",
  "serde",
@@ -1843,7 +1829,6 @@ name = "fnrpc-contract"
 version = "0.4.6"
 dependencies = [
  "fnrpc",
- "fnrpc-client",
  "fnrpc-codec-json-schema",
  "futures",
  "inventory",

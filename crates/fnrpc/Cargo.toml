@@ -26,9 +26,9 @@ tracing = ["dep:tracing"]
 
 [dev-dependencies]
 futures = "0.3"
-fnrpc-client.workspace = true
 tokio = { version = "1", features = ["rt", "macros"] }
 serde = { version = "1", features = ["derive"] }
+specta = { workspace = true }
 specta-typescript = { workspace = true }
 specta-serde = { workspace = true }
 specta-util = { workspace = true }

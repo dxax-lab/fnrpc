@@ -16,22 +16,25 @@ pub async fn greet(name: String) -> String {
 
 // ── Client mode (default): install a mock transport ───────────────────
 #[cfg(not(feature = "fnrpc-server"))]
-mod client_plugins {
-    pub async fn call(key: &str, input: impl serde::Serialize) -> String {
-        assert_eq!(key, "greet");
-        let body = serde_json::to_string(&input).unwrap();
-        format!("\"REMOTE:{}\"", body.trim_matches('"'))
-    }
-}
+struct MockTransport;
 
 #[cfg(not(feature = "fnrpc-server"))]
-async fn __fnrpc_client_call_body(key: &str, input: impl serde::Serialize) -> String {
-    client_plugins::call(key, input).await
+impl fnrpc::client::RawTransport for MockTransport {
+    fn call_with_body(&self, key: &str, body: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send + '_>> {
+        assert_eq!(key, "greet");
+        let value: String = serde_json::from_slice(&body).unwrap();
+        Box::pin(async move { Ok(format!("\"REMOTE:{value}\"").into_bytes()) })
+    }
+    fn call_with_query(&self, key: &str, body: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<u8>, String>> + Send + '_>> {
+        self.call_with_body(key, body)
+    }
 }
 
 #[tokio::main]
 async fn main() {
-    // Client mode: same function, but body is the RPC stub.
+    // Client mode: same function, body is the RPC stub via installed transport.
+    #[cfg(not(feature = "fnrpc-server"))]
+    fnrpc::client::set_raw_transport(MockTransport).ok();
     #[cfg(not(feature = "fnrpc-server"))]
     let result = greet("world".to_string()).await;
     // Server mode: real local execution.

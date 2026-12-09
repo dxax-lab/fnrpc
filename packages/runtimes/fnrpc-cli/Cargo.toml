@@ -26,7 +26,6 @@ fnrpc-server = []
 
 [dev-dependencies]
 fnrpc-contract.workspace = true
-fnrpc-client.workspace = true
 tokio = { version = "1", features = ["rt", "macros"] }
 serde = { version = "1", features = ["derive"] }
 specta.workspace = true
