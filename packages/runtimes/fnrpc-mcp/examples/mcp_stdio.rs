@@ -1,4 +1,4 @@
-//! MCP stdio server. Tools are `#[rpc_query(tool)]` functions.
+//! MCP stdio server. Tools are `#[rpc(tool)]` functions.
 
 fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use serde::Deserialize;
@@ -21,7 +21,7 @@ impl std::fmt::Display for EchoErr {
     }
 }
 
-#[fnrpc::rpc_query(tool, description = "Echo text")]
+#[fnrpc::rpc(tool, description = "Echo text")]
 async fn echo(_ctx: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     Ok(input.text)
 }

@@ -50,7 +50,7 @@ must not drift" — the compiler catches drift only because the macro binds them
 ## fnrpc: one function
 
 ```rust
-#[fnrpc::rpc_query]
+#[fnrpc::rpc]
 async fn thread_set_title(
     ctx: &Ctx,
     input: ThreadSetTitleRequest,
@@ -91,13 +91,13 @@ the wire level only via `code` string. A migration would map `ThreadError` →
 
 aacode's `SubscribeShell` / `SubscribeThread` already mirror t3code:
 cursor + snapshot + replay-or-`snapshot-required`. In fnrpc these become
-`#[rpc_subscribe] fn subscribe_thread(...) -> impl Stream<Item = ...>`;
+`#[rpc] fn subscribe_thread(...) -> impl Stream<Item = ...>`;
 cursor/replay stays an app-level pattern (see `examples/with-ws-resume`).
 
 ## Verdict
 
 aacode's `Method` trait + macros are a local re-implementation of what
-`#[rpc_query]` / `#[rpc_subscribe]` + `CodecPlugin` already provide. A port
+`#[rpc]` / `#[rpc]` + `CodecPlugin` already provide. A port
 collapses ~6 declarations per method into 1 function + 1 registration line;
 the 424-line `method.rs` and most dispatch glue go away. Cost: error typing
 becomes uniform `RpcErr` instead of per-method typed errors.

@@ -6,23 +6,23 @@ fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::sync::Arc;
 
 use fnrpc::router::RpcRouterBuilder;
-use fnrpc::{rpc_query, rpc_subscribe};
+use fnrpc::rpc;
 use fnrpc_ws::{TungsteniteIo, WsRequest, WsResponse, WsResponseKind, handle_connection};
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{accept_async, connect_async, tungstenite::Message};
 
-#[rpc_query]
+#[rpc(method = "get")]
 async fn echo(input: String) -> String {
     input
 }
 
-#[rpc_subscribe]
+#[rpc]
 fn echo_stream(input: String) -> impl futures::Stream<Item = String> {
     futures::stream::iter(vec![format!("{input}-1"), format!("{input}-2")])
 }
 
-#[rpc_subscribe]
+#[rpc]
 fn slow_stream(input: String) -> impl futures::Stream<Item = String> {
     let mut n = 0u64;
     futures::stream::unfold(n, move |_| {
@@ -325,7 +325,7 @@ impl std::fmt::Display for Rollback {
     }
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn typed_error_ws(ok: bool) -> Result<String, Rollback> {
     if ok { Ok("ok".into()) } else { Err(Rollback { title: "old" }) }
 }

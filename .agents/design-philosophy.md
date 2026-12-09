@@ -56,7 +56,7 @@ services, managing lifetimes, and composing a dependency graph.
 #### Axum — extractors + handler functions
 - Handlers are plain async functions with extractors; the router is mostly
   type-driven. Minimal ceremony, compile-time checked.
-- fnrpc's `#[rpc_query] async fn` + `RpcRouterBuilder` follows this
+- fnrpc's `#[rpc] async fn` + `RpcRouterBuilder` follows this
   "functions as handlers" style.
 
 #### rspc — tRPC-like for Rust (archived)

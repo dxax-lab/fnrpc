@@ -22,9 +22,9 @@ use proc_macro::TokenStream;
 /// # Attribute arguments
 ///
 /// ```ignore
-/// #[rpc_query]                     // method = "get" (default), key = fn name
-/// #[rpc_query("post")]             // method = "post",  key = fn name
-/// #[rpc_query("get", "my_health")] // method = "get",   key = "my_health"
+/// #[rpc(method = "get")]                     // method = "get" (default), key = fn name
+/// #[rpc("post")]             // method = "post",  key = fn name
+/// #[rpc("get", "my_health")] // method = "get",   key = "my_health"
 /// ```
 ///
 /// - First positional: HTTP method (`"get"`, `"post"`, etc.). Default: `"get"`.
@@ -46,7 +46,7 @@ use proc_macro::TokenStream;
 /// The shortest way — no input, trivial return:
 ///
 /// ```ignore
-/// #[rpc_query]
+/// #[rpc(method = "get")]
 /// async fn health_check() -> &'static str {
 ///     "ok"
 /// }
@@ -55,7 +55,7 @@ use proc_macro::TokenStream;
 /// Custom key:
 ///
 /// ```ignore
-/// #[rpc_query("get", "health")]
+/// #[rpc("get", "health")]
 /// async fn health_check() -> &'static str {
 ///     "ok"
 /// }
@@ -66,7 +66,7 @@ use proc_macro::TokenStream;
 /// automatically serialized as BigInt on the JavaScript side:
 ///
 /// ```ignore
-/// #[rpc_query]
+/// #[rpc(method = "get")]
 /// async fn fib(n: u64) -> u64 {
 ///     // ...
 /// }
@@ -76,7 +76,7 @@ use proc_macro::TokenStream;
 /// [`RpcErr::internal`](fnrpc::error::RpcErr::internal) via `.to_string()`:
 ///
 /// ```ignore
-/// #[rpc_query]
+/// #[rpc(method = "get")]
 /// async fn divide(a: i32, b: i32) -> Result<i32, String> {
 ///     if b == 0 {
 ///         return Err("division by zero".into());
@@ -89,7 +89,7 @@ use proc_macro::TokenStream;
 /// constructor like [`RpcErr::bad_request`](fnrpc::error::RpcErr::bad_request):
 ///
 /// ```ignore
-/// #[rpc_query]
+/// #[rpc(method = "get")]
 /// async fn divide2(a: i32, b: i32) -> Result<i32, RpcErr> {
 ///     if b == 0 {
 ///         return Err(RpcErr::bad_request("cannot divide by zero"));
@@ -101,7 +101,7 @@ use proc_macro::TokenStream;
 /// Multiple parameters — the macro wraps them into a tuple input type:
 ///
 /// ```ignore
-/// #[rpc_query]
+/// #[rpc(method = "get")]
 /// async fn add(a: i64, b: i64) -> i64 {
 ///     a + b
 /// }
@@ -110,7 +110,7 @@ use proc_macro::TokenStream;
 /// Shared context (`&Ctx`) — access app state:
 ///
 /// ```ignore
-/// #[rpc_query]
+/// #[rpc(method = "get")]
 /// async fn count_users(db: &Database) -> u64 {
 ///     db.users().await.len() as u64
 /// }
@@ -157,121 +157,9 @@ pub fn rpc(attr: TokenStream, item: TokenStream) -> TokenStream {
         func::rpc_fn_impl(attr, item)
     }
 }
-
-#[proc_macro_attribute]
-pub fn rpc_query(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl(attr, item)
-}
-
-/// Register an async function as a mutate RPC.
-///
-/// Same semantics as [`rpc_query`], but:
-/// - Default HTTP method: `"post"`.
-///
-/// # Attribute arguments
-///
-/// ```ignore
-/// #[rpc_mutate]                    // method = "post" (default), path = fn name
-/// #[rpc_mutate("get")]             // method = "get",  path = fn name
-/// #[rpc_mutate("post", "create")]  // method = "post", path = "create"
-/// ```
-///
-/// See [`rpc_query`] for examples — all apply identically.
-#[proc_macro_attribute]
-pub fn rpc_mutate(attr: TokenStream, item: TokenStream) -> TokenStream {
-    func::rpc_fn_impl(attr, item)
-}
-
-/// Register a sync function returning a `Stream` as a subscribe RPC.
-///
-/// Deprecated alias: `#[rpc]` detects `impl Stream<Item = T>` in the return
-/// type and dispatches to the same code path.
-///
-/// The function must be `fn` (not `async fn`) and may return any type that
-/// implements [`futures::Stream`] — most commonly written as
-/// `impl futures::Stream<Item = T>`.
-///
-/// The macro wraps the return value with `Box::pin(...)` and maps items to
-/// `Result<T, RpcErr>`, so the caller sees a
-/// `Pin<Box<dyn Stream<Item = Result<T, RpcErr>> + Send + '_>>`.
-///
-/// # Attribute arguments
-///
-/// ```ignore
-/// #[rpc_subscribe]                    // method = "get" (default), path = fn name
-/// #[rpc_subscribe("post")]            // method = "post",          path = fn name
-/// #[rpc_subscribe("get", "events")]   // method = "get",           path = "events"
-/// ```
-///
-/// - First positional: HTTP method (`"get"`, `"post"`). Default: `"get"`.
-/// - Second positional: route path. Default: function name.
-///
-/// # Examples
-///
-/// The shortest way — return `impl Stream`:
-///
-/// ```ignore
-/// #[rpc_subscribe]
-/// pub fn tick(interval_ms: u64) -> impl futures::Stream<Item = u64> {
-///     futures::stream::unfold(0u64, move |count| async move {
-///         tokio::time::sleep(tokio::time::Duration::from_millis(interval_ms));
-///         Some((count, count + 1))
-///     })
-/// }
-/// ```
-///
-/// 64-bit integers (`u64`/`i64`) in parameters or return values are
-/// automatically serialized as BigInt on the JavaScript side — no
-/// special handling needed.
-///
-/// POST method — input comes via request body instead of query params:
-///
-/// ```ignore
-/// #[rpc_subscribe("post")]
-/// fn echo_stream(prefix: String) -> impl futures::Stream<Item = String> {
-///     futures::stream::unfold(0u32, move |count| {
-///         let prefix = prefix.clone();
-///         async move {
-///             tokio::time::sleep(Duration::from_secs(1));
-///             Some((format!("{prefix} #{count}"), count + 1))
-///         }
-///     })
-/// }
-/// ```
-///
-/// Or with a plain error message (stream item is `Result<T, String>`):
-///
-/// The macro wraps the error via `.to_string()` into
-/// [`RpcErr::internal`](fnrpc::error::RpcErr::internal) — the error code is
-/// always `INTERNAL_SERVER_ERROR`. For precise error codes and structured
-/// payloads, use `Result<T, RpcErr>` as the item type.
-///
-/// ```ignore
-/// #[rpc_subscribe]
-/// fn subscribe(name: String) -> impl futures::Stream<Item = Result<String, String>> {
-///     futures::stream::unfold(0u32, move |count| async move {
-///         tokio::time::sleep(Duration::from_secs(1));
-///         Some((Ok(format!("hello #{count}")), count + 1))
-///     })
-/// }
-/// ```
-///
-/// The expanded form is equivalent to writing the `Pin<Box<dyn ...>>` yourself:
-///
-/// ```ignore
-/// #[rpc_subscribe]
-/// fn watch_user(id: String) -> Pin<Box<dyn futures::Stream<Item = Result<String, RpcErr>> + Send + '_>> {
-///     // ... Box::pin(stream.map(Ok))
-/// }
-/// ```
-#[proc_macro_attribute]
-pub fn rpc_subscribe(attr: TokenStream, item: TokenStream) -> TokenStream {
-    subscribe::rpc_subscribe_impl(attr, item)
-}
-
 /// Register a function as a bytes handler (zero serialization overhead).
 ///
-/// Unlike [`rpc_query`] and [`rpc_mutate`], this does NOT use JSON
+/// Unlike [`rpc`], this does NOT use JSON
 /// serialization — the function receives raw `&[u8]` and returns `Vec<u8>`.
 ///
 /// # Attribute arguments
@@ -464,7 +352,7 @@ impl RouterInput {
 /// ```ignore
 /// fnrpc::define_ctx!(MyCtx);
 ///
-/// #[fnrpc::rpc_query]  // register fn knows Ctx = MyCtx
+/// #[fnrpc::rpc(method = "get")]  // register fn knows Ctx = MyCtx
 /// async fn hello(name: String) -> String { ... }
 ///
 /// let router = fnrpc::router!();  // builds RpcRouter<MyCtx>

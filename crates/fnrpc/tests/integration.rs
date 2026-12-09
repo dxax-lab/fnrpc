@@ -127,42 +127,42 @@ impl RpcFn<AppCtx> for CtxGreet {
 
 // --- Non-Result return type (auto-wrapped in Ok) ---
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn macro_health() -> &'static str {
     "ok"
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn macro_query_sync() -> &'static str {
     "ok"
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn macro_health_ctx(_ctx: &()) -> &'static str {
     "ok"
 }
 
-// --- rpc_query macro test ---
+// --- rpc macro test (GET) ---
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn macro_greet(input: GreetInput) -> Result<GreetOutput, String> {
     Ok(GreetOutput {
         message: format!("macro hello {}", input.name),
     })
 }
 
-// --- rpc_mutate macro test ---
+// --- rpc macro test (POST) ---
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 fn macro_mutate(input: GreetInput) -> Result<GreetOutput, String> {
     Ok(GreetOutput {
         message: format!("mutated {}", input.name),
     })
 }
 
-// --- rpc_query with context inferred from &T parameter ---
+// --- rpc with context inferred from &T parameter ---
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn macro_ctx_greet(ctx: &AppCtx, input: GreetInput) -> Result<GreetOutput, String> {
     Ok(GreetOutput {
         message: format!("{}{}", ctx.prefix, input.name),
@@ -239,12 +239,12 @@ async fn test_macro_ctx_rpc() {
 
 // ── Subscription tests ─────────────────────────────────
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn sub_count(input: u32) -> impl futures::Stream<Item = u32> {
     futures::stream::iter(1..=input)
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn sub_count_ctx(
     ctx: &AppCtx,
     input: u32,
@@ -294,12 +294,12 @@ async fn test_subscribe_unknown_path() {
 
 // ── Multi-parameter tests ──────────────────────────────
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn multi_param(a: i32, b: i32, c: String) -> String {
     format!("{}{}{}", a, b, c)
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn multi_param_ctx(ctx: &AppCtx, a: i32, b: i32) -> String {
     format!("{}{}", a + b, ctx.prefix)
 }
@@ -443,7 +443,7 @@ async fn test_noop_raw_dispatch() {
 
 // ── Echo GET handler test ──────────────────────────────
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn test_echo_get(input: String) -> String {
     input
 }
@@ -464,7 +464,7 @@ async fn test_echo_get_dispatch() {
 
 // ── Echo POST handler test ─────────────────────────────
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 async fn test_echo_post(input: String) -> String {
     input
 }
@@ -631,7 +631,7 @@ struct SubInput {
     label: String,
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn sub_struct(input: SubInput) -> impl futures::Stream<Item = String> {
     let label = input.label;
     futures::stream::iter(0..input.start).map(move |n| format!("{label}{n}"))
@@ -690,7 +690,7 @@ impl std::fmt::Display for TypedError {
     }
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 fn typed_err_proc(input: bool) -> Result<String, TypedError> {
     if input {
         Ok("ok".into())

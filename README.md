@@ -284,7 +284,7 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 | `fnrpc` | Core: traits, router, middleware, default JSON codec (no specta, no contract generation) |
 | `fnrpc-contract` | Opt-in: TS bindings, JSON Schema, `ContractGenPlugin` |
 | `fnrpc-mcp` / `fnrpc-cli` | Opt-in: expose `#[rpc]` procedures as MCP tools / CLI subcommands |
-| `fnrpc-macros` | `#[rpc]` (query/mutate/subscribe auto-detected; `#[rpc_query]` etc. remain as aliases), `router!`, `define_ctx!` |
+| `fnrpc-macros` | `#[rpc]` (query/mutate/subscribe auto-detected), `router!`, `define_ctx!` |
 | `fnrpc-web` | Standalone HTTP/1 + HTTP/2 server |
 | `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapters: `AxumWsIo`, `XitcaWsIo`) |
 | `fnrpc-ws` | WebSocket transport (multiplexed calls, incremental subscriptions) |

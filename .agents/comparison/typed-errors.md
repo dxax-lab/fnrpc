@@ -18,7 +18,7 @@
 `RpcFn::exec` returns `Result<Self::Output, RpcErr>` (`handler/mod.rs:60`) —
 the error type is **fixed** to `RpcErr { name, code, message, data: Value }`.
 
-The `#[rpc_query]` macro handles three return shapes (`macros/src/func.rs:290`):
+The `#[rpc]` macro handles three return shapes (`macros/src/func.rs:290`):
 
 | Return type | Wire result |
 |---|---|
@@ -26,7 +26,7 @@ The `#[rpc_query]` macro handles three return shapes (`macros/src/func.rs:290`):
 | `Result<T, RpcErr>` | error forwarded as-is (code/message/data preserved) |
 | `Result<T, E>` (non-RpcErr) | `RpcErr::internal(e.to_string())` — code is always `INTERNAL_SERVER_ERROR`, structure lost |
 
-`#[rpc_subscribe]` does the same for stream items (`subscribe.rs:256`).
+`#[rpc]` does the same for stream items (`subscribe.rs:256`).
 So there is no per-method typed error today: E is flattened into a string.
 
 ## Can the error variant "override" RpcErr?
@@ -135,7 +135,7 @@ pub trait RpcError: std::fmt::Display + serde::Serialize {
   working with no user code.
 - Custom errors add `#[derive(RpcError)]` (or a one-line manual impl) to opt
   into a custom `code` and structured `data`.
-- The `#[rpc_query]` macro requires `E: RpcError` in the generated bound;
+- The `#[rpc]` macro requires `E: RpcError` in the generated bound;
   `Err(e)` becomes `RpcErr::new(e.code(), e.to_string()).with_data(e.data())`.
 - Contract-gen emits `error: E` from the declared Err type.
 
@@ -156,7 +156,7 @@ the transports' `code.as_str()` matches become exhaustive.
   builds the canonical RpcErr. Blanket impls for `RpcErr`, `String`, `&str`.
 - `#[derive(RpcError)]` in `crates/fnrpc-macros/src/rpc_error.rs`, with
   `#[rpc_error(code = "...")]` to override the code.
-- `#[rpc_query]` / `#[rpc_subscribe]` now convert `Result<T, E>` errors through
+- `#[rpc]` / `#[rpc]` now convert `Result<T, E>` errors through
   `E::into_rpc_err()`; structured data and custom code survive on the wire.
 - `register_fn_typed::<_, E>` records the typed error for contract-gen;
   `ProcedureMeta.error_ts_ref` is emitted as `error: E` in `Procedures`.

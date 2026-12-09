@@ -177,7 +177,7 @@ impl std::error::Error for RpcErr {}
 
 /// A typed per-procedure error.
 ///
-/// `#[rpc_query]` / `#[rpc_subscribe]` accept `Result<T, E>` where `E`
+/// `#[rpc(method = "get")]` / `#[rpc]` accept `Result<T, E>` where `E`
 /// implements this trait, and convert the error into the canonical
 /// [`RpcErr`] envelope: `code()` → `code`, `Display` → `message`,
 /// `data()` → structured payload. This keeps one error channel across

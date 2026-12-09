@@ -61,7 +61,7 @@ impl BorrowState<Arc<String>> for StateCtx {
 }
 
 // A borrowed extractor held across a real await point.
-#[fnrpc::rpc_query("get", "borrow_across_await")]
+#[fnrpc::rpc("get", "borrow_across_await")]
 async fn borrow_across_await(StateRef(n): StateRef<'_, u32>) -> u32 {
     tokio::task::yield_now().await;
     *n + 1
@@ -91,7 +91,7 @@ struct SecondCtx {
     tag: &'static str,
 }
 
-#[fnrpc::rpc_query("get", "ctx_second_pos")]
+#[fnrpc::rpc("get", "ctx_second_pos")]
 async fn ctx_second_pos(input: String, ctx: &SecondCtx) -> String {
     format!("{}{}", ctx.tag, input)
 }
@@ -121,7 +121,7 @@ async fn ctx_from_non_first_parameter_registers_to_its_own_router() {
     assert_eq!(out.data.as_ref(), br#""Shi""#);
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn sub_ctx_second(input: u32, _ctx: &SecondCtx) -> impl futures::Stream<Item = u32> + 'static {
     futures::stream::iter(1..=input)
 }
@@ -156,7 +156,7 @@ impl BorrowState<Arc<String>> for AttrCtx {
 }
 
 // `extract(db: Arc<String>)` injects a borrow of that type into the handler.
-#[fnrpc::rpc_query(extract(db: Arc<String>))]
+#[fnrpc::rpc(extract(db: Arc<String>))]
 async fn attr_extract(db: &Arc<String>) -> String {
     tokio::task::yield_now().await;
     format!("attr:{db}")
@@ -181,7 +181,7 @@ async fn attribute_extractors_are_injected_without_ctx_param() {
     assert_eq!(out.data.as_ref(), br#""attr:postgres""#);
 }
 
-#[fnrpc::rpc_query(extract(db: clone Arc<String>))]
+#[fnrpc::rpc(extract(db: clone Arc<String>))]
 async fn attr_clone(db: Arc<String>) -> String {
     format!("clone:{db}")
 }

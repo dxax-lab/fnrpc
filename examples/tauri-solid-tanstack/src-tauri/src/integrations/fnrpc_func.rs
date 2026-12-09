@@ -3,20 +3,20 @@ use crate::{ctx::Ctx, feat::demo::func::__fnrpc_post_echo_stream_struct};
 use fnrpc::middlewares::tracing::TracingLayer;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn health_check() -> &'static str {
     "ok"
 }
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn get_count() -> String {
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("count: {n}")
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn reset_count() -> () {
     COUNTER.store(0, Ordering::Relaxed);
 }

@@ -1,4 +1,4 @@
-//! Tool registry. Tools are RPC procedures marked with `#[rpc_query(tool)]`;
+//! Tool registry. Tools are RPC procedures marked with `#[rpc(tool)]`;
 //! calls dispatch through the typed `RpcRouter`.
 
 fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);

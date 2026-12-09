@@ -4,12 +4,12 @@ use fnrpc::error::RpcErr;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn add(a: i32, b: i32) -> i32 {
     a + b
 }
@@ -21,7 +21,7 @@ pub struct User {
     pub email: String,
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn get_user(id: u32) -> User {
     User {
         id,
@@ -30,7 +30,7 @@ pub async fn get_user(id: u32) -> User {
     }
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn divide(a: f64, b: f64) -> Result<f64, RpcErr> {
     if b == 0.0 {
         Err(RpcErr::bad_request("cannot divide by zero"))
@@ -39,7 +39,7 @@ pub async fn divide(a: f64, b: f64) -> Result<f64, RpcErr> {
     }
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn create_user(_ctx: &Ctx, name: String, email: String) -> User {
     User {
         id: 42,
@@ -48,7 +48,7 @@ pub async fn create_user(_ctx: &Ctx, name: String, email: String) -> User {
     }
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 pub fn tick(interval_ms: u64) -> impl futures::Stream<Item = u64> {
     futures::stream::unfold(0u64, move |count| async move {
         tokio::time::sleep(tokio::time::Duration::from_millis(interval_ms)).await;
@@ -56,7 +56,7 @@ pub fn tick(interval_ms: u64) -> impl futures::Stream<Item = u64> {
     })
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 pub fn echo_stream(prefix: String) -> impl futures::Stream<Item = String> {
     futures::stream::unfold(0u64, move |count| {
         let prefix = prefix.clone();
@@ -69,7 +69,7 @@ pub fn echo_stream(prefix: String) -> impl futures::Stream<Item = String> {
     })
 }
 
-#[fnrpc::rpc_subscribe("post")]
+#[fnrpc::rpc("post")]
 pub fn post_echo_stream(prefix: String) -> impl futures::Stream<Item = String> {
     futures::stream::unfold(0u64, move |count| {
         let prefix = prefix.clone();
@@ -80,7 +80,7 @@ pub fn post_echo_stream(prefix: String) -> impl futures::Stream<Item = String> {
     })
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 pub fn watch_status(ctx: &Ctx, key: String) -> impl futures::Stream<Item = String> {
     let app_dir = ctx.state.app_dir.clone();
     futures::stream::unfold((0u64, key, app_dir), |(count, key, app_dir)| async move {

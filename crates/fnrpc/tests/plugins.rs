@@ -14,15 +14,15 @@ use fnrpc::handler::{CallResult, HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use fnrpc::output::RpcOutput;
 use fnrpc::plugin::{OrderablePlugin, RpcPlugin};
 use fnrpc::router::RpcRouterBuilder;
-use fnrpc::{rpc_query, rpc_subscribe};
+use fnrpc::rpc;
 use futures::StreamExt;
 
-#[rpc_query]
+#[rpc(method = "get")]
 async fn echo(_ctx: &(), input: String) -> Result<String, RpcErr> {
     Ok(input)
 }
 
-#[rpc_subscribe]
+#[rpc]
 fn echo_stream(input: String) -> impl futures::Stream<Item = String> {
     futures::stream::iter(vec![input])
 }

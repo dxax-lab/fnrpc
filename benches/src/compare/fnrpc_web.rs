@@ -15,7 +15,7 @@ use xitca_http::http::{Method, Request, RequestExt, Uri};
 
 // ── 宏生成的 handler ──
 
-#[fnrpc::rpc_query("get", "echo")]
+#[fnrpc::rpc("get", "echo")]
 async fn echo_macro(input: String) -> String {
     input
 }
@@ -41,7 +41,7 @@ impl RpcFn<()> for EchoManual {
     }
 }
 
-#[fnrpc::rpc_mutate("post", "echo")]
+#[fnrpc::rpc("post", "echo")]
 async fn echo_post(input: String) -> String {
     input
 }
@@ -173,7 +173,7 @@ pub async fn bench_macro_mw(n: usize) {
 /// Measures the cost of routing through AppBuilder vs direct App::new.
 // ── Subscribe handler ──────────────────────────────────
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn echo_sub(input: u32) -> impl futures::Stream<Item = u32> {
     futures::stream::iter(1..=input)
 }

@@ -11,8 +11,8 @@ middleware, and a custom durable-subscription layer. It does **not** use
 
 | T3 Code need | How T3 Code does it | fnrpc coverage |
 |---|---|---|
-| Unary calls (most methods) | `Rpc.make` + `call()` | `#[rpc_query]` / `#[rpc_mutate]` + `call()` — covered |
-| Server streaming (20 methods) | `Rpc.make` stream + `subscribe()` | `#[rpc_subscribe]` + `Chunk`/`End` frames — covered |
+| Unary calls (most methods) | `Rpc.make` + `call()` | `#[rpc]` / `#[rpc]` + `call()` — covered |
+| Server streaming (20 methods) | `Rpc.make` stream + `subscribe()` | `#[rpc]` + `Chunk`/`End` frames — covered |
 | Interrupt running calls | `Interrupt` frame | `interrupt(reason)` frame — covered |
 | Ack backpressure | `supportsAck` per chunk | `ack_mode` + `WsRequest::ack` — covered |
 | Heartbeat / liveness | pingInterval + timeout + hooks | `Heartbeat` + liveness timeout — covered |

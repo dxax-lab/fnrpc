@@ -28,7 +28,7 @@ impl std::fmt::Display for NotFound {
     }
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn find(_ctx: &AppState, label: StateRef<'_, String>, id: u64) -> Result<String, NotFound> {
     if id == 0 {
         Ok(label.to_string())

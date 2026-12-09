@@ -353,7 +353,7 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
 
 impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// Build a router whose procedures were discovered at link time via
-    /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` inventory
+    /// `#[rpc(method = "get")]` / `#[rpc]` / `#[rpc]` inventory
     /// submissions. No-ctx procedures join any router; ctx-bound ones join
     /// only their declared Ctx. Explicit registrations win on duplicates.
     pub fn build_from_registry(self) -> RpcRouter<Ctx> {
@@ -417,7 +417,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// compile-time inventory registry where the builder is behind `&mut`.
     /// Like [`register_fn_in_place`](Self::register_fn_in_place) but records
     /// the typed error declared by a `Result<T, E>` handler. Called by the
-    /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` macros.
+    /// `#[rpc(method = "get")]` / `#[rpc]` / `#[rpc]` macros.
     pub fn register_fn_typed<H: RpcFn<Ctx> + 'static, E: crate::handler::RpcType>(
         &mut self,
         handler: H,

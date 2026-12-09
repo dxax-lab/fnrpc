@@ -16,7 +16,7 @@ fnrpc::define_ctx!();
 fnrpc::set_codec!(fnrpc_codec_grpc::GrpcCodecPlugin);
 
 // gRPC uses a standard method path, so specify it by name; method defaults to GET.
-#[fnrpc::rpc_query(path = "helloworld.Greeter/SayHello")]
+#[fnrpc::rpc(path = "helloworld.Greeter/SayHello")]
 async fn say_hello(input: HelloRequest) -> HelloReply {
     HelloReply {
         message: format!("Hello, {}!", input.name),

@@ -100,7 +100,7 @@ async fn test_single_not_found() {
 
 // ── Subscribe (SSE) tests ─────────────────────────────
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn tick(interval_ms: u64) -> impl futures::Stream<Item = u64> {
     futures::stream::unfold(0u64, move |count| async move {
         tokio::time::sleep(tokio::time::Duration::from_millis(interval_ms)).await;

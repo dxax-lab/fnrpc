@@ -84,9 +84,6 @@ See `.agents/codec-erasure-design.md`.
 
 | Macro | Kind | Generated struct implements |
 |---|---|---|
-| `#[rpc_query]` | legacy alias | `RpcFn<Ctx>`, `METHOD = "GET"` (explicit) |
-| `#[rpc_mutate]` | legacy alias | `RpcFn<Ctx>`, `METHOD = "POST"` (default) |
-| `#[rpc_subscribe]` | subscribe | `RpcSubscribe<Ctx>` |
 | `#[rpc_bytes]` | raw bytes | `RawRpcFn<Ctx>` |
 
 Ctx inference: first param `&T` → `Ctx = T`; otherwise `Ctx = ()`.
@@ -156,7 +153,7 @@ let app = Router::new()
 - `BidiFn` / `BidiRegistry` + `handle_connection_bidi` — client-to-server streaming
 - Client-side stream resume is **not** in the library: see `examples/with-ws-resume` (app-level `replay(cursor)` procedure), zero cost for non-resume users.
 - `fnrpc-mcp`: MCP server (stdio NDJSON + Streamable HTTP POST) with JSON-RPC 2.0.
-  Tools are `#[rpc_query(tool, description = "...")]` — one function is both an
+  Tools are `#[rpc(tool, description = "...")]` — one function is both an
   RPC and an MCP tool. `description` is generic RPC metadata (OpenAPI-ready);
   `tool` is a bool marker; `inputSchema` generated from the strong Input type
   via `specta-jsonschema`, inside the opt-in `fnrpc-mcp` crate (zero cost when unused).

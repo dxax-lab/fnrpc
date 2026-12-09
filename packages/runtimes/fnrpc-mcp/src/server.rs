@@ -18,7 +18,7 @@ impl<Ctx: Send + Sync + Clone + 'static> Server<Ctx> {
         }
     }
 
-    /// Build from `#[rpc_query(tool)]` registrations matching Ctx.
+    /// Build from `#[rpc(tool)]` registrations matching Ctx.
     /// Requires a router to dispatch calls (tools are RPC procedures).
     pub fn from_router(ctx: Ctx, router: Arc<fnrpc::router::RpcRouter<Ctx>>) -> Self {
         let mut engine = McpServer::new(ctx);

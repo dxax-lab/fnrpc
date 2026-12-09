@@ -17,7 +17,7 @@ use xitca_web::{
 fnrpc::define_ctx!();
 fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

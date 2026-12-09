@@ -55,7 +55,7 @@ No separate `route_grpc` macro — API consistency restored.
 
 1. Change `RpcFn`/`RpcSubscribe` traits (remove serde bounds, add decode_input/
    encode_output / decode_stream_item).
-2. Update `#[rpc]`/`#[rpc_subscribe]` macros to emit the codec operations
+2. Update `#[rpc]`/`#[rpc]` macros to emit the codec operations
    based on `crate::__FnrpcCodec`.
 3. Update codec handlers (`BareJsonHandler`, envelope, json-schema) to call
    `H::decode_input`/`H::encode_output` instead of doing serde themselves.

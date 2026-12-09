@@ -138,7 +138,7 @@ existing codecs keep compiling. Transports (`fnrpc-web`, `fnrpc-axum`,
 
 ## Compile-time procedure registry (PoC) — 2026-12-04
 
-`#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` now submit a
+`#[rpc]` / `#[rpc]` / `#[rpc]` now submit a
 `RpcRegistration` into an `inventory` registry at link time. A router can
 discover every procedure with `RpcRouterBuilder::<()>::new().build_from_registry()`
 — no central list of `route_fn(...)` calls. This aligns fnrpc with its stated
@@ -217,15 +217,15 @@ Full regression: `cargo test -p fnrpc -p fnrpc-web -p fnrpc-xitca -p fnrpc-axum`
 
 ## Attribute-declared extractors (Dioxus-style signature, compile-time extraction)
 
-`#[fnrpc::rpc_query(extract(name: T, ...))]` / `extract(name: clone T)` lets
+`#[fnrpc::rpc(extract(name: T, ...))]` / `extract(name: clone T)` lets
 a handler keep context/extractor params out of its signature, like Dioxus
 server functions where `#[server(..., headers: HeaderMap)]` injects values:
 
 ```rust
-#[fnrpc::rpc_query(extract(db: Arc<String>))]
+#[fnrpc::rpc(extract(db: Arc<String>))]
 async fn db_info(db: &Arc<String>) -> String { ... }
 
-#[fnrpc::rpc_query(extract(user: clone User))]
+#[fnrpc::rpc(extract(user: clone User))]
 async fn greet(user: User) -> String { ... }
 ```
 
@@ -308,7 +308,7 @@ Design rules confirmed with the user:
 
 
 
-## Same-named functions unified into #[rpc_query] / #[rpc_subscribe] (2026-12-05)
+## Same-named functions unified into #[rpc] / #[rpc] (2026-12-05)
 
 Dioxus generates no struct token: its registry stores `fn() -> MethodRouter`
 function pointers, so the function itself is the only interface. fnrpc needs
@@ -509,7 +509,7 @@ handlers they bound themselves with extra trait requirements.
 encodes the same on response. `RpcErr` carries status via `code`; a transport
 adapter maps it to `grpc-status` trailers (future work).
 
-Verified: a `#[rpc_query] HelloRequest -> HelloRequest` handler registered via
+Verified: a `#[rpc] HelloRequest -> HelloRequest` handler registered via
 `route_grpc` and dispatched with a framed protobuf message round-trips
 correctly. Full suite and dhat (845B/6blks) pass.
 

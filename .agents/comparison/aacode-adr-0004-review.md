@@ -100,7 +100,7 @@ Concrete numbers (aacode):
 With fnrpc, the equivalent of each `value_method!` row is just:
 
 ```rust
-#[fnrpc::rpc_query]
+#[fnrpc::rpc]
 async fn thread_set_title(input: ThreadSetTitleRequest) -> ThreadTitleChanged { ... }
 ```
 
@@ -109,7 +109,7 @@ async fn thread_set_title(input: ThreadSetTitleRequest) -> ThreadTitleChanged { 
   the signature + `RpcErr`).
 - No `ResponseValue` variant or `ResponseResult` wrapping (fNRPC envelopes it).
 - No manual request-id correlation, error decoding, or dispatch table.
-- Subscriptions become `#[rpc_subscribe]`; the existing cursor/replay pattern
+- Subscriptions become `#[rpc]`; the existing cursor/replay pattern
   maps to fnrpc's stream + app-level replay example.
 
 Rough estimate: the 424-line `method.rs` and most of the dispatch/transport

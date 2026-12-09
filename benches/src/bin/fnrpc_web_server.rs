@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{RawRpcFn, RpcFn};
 use fnrpc::router::RpcRouterBuilder;
-use fnrpc::rpc_query;
+use fnrpc::rpc;
 use fnrpc_web::{RpcWebConfig, run};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -33,7 +33,7 @@ type AppCtx = Arc<RwLock<HashMap<String, f64>>>;
 //     }
 // }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn noop() -> () {}
 
 // ── Small payload: echo string (POST) ──────────────────
@@ -52,7 +52,7 @@ async fn noop() -> () {}
 //     }
 // }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn echo(input: String) -> String {
     input
 }
@@ -82,7 +82,7 @@ struct MediumPayload {
 //     }
 // }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 async fn medium(input: MediumPayload) -> MediumPayload {
     input
 }
@@ -106,7 +106,7 @@ struct LargeItem {
     metadata: HashMap<String, String>,
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 async fn large(input: LargePayload) -> LargePayload {
     input
 }
@@ -197,7 +197,7 @@ struct LookupOutput {
 //     }
 // }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn json_get() -> JsonMessage {
     JsonMessage {
         message: "Hello, World!",

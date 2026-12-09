@@ -1,6 +1,6 @@
 //! A realistic fnrpc server using the current design:
 //! - One application-wide Ctx declared once with define_ctx!
-//! - Handlers declared with #[rpc_query]/#[rpc_mutate]/#[rpc_subscribe]
+//! - Handlers declared with #[rpc(method = "get")]/#[rpc]/#[rpc]
 //! - Router built with router!() — no manual route_fn list
 //! - Mounted into axum via fnrpc-axum
 
@@ -25,13 +25,13 @@ pub struct MyCtx {
 
 // 2. Define handlers. No Ctx parameter needed for simple ones —
 //    they bind to the application Ctx automatically.
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
 
 // 3. A handler that needs state: StateRef extractor as a direct parameter.
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn db_info(StateRef(db): StateRef<'_, Arc<String>>) -> String {
     // A real await while holding the borrowed StateRef.
     tokio::task::yield_now().await;
@@ -42,19 +42,19 @@ async fn db_info(StateRef(db): StateRef<'_, Arc<String>>) -> String {
 //     stays free of context/extractor params (Dioxus-style, but compile-time
 //     BorrowState extraction, so no runtime lookup). `extract(db: T)` injects
 //     a `&T`; use `extract(db: clone T)` to inject an owned `T`.
-#[fnrpc::rpc_query(extract(db: Arc<String>))]
+#[fnrpc::rpc(extract(db: Arc<String>))]
 async fn db_info_attr(db: &Arc<String>) -> String {
     format!("db-attr={db}")
 }
 
 // 4. A handler with an explicit Ctx parameter (also works).
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn whoami(ctx: &MyCtx) -> u64 {
     ctx.request_id
 }
 
 // 5. A subscription — also auto-registered.
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn tick(n: u32) -> impl futures::Stream<Item = u32> {
     futures::stream::iter(1..=n)
 }

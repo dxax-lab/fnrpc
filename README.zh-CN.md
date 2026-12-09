@@ -278,7 +278,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 | 包名 | 说明 |
 |---------|-------------|
 | `fnrpc` | 核心：traits、路由、中间件、代码生成、默认 JSON codec |
-| `fnrpc-macros` | `#[rpc]`（自动识别 query/mutate/subscribe；`#[rpc_query]` 等仍是别名）、`router!`、`define_ctx!` |
+| `fnrpc-macros` | `#[rpc]`（自动识别 query/mutate/subscribe）、`router!`、`define_ctx!` |
 | `fnrpc-web` | 独立 HTTP/1 + HTTP/2 服务器 |
 | `fnrpc-axum` / `fnrpc-xitca` | 框架集成（RPC + WS 适配器：`AxumWsIo`、`XitcaWsIo`） |
 | `fnrpc-ws` | WebSocket 传输（多路复用调用、增量订阅） |

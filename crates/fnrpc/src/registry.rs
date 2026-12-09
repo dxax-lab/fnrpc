@@ -1,6 +1,6 @@
 //! Compile-time distributed registration of RPC procedures.
 //!
-//! `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` submit a
+//! `#[rpc(method = "get")]` / `#[rpc]` / `#[rpc]` submit a
 //! [`RpcRegistration`] into this registry via `inventory`. A router built
 //! with [`RpcRouterBuilder::build_from_registry`] collects them all — no
 //! central list of `route_fn(...)` calls needed.

@@ -13,7 +13,7 @@ use xitca_web::service::{Service, fn_service};
 
 // ── Handlers ──────────────────────────────────────────
 
-#[fnrpc::rpc_query("get", "echo")]
+#[fnrpc::rpc("get", "echo")]
 async fn echo_macro(input: String) -> String {
     input
 }

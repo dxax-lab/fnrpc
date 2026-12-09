@@ -16,13 +16,13 @@ use fnrpc_axum::{FnrpcState, handle};
 // ── Handlers ──────────────────────────────────────────
 
 /// A query handler — GET, input from query string.
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn greet(input: String) -> String {
     format!("Hello {input}!")
 }
 
 /// A mutate handler — POST, input from body.
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 async fn echo(input: String) -> String {
     input
 }

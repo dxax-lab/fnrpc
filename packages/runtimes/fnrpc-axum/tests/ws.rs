@@ -9,7 +9,7 @@ use fnrpc_ws::{WsRequest, WsResponse, WsResponseKind};
 use futures::{SinkExt, StreamExt};
 use std::sync::Arc;
 
-#[fnrpc::rpc_query("get", "greet")]
+#[fnrpc::rpc("get", "greet")]
 async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }

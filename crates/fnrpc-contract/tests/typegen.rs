@@ -79,17 +79,17 @@ pub async fn scalars_get(input: Scalars) -> Scalars {
     input
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 pub async fn scalars_post(input: Scalars) -> Scalars {
     input
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn scalars_mutate(input: Scalars) -> Scalars {
     input
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 pub fn scalars_stream(input: Scalars) -> impl futures::Stream<Item = Scalars> {
     futures::stream::once(async move { input })
 }
@@ -218,22 +218,22 @@ fn generates_expected_ts_types_and_metadata() {
 /// BigInt-style primitives outright (JS precision loss), so without the
 /// remapper these all collapsed to `unknown` and silently untyped the
 /// procedure's output.
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_list(_input: ()) -> Vec<u64> {
     vec![]
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_option(_input: ()) -> Option<u64> {
     None
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_map(_input: ()) -> std::collections::HashMap<String, u64> {
     std::collections::HashMap::new()
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_tuple(_input: ()) -> (u64, String) {
     (0, String::new())
 }

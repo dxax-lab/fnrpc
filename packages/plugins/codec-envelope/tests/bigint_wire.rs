@@ -45,7 +45,7 @@ struct Plain {
     name: String,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn plain_echo(input: Plain) -> Plain {
     input
 }
@@ -78,7 +78,7 @@ struct Camel {
     name: String,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn camel_echo(input: Camel) -> Camel {
     input
 }
@@ -119,7 +119,7 @@ struct Flat {
     tag: String,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn flat_echo(input: Flat) -> Flat {
     input
 }
@@ -154,7 +154,7 @@ struct Wrapper<T> {
     label: String,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn wrapper_echo(input: Wrapper<u64>) -> Wrapper<u64> {
     input
 }
@@ -192,7 +192,7 @@ enum Payload {
     Empty,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn payload_echo(input: Payload) -> Payload {
     input
 }
@@ -251,7 +251,7 @@ struct HasId {
     id: UserId,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn newtype_echo(input: HasId) -> HasId {
     input
 }
@@ -284,7 +284,7 @@ struct NoBigInt {
     count: i32,
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 async fn no_bigint_echo(input: NoBigInt) -> NoBigInt {
     input
 }

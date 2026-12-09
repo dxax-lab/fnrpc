@@ -29,27 +29,27 @@ pub struct BigInput {
 /// Echo the input bigint struct back to the client. The server encodes the
 /// response as a `{ json, meta }` envelope so the client restores `BigInt`
 /// values at full precision (no precision loss, no `String` workaround).
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_echo(input: BigInput) -> BigInput {
     input
 }
 
 /// Echo a single u64 primitive back as a `String` confirmation (GET query).
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_echo_primitive(input: u64) -> String {
     format!("input={input}",)
 }
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 pub async fn big_echo_primitive_post(input: u64) -> String {
     format!("input={input}",)
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn big_echo_primitive_mutate(input: u64) -> String {
     format!("input={input}",)
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn big_echo_mutate(input: BigInput) -> BigInput {
     input
 }
@@ -63,7 +63,7 @@ pub struct BigOutput {
 
 /// Return a bigint struct so the client can assert full precision on the
 /// response (BigInt envelope, restored via `meta`).
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn big_out(_input: ()) -> BigOutput {
     BigOutput {
         id: 18446744073709551615u64,
@@ -105,7 +105,7 @@ fn tick_stream(input: TickInput) -> impl futures::Stream<Item = TickOutput> {
 /// (`TickOutput.n`), proving the response-direction BigInt envelope works
 /// over SSE, plus a head message embedding the exact `start` value (proving
 /// BigInt precision on the request).
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 pub fn tick_seq(input: TickInput) -> impl futures::Stream<Item = TickOutput> {
     tick_stream(input)
 }
@@ -113,7 +113,7 @@ pub fn tick_seq(input: TickInput) -> impl futures::Stream<Item = TickOutput> {
 /// Same as `tick_seq` but served over POST (input in the request body instead
 /// of the query string). Proves the POST SSE path also carries the
 /// response-direction BigInt envelope.
-#[fnrpc::rpc_subscribe("post")]
+#[fnrpc::rpc("post")]
 pub fn tick_seq_post(input: TickInput) -> impl futures::Stream<Item = TickOutput> {
     tick_stream(input)
 }
@@ -135,7 +135,7 @@ pub struct CamelInput {
     pub total: i64,
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn camel_echo(input: CamelInput) -> CamelInput {
     input
 }
@@ -154,7 +154,7 @@ pub struct FlatInput {
     pub tag: String,
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn flat_echo(input: FlatInput) -> FlatInput {
     input
 }
@@ -167,7 +167,7 @@ pub struct Wrapper<T> {
     pub label: String,
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn wrapper_echo(input: Wrapper<u64>) -> Wrapper<u64> {
     input
 }
@@ -180,7 +180,7 @@ pub enum Payload {
     Named { big: i64 },
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn payload_echo(input: Payload) -> Payload {
     input
 }
@@ -195,17 +195,17 @@ pub struct NewtypeInput {
     pub id: UserId,
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc]
 pub async fn newtype_echo(input: NewtypeInput) -> NewtypeInput {
     input
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 pub async fn zh_input(input: String) -> String {
     format!("zh_input={input}",)
 }
 
-#[fnrpc::rpc_query("post")]
+#[fnrpc::rpc("post")]
 pub async fn zh_input_post(input: String) -> String {
     format!("zh_input={input}",)
 }

@@ -38,4 +38,4 @@ pub mod prelude {
     pub use crate::middlewares::hook::HookLayer;
 }
 
-pub use fnrpc_macros::{rpc, rpc_bytes, rpc_mutate, rpc_query, rpc_raw, rpc_subscribe};
+pub use fnrpc_macros::{rpc, rpc_bytes, rpc_raw};

@@ -78,7 +78,7 @@ Rust's zero-cost, explicit-wiring norms.
 The user values axum's "plain async function + extractor" ergonomics, and
 believes Rust macros give more controllable code-generation than JS-style
 convention/configuration (Next.js).  So fnrpc should stay with
-`#[rpc_query] async fn` and explicit, readable wiring — not a convention
+`#[rpc] async fn` and explicit, readable wiring — not a convention
 heavy framework that owns the world.
 
 ### Naming: "Layer" is fine for Tower (onion/middleware), wrong for DI

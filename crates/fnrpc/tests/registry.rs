@@ -1,5 +1,5 @@
-//! Procedures declare themselves with `#[rpc_query]` and are discovered by
-//! `rpc_query!()` without explicit `route_fn`.
+//! Procedures declare themselves with `#[rpc(method = "get")]` and are discovered by
+//! `rpc!` without explicit `route_fn`.
 //!
 //! One global Ctx per application, declared with `define_ctx!`.
 
@@ -12,22 +12,22 @@ struct MyCtx {
     prefix: &'static str,
 }
 
-#[fnrpc::rpc_query("get", "auto_echo")]
+#[fnrpc::rpc("get", "auto_echo")]
 async fn auto_echo(input: String) -> String {
     input
 }
 
-#[fnrpc::rpc_query("post", "auto_upper")]
+#[fnrpc::rpc("post", "auto_upper")]
 async fn auto_upper(input: String) -> String {
     input.to_uppercase()
 }
 
-#[fnrpc::rpc_query("get", "ctx_echo")]
+#[fnrpc::rpc("get", "ctx_echo")]
 async fn ctx_echo(ctx: &MyCtx, input: String) -> String {
     format!("{}{}", ctx.prefix, input)
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn auto_stream(input: u32) -> impl futures::Stream<Item = u32> {
     futures::stream::iter(1..=input)
 }

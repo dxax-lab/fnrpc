@@ -22,7 +22,7 @@ fn store() -> &'static Store {
     STORE.get_or_init(Default::default)
 }
 
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn events(input: String) -> impl futures::Stream<Item = String> {
     let store = store().clone();
     let key = input.clone();
@@ -44,7 +44,7 @@ fn events(input: String) -> impl futures::Stream<Item = String> {
 }
 
 /// Replay items after `cursor` for a key (a normal subscription).
-#[fnrpc::rpc_subscribe]
+#[fnrpc::rpc]
 fn replay(key: String, cursor: usize) -> impl futures::Stream<Item = String> {
     let items = store()
         .lock()

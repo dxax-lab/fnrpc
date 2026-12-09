@@ -27,7 +27,7 @@ struct EchoInput {
     text: String,
 }
 
-#[fnrpc::rpc_query(tool, description = "Echo text")]
+#[fnrpc::rpc(tool, description = "Echo text")]
 async fn echo(_state: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     if input.text == "fail" {
         Err(EchoErr { msg: "boom".into() })
@@ -36,7 +36,7 @@ async fn echo(_state: &AppState, input: EchoInput) -> Result<String, EchoErr> {
     }
 }
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc(method = "get")]
 async fn rpc_only(_state: &AppState, _input: EchoInput) -> Result<String, EchoErr> {
     Ok("rpc".into())
 }
