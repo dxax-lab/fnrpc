@@ -41,6 +41,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 - Comparison notes → `.agents/comparison/` (WS protocols: fnrpc / Effect RPC TS / id_effect_rpc; allocation methodology)
 - Local design notes → `.agents/raw-handler-response.md` (raw handler status/headers), `.agents/route_bytes-allocation.md` (dhat call-path analysis)
 - Plugin system (codec / contract-gen / build-time plugins) → `.agents/plugin-design.md`
+- Codec erasure design (inventory + pluggable codec) → `.agents/codec-erasure-design.md`
 - Built-in plugins → `packages/plugins/` (one crate per plugin: `codec-envelope`, `codec-envelope-client`, `codec-json-schema`, `codec-grpc`)
 - Allocation benchmarks: `cargo run -p benches --bin dhat_compare --features dhat-heap -- [name] [n]`
 
