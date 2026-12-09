@@ -100,6 +100,7 @@ required-features = ["legacy-bins"]
 [[bin]]
 name = "dhat_compare"
 path = "src/bin/dhat_compare.rs"
+required-features = ["dhat-heap"]
 
 [[bin]]
 name = "latency"
