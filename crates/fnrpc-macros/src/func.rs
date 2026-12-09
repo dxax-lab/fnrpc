@@ -547,11 +547,9 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
             #impl_fn
             #generated_input_struct
 
-            #[cfg(feature = "fnrpc-server")]
             #[allow(non_camel_case_types, dead_code)]
             #fn_vis struct #struct_name;
 
-            #[cfg(feature = "fnrpc-server")]
             impl fnrpc::handler::RpcFn<#ctx_ty> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
@@ -583,11 +581,9 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
             #impl_fn
             #generated_input_struct
 
-            #[cfg(feature = "fnrpc-server")]
             #[allow(non_camel_case_types, dead_code)]
             #fn_vis struct #struct_name;
 
-            #[cfg(feature = "fnrpc-server")]
             impl<T: Send + Sync + 'static> fnrpc::handler::RpcFn<T> for #struct_name {
                 type Input = #input_ty;
                 type Output = #output_ty;
