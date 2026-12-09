@@ -9,7 +9,7 @@
 //! The expected `meta` paths must name the **serde (wire)** keys, because that
 //! is the only name the client — which has no schema — can look up.
 //!
-//! Run: `cargo test -p fnrpc --test bigint_wire`
+//! Run: `cargo test -p fnrpc-codec-envelope --test bigint_wire`
 
 fnrpc::define_ctx!();
 fnrpc::set_codec!(fnrpc_codec_envelope::EnvelopeCodecPlugin);
