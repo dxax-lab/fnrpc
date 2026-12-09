@@ -254,7 +254,7 @@ via `IntoRequest` impls (`Json<T>` → HTTP JSON, `Form<T>`, `MultipartFormData`
 `Streaming<T>`, websocket, etc.). `ClientRequest` is a transport-neutral
 request description (url/headers/method/extensions).
 
-`crates/fnrpc-client` (typed `call::<H, T>()`) proves fnrpc can do typed calls without
+`packages/clients/fnrpc-client` (typed `call::<H, T>()`) proves fnrpc can do typed calls without
 contract generation: a `#[rpc]` handler generates a zero-sized token struct named
 after the function, carrying `Input`/`Output`/`KEY`/`METHOD` via `RpcFn`.
 NOTE: this token approach was superseded by the same-named function PoC below

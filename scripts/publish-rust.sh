@@ -4,7 +4,7 @@ set -euo pipefail
 # ──────────────────────────────────────────────────────────────
 # publish-rust.sh — Bump workspace version and publish crates
 #
-# Reads the new version from packages/fnrpc-client-ts/package.json
+# Reads the new version from packages/clients/fnrpc-client-ts/package.json
 # (set by Changesets), updates workspace Cargo.toml, then publishes
 # each crate to crates.io in dependency order.
 #
@@ -22,7 +22,7 @@ fi
 
 # ── Resolve versions ──────────────────────────────────────────
 
-NEW_VERSION=$(jq -r '.version' packages/fnrpc-client-ts/package.json)
+NEW_VERSION=$(jq -r '.version' packages/clients/fnrpc-client-ts/package.json)
 CURRENT_VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
 
 if [ "$NEW_VERSION" = "$CURRENT_VERSION" ]; then

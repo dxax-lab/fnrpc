@@ -64,7 +64,7 @@
         "vite": "^8.0.16",
       },
     },
-    "packages/fnrpc-client-ts": {
+    "packages/clients/fnrpc-client-ts": {
       "name": "@fnrpc/client",
       "version": "0.4.6",
       "devDependencies": {
@@ -201,7 +201,7 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
-    "@fnrpc/client": ["@fnrpc/client@workspace:packages/fnrpc-client-ts"],
+    "@fnrpc/client": ["@fnrpc/client@workspace:packages/clients/fnrpc-client-ts"],
 
     "@fnrpc/codec-envelope": ["@fnrpc/codec-envelope@workspace:packages/plugins/codec-envelope-ts"],
 

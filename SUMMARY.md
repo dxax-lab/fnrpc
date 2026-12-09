@@ -223,4 +223,4 @@ cargo run -p benches --bin dhat_compare --features dhat-heap -- axum 1000
 | `cargo test -p fnrpc-codec-envelope` | codec tests |
 | `cargo test -p fnrpc-codec-json-schema` | BigInt round-trip, JSON Schema generation, contract-gen (opt-in) |
 | `cargo test -p fnrpc-codec-grpc` | framed protobuf round-trip |
-| `bun test packages/fnrpc-client-ts/tests` | 21 TS client tests |
+| `bun test packages/clients/fnrpc-client-ts/tests` | 21 TS client tests |
