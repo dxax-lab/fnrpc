@@ -179,7 +179,7 @@ explicitly `route_fn`'d into any Ctx router).
 
 ## WebSocket transport — 2026-12-04
 
-`fnrpc-ws` (`crates/fnrpc-ws/`) serves RPC over a multiplexed WS connection.
+`fnrpc-ws` (`packages/runtimes/fnrpc-ws/`) serves RPC over a multiplexed WS connection.
 It uses `dispatch_call` directly, so the WS path sees the same `CallResult`
 abstraction as HTTP and no HTTP concepts leak in.
 

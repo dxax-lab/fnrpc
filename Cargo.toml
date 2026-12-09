@@ -47,8 +47,9 @@ specta-jsonschema = { version = "0.0.7" }
 xitca-router = "0.4"
 fnrpc = { version = "0.4.6", path = "crates/fnrpc" }
 fnrpc-contract = { version = "0.4.6", path = "crates/fnrpc-contract" }
-fnrpc-cli = { version = "0.4.6", path = "crates/fnrpc-cli" }
-fnrpc-ws = { version = "0.4.6", path = "crates/fnrpc-ws" }
+fnrpc-client = { version = "0.4.6", path = "crates/fnrpc-client" }
+fnrpc-cli = { version = "0.4.6", path = "packages/runtimes/fnrpc-cli" }
+fnrpc-ws = { version = "0.4.6", path = "packages/runtimes/fnrpc-ws" }
 fnrpc-runtime = { version = "0.4.6", path = "packages/fnrpc-runtime" }
 futures = "0.3"
 fnrpc-codec-grpc = { version = "0.4.6", path = "packages/plugins/codec-grpc" }

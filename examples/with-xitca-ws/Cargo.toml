@@ -9,7 +9,7 @@ fnrpc-server = []
 
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
-fnrpc-xitca = { path = "../../crates/fnrpc-xitca" }
+fnrpc-xitca = { path = "../../packages/runtimes/fnrpc-xitca" }
 xitca-web = { version = "0.8", features = ["websocket"] }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }

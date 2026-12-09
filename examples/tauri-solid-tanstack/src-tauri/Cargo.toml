@@ -38,8 +38,8 @@ tokio-stream = "0.1"
 fnrpc-contract.workspace = true
 inventory = "0.3"
 fnrpc = { path = "../../../crates/fnrpc", features = ["tracing"] }
-fnrpc-axum = { path = "../../../crates/fnrpc-axum" }
-fnrpc-tauri = { path = "../../../crates/fnrpc-tauri" }
+fnrpc-axum = { path = "../../../packages/runtimes/fnrpc-axum" }
+fnrpc-tauri = { path = "../../../packages/runtimes/fnrpc-tauri" }
 futures = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1", features = ["full"] }
 tokio-util = "0.7"

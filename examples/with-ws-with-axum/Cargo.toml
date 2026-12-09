@@ -9,8 +9,8 @@ fnrpc-server = []
 
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
-fnrpc-ws = { path = "../../crates/fnrpc-ws" }
-fnrpc-axum = { path = "../../crates/fnrpc-axum" }
+fnrpc-ws = { path = "../../packages/runtimes/fnrpc-ws" }
+fnrpc-axum = { path = "../../packages/runtimes/fnrpc-axum" }
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }

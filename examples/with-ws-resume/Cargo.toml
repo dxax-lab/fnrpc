@@ -9,7 +9,7 @@ fnrpc-server = []
 
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
-fnrpc-ws = { path = "../../crates/fnrpc-ws" }
+fnrpc-ws = { path = "../../packages/runtimes/fnrpc-ws" }
 tokio = { version = "1", features = ["full"] }
 serde_json = "1"
 futures = "0.3"

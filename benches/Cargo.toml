@@ -25,9 +25,9 @@ legacy-bins = []
 # fnrpc variants (always available via path)
 fnrpc = { path = "../crates/fnrpc", features = ["bigint-schema"] }
 fnrpc-web = { path = "../packages/runtimes/fnrpc-web", features = ["file"] }
-fnrpc-xitca = { path = "../crates/fnrpc-xitca" }
-fnrpc-axum = { path = "../crates/fnrpc-axum" }
-fnrpc-ws = { path = "../crates/fnrpc-ws" }
+fnrpc-xitca = { path = "../packages/runtimes/fnrpc-xitca" }
+fnrpc-axum = { path = "../packages/runtimes/fnrpc-axum" }
+fnrpc-ws = { path = "../packages/runtimes/fnrpc-ws" }
 
 # Framework deps for fnrpc variants (already transitive)
 xitca-web = { version = "0.8", features = ["json", "params", "urlencoded", "codegen", "file"] }

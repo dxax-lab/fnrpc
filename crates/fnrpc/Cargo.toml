@@ -26,7 +26,7 @@ tracing = ["dep:tracing"]
 
 [dev-dependencies]
 futures = "0.3"
-fnrpc-client = { path = "../fnrpc-client" }
+fnrpc-client.workspace = true
 fnrpc-codec-envelope.workspace = true
 fnrpc-codec-json-schema.workspace = true
 tokio = { version = "1", features = ["rt", "macros"] }
