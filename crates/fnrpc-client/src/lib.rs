@@ -85,6 +85,53 @@ pub async fn __fnrpc_client_call_query<H: RpcFn<()>, T: DeserializeOwned>(
     serde_json::from_slice(&raw).expect("fnrpc: deserialize output")
 }
 
+/// Client entry for body-style procedures returning `Result<T, E>`.
+///
+/// The wire carries bare `T` on success and a serialized `RpcErr` envelope on
+/// failure. This reconstructs the original `Result<T, E>` so callers get the
+/// exact return type of the server-side function (dioxus-style same-name calls).
+pub async fn __fnrpc_client_call_result_body<H, E>(input: impl Serialize) -> Result<H::Output, E>
+where
+    H: RpcFn<()>,
+    H::Output: DeserializeOwned,
+    E: DeserializeOwned,
+{
+    let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
+    match raw_transport().call_with_body(H::KEY, bytes).await {
+        Ok(raw) => serde_json::from_slice(&raw)
+            .map_err(|e| panic!("fnrpc: deserialize output: {e}")),
+        Err(wire) => {
+            // Wire error is a serialized RpcErr; its `data` field carries E.
+            let env: serde_json::Value = serde_json::from_str(&wire)
+                .unwrap_or_else(|_| serde_json::json!({ "data": wire }));
+            let data = env.get("data").cloned().unwrap_or(serde_json::Value::Null);
+            Err(serde_json::from_value::<E>(data)
+                .unwrap_or_else(|e| panic!("fnrpc: deserialize error data: {e}")))
+        }
+    }
+}
+
+/// Query-style counterpart of `__fnrpc_client_call_result_body`.
+pub async fn __fnrpc_client_call_result_query<H, E>(input: impl Serialize) -> Result<H::Output, E>
+where
+    H: RpcFn<()>,
+    H::Output: DeserializeOwned,
+    E: DeserializeOwned,
+{
+    let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
+    match raw_transport().call_with_query(H::KEY, bytes).await {
+        Ok(raw) => serde_json::from_slice(&raw)
+            .map_err(|e| panic!("fnrpc: deserialize output: {e}")),
+        Err(wire) => {
+            let env: serde_json::Value = serde_json::from_str(&wire)
+                .unwrap_or_else(|_| serde_json::json!({ "data": wire }));
+            let data = env.get("data").cloned().unwrap_or(serde_json::Value::Null);
+            Err(serde_json::from_value::<E>(data)
+                .unwrap_or_else(|e| panic!("fnrpc: deserialize error data: {e}")))
+        }
+    }
+}
+
 impl RawTransport for http::HttpTransport {
     fn call_with_body(
         &self,

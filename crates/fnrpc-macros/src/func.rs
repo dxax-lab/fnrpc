@@ -374,9 +374,19 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let reg_fn_ident = syn::Ident::new(&format!("__fnrpc_register_{}", fn_name), fn_name.span());
 
     let method_upper = method_str.to_uppercase();
-    // Select the client entry point at macro expansion time: the declaration
-    // fixes the wire placement, so no runtime method check is needed.
-    let client_entry: syn::Path = if method_upper == "GET" {
+    // Select the client entry at expansion time: the declaration fixes both
+    // wire placement and whether the function returns Result<T, E>.
+    // For Result-returning procedures we use the dedicated entry that rebuilds
+    // `Result<T, E>` from the wire (bare T / RpcErr envelope), so the caller gets
+    // the same return type as the server-side function.
+    let client_entry: syn::Expr = if is_result_return {
+        let err_ty = _err_ty_opt.clone().unwrap_or_else(|| syn::parse_quote! { fnrpc::error::RpcErr });
+        if method_upper == "GET" {
+            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_query::<#struct_name, #err_ty> }
+        } else {
+            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_body::<#struct_name, #err_ty> }
+        }
+    } else if method_upper == "GET" {
         syn::parse_quote! { fnrpc_client::__fnrpc_client_call_query::<#struct_name, _> }
     } else {
         syn::parse_quote! { fnrpc_client::__fnrpc_client_call_body::<#struct_name, _> }
