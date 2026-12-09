@@ -20,19 +20,19 @@ cargo run -p benches --bin dhat_compare --features dhat-heap -- xitca-web-multi 
 
 ## Current Results (per 1000 ops)
 
-Re-verified 2026-12-04. Numbers below are with the **default bare-JSON codec**
+Re-verified 2026-12-09. Numbers below are with the **default bare-JSON codec**
 (no envelope, no schema reflection). With the opt-in `EnvelopeCodecPlugin`
 (the historical wire format), `subscribe` = 45B/4blks and `sse` = 1,543B/14blks
 — verified at baseline commit `da9dd7d0b80bac5c53e3af849ab695cbdbd3d839`.
-Other figures were also stale at that commit (fnrpc-xitca-web, multi,
-fnrpc-axum, noop_raw) and POST was missing entirely — all corrected here.
+The codec simplification and macro refactors since 2026-12-04 improved several
+figures (see table below).
 
 | Benchmark | fnrpc-web | fnrpc-xitca-web | fnrpc-axum | xitca-web | axum |
 |---|---|---|---|---|---|
-| echo_get | 845B, 6blks | 1,289B, 9blks | 2,416B, 22blks | 1,048B, 8blks | 2,373B, 20blks |
-| echo_post | 853B, 7blks | — | — | 263B, 6blks | — |
-| echo_get + mw | 845B, 6blks | — | — | 1,048B, 8blks | — |
-| echo_get (multi + static) | 1,045B, 8blks | — | — | 1,048B, 8blks | — |
+| echo_get | 836B, 5blks | 1,288B, 8blks | 2,375B, 21blks | 1,048B, 8blks | 2,373B, 20blks |
+| echo_post | 844B, 6blks | — | — | 263B, 6blks | — |
+| echo_get + mw | 836B, 5blks | — | — | 1,048B, 8blks | — |
+| echo_get (multi + static) | 1,036B, 7blks | — | — | 1,048B, 8blks | — |
 | noop_raw | **96B, 2blks** | 496B, 4blks | — | 176B, 2blks | — |
 | subscribe | **28B, 2blks** | — | — | — | — |
 | sse (1 event) | **852B, 7blks** | — | — | — | — |
@@ -43,9 +43,9 @@ Scenario names: `echo_get` = `fnrpc-web`; `echo_post` = `fnrpc-web-post`;
 `sse` = `fnrpc-web-sse`.
 
 Key insight:
-- fnrpc-web single router has zero Box::pin (845B) — lowest allocation of all frameworks compared
+- fnrpc-web single router has zero Box::pin (836B) — lowest allocation of all frameworks compared
 - fnrpc-web noop_raw: **96B/2blks** — matches theoretical minimum (Handler::call directly)
-- fnrpc-web multi router adds one Box::pin at route boundary (1,045B), matching xitca-web
+- fnrpc-web multi router adds one Box::pin at route boundary (1,036B), matching xitca-web
 - POST costs +1 block over GET (owned request body vs borrowed query string)
 - fnrpc-xitca-web has xitca-web framework tax (+444B vs fnrpc-web on echo_get)
 - fnrpc-axum ≈ axum native (+43B), framework tax already high

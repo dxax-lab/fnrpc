@@ -17,9 +17,32 @@ object-safe mirror of `serde::Serialize`.
 ## Goal
 
 Make inventory registration codec-agnostic so `router!(Ctx, codec = MyCodec)`
-works, WITHOUT increasing per-request allocations (hard constraint: dhat numbers
-must not regress — baseline fnrpc-web/echo_macro 1000 ops = 836000B / 5000 blks,
-5.0 blks/op; noop path unchanged; zero `Box::pin` on the no-middleware fast path).
+works, WITHOUT increasing per-request allocations (hard constraint: ALL dhat
+numbers below must not regress — measured 2026-12-09, 1000 ops each, default
+bare-JSON codec). Zero new `Box::pin` on the no-middleware fast path.
+
+| Scenario | cmd suffix | bytes/op | blks/op |
+|---|---|---|---|
+| echo (single router) | `fnrpc-web` | 836.0B | 5.0 |
+| echo POST | `fnrpc-web-post` | 844.0B | 6.0 |
+| echo + middleware | `fnrpc-web-mw` | 836.0B | 5.0 |
+| echo (multi + static) | `fnrpc-web-multi` | 1036.0B | 7.0 |
+| noop raw | `fnrpc-web-f-text-raw` | 96.0B | 2.0 |
+| subscribe | `fnrpc-web-subscribe` | 28.0B | 2.0 |
+| SSE (1 event) | `fnrpc-web-sse` | 852.0B | 7.0 |
+| fnrpc on xitca-web | `fnrpc-xitca-web` | 1288.0B | 8.0 |
+| fnrpc on axum | `fnrpc-axum` | 2375.0B | 21.0 |
+
+These are the current numbers, not the older figures in `benchmark-guide.md`
+(845B/6blks etc.) — the codec simplification and macro refactors since then
+improved them. Verify ALL of these after each phase:
+
+```
+for s in fnrpc-web fnrpc-web-post fnrpc-web-mw fnrpc-web-multi fnrpc-web-f-text-raw fnrpc-web-subscribe fnrpc-web-sse fnrpc-xitca-web fnrpc-axum; do
+  cargo run -q -p benches --bin dhat_compare --features dhat-heap -- $s 1000 2>&1 \
+    | grep -E '^[^ ].*:.*blks' | tail -1
+done
+```
 
 ## Design: move serde from the codec into a macro-generated typed adapter
 
@@ -130,21 +153,21 @@ produces the same builder type regardless of codec; `build_from_registry` works.
 1. **Adapter + object-safe traits** (core only). Add `TypedAdapter`, `CodecWire`,
    `CodecObj`; make `JsonCodecPlugin` implement them; keep `CodecPlugin` as a
    thin generic-compatible facade for existing custom codecs during migration.
-   Verify dhat unchanged.
+   Verify all 9 dhat scenarios above unchanged.
 
 2. **Builder erasure**. Change `RpcRouterBuilder<Ctx, C>` to
    `RpcRouterBuilder<Ctx>` with `Arc<dyn CodecObj<Ctx>>`. Update route_fn,
    register_fn_in_place, subscribe, codec(), build(). Migrate built-in plugins
-   (envelope, json-schema, grpc). Verify dhat unchanged.
+   (envelope, json-schema, grpc). Verify all 9 dhat scenarios above unchanged.
 
 3. **Registry factory**. Change `RpcRegistration::register` from
    `fn(&mut dyn Any)` to a non-generic `make_adapter: fn() -> Box<dyn
    TypedAdapter<Ctx>>`. Update `#[rpc]`/`#[rpc_subscribe]` macro emission.
-   Verify dhat unchanged.
+   Verify all 9 dhat scenarios above unchanged.
 
 4. **Type registration for CodecWire**. Add `#[derive(TypeRegistration)]` or
    macro-emitted `inventory::submit!` for each `H::Input`/`H::Output`, so custom
-   codecs can decode arbitrary types. Verify dhat unchanged.
+   codecs can decode arbitrary types. Verify all 9 dhat scenarios above unchanged.
 
 5. **`router!(Ctx, codec = MyCodec)`**. Re-enable the parser branch, update the
    expand to call `.codec(...)`, remove the README limitation note, add tests
