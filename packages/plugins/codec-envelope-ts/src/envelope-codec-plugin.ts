@@ -1,5 +1,5 @@
 import { deserialize, toRustJson } from "./envelope-serializer";
-import type { RpcCodecPlugin } from "./index";
+import type { RpcCodecPlugin } from "@fnrpc/client";
 
 /**
  * BigInt-envelope codec plugin. Pairs with the server's `EnvelopeCodecPlugin`

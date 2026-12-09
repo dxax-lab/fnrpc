@@ -9,7 +9,7 @@
  * The caller must pass the plugin explicitly — never auto-detected.
  */
 
-import type { RpcCodecPlugin } from ".";
+import type { RpcCodecPlugin } from "@fnrpc/client";
 
 /** Minimal JSON Schema shape used by the codec. */
 interface JsonSchemaNode {

@@ -1,12 +1,6 @@
 export * from "./types";
 export { fetchTransport, consumeEventIterator } from "./UntypedClient";
-export {
-  BareCodecPlugin,
-  EnvelopeCodecPlugin,
-  createJsonSchemaCodecPlugin,
-  type RpcCodecPlugin,
-  type JsonSchemas,
-} from "./plugins";
+export { BareCodecPlugin, type RpcCodecPlugin } from "./plugins";
 export { tauriTransport } from "./tauri";
 export {
   createClient,

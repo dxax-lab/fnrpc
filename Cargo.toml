@@ -1,7 +1,10 @@
 [workspace]
 members = [
     "crates/*",
-    "packages/plugins/*",
+    "packages/plugins/codec-envelope",
+    "packages/plugins/codec-envelope-client",
+    "packages/plugins/codec-json-schema",
+    "packages/plugins/codec-grpc",
     "benches",
     "examples/tauri-solid-tanstack/src-tauri",
     "examples/with-axum",

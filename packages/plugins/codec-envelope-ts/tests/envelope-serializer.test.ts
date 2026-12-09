@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { toRustJson, flattenForRust, serialize, deserialize, type Serialized } from "../src/plugins/envelope-serializer";
+import { toRustJson, flattenForRust, serialize, deserialize, type Serialized } from "../src/envelope-serializer";
 
 describe("toRustJson (wire format sent to the Rust backend)", () => {
   it("keeps bigint as a string without precision loss and drops meta", () => {

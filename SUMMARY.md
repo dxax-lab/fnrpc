@@ -190,7 +190,7 @@ Each plugin is its own crate so users depend only on what they need. Codec plugi
 | `fnrpc-mcp` | MCP server (JSON-RPC 2.0 over stdio/HTTP); `#[rpc(tool)]` procedures become MCP tools; server-initiated requests (sampling/elicitation/roots) via `McpConnHandle::request()` |
 | `fnrpc-cli` | Expose every `#[rpc]` procedure as a CLI subcommand; multi-param input fields become `--field` flags |
 
-JavaScript/TS side: `BareCodecPlugin` (plain JSON), `EnvelopeCodecPlugin`, `createJsonSchemaCodecPlugin(__jsonSchemas)`.
+JavaScript/TS side: `BareCodecPlugin` (plain JSON, in `@fnrpc/client`), with opt-in plugin packages `@fnrpc/codec-envelope` (`EnvelopeCodecPlugin`) and `@fnrpc/codec-json-schema` (`createJsonSchemaCodecPlugin(__jsonSchemas)`). Plugins depend on the core's `RpcCodecPlugin` interface — the core never depends on plugins.
 
 ## Benchmark results
 

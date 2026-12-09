@@ -203,7 +203,7 @@ export const fnrpc = createClient<Procedures>(transport, __procedureMeta);
 With the JSON Schema codec, pass the generated contract explicitly (never auto-detected):
 
 ```typescript
-import { createJsonSchemaCodecPlugin } from "@fnrpc/client";
+import { createJsonSchemaCodecPlugin } from "@fnrpc/codec-json-schema";
 import { __jsonSchemas } from "./json-schema";
 
 const transport = fetchTransport({

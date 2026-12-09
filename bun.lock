@@ -64,7 +64,7 @@
         "vite": "^8.0.16",
       },
     },
-    "packages/fnrpc-client": {
+    "packages/fnrpc-client-ts": {
       "name": "@fnrpc/client",
       "version": "0.4.6",
       "devDependencies": {
@@ -81,6 +81,30 @@
         "@tanstack/query-core": "^5.101.2",
       },
       "devDependencies": {
+        "rolldown": "^1.0.0",
+        "typescript": "^7",
+      },
+    },
+    "packages/plugins/codec-envelope-ts": {
+      "name": "@fnrpc/codec-envelope",
+      "version": "0.4.6",
+      "dependencies": {
+        "@fnrpc/client": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
+        "rolldown": "^1.0.0",
+        "typescript": "^7",
+      },
+    },
+    "packages/plugins/codec-json-schema-ts": {
+      "name": "@fnrpc/codec-json-schema",
+      "version": "0.4.6",
+      "dependencies": {
+        "@fnrpc/client": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.14",
         "rolldown": "^1.0.0",
         "typescript": "^7",
       },
@@ -177,7 +201,11 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
-    "@fnrpc/client": ["@fnrpc/client@workspace:packages/fnrpc-client"],
+    "@fnrpc/client": ["@fnrpc/client@workspace:packages/fnrpc-client-ts"],
+
+    "@fnrpc/codec-envelope": ["@fnrpc/codec-envelope@workspace:packages/plugins/codec-envelope-ts"],
+
+    "@fnrpc/codec-json-schema": ["@fnrpc/codec-json-schema@workspace:packages/plugins/codec-json-schema-ts"],
 
     "@fnrpc/tanstack-query": ["@fnrpc/tanstack-query@workspace:packages/fnrpc-tanstack-query"],
 

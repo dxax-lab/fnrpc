@@ -199,7 +199,7 @@ export const fnrpc = createClient<Procedures>(transport, __procedureMeta);
 使用 JSON Schema 编解码时，显式传入生成的契约（绝不自动探测）：
 
 ```typescript
-import { createJsonSchemaCodecPlugin } from "@fnrpc/client";
+import { createJsonSchemaCodecPlugin } from "@fnrpc/codec-json-schema";
 import { __jsonSchemas } from "./json-schema";
 
 const transport = fetchTransport({
