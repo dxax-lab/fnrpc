@@ -73,7 +73,7 @@
         "typescript": "^7",
       },
     },
-    "packages/fnrpc-tanstack-query": {
+    "packages/clients/fnrpc-tanstack-query": {
       "name": "@fnrpc/tanstack-query",
       "version": "0.4.6",
       "dependencies": {
@@ -207,7 +207,7 @@
 
     "@fnrpc/codec-json-schema": ["@fnrpc/codec-json-schema@workspace:packages/plugins/codec-json-schema-ts"],
 
-    "@fnrpc/tanstack-query": ["@fnrpc/tanstack-query@workspace:packages/fnrpc-tanstack-query"],
+    "@fnrpc/tanstack-query": ["@fnrpc/tanstack-query@workspace:packages/clients/fnrpc-tanstack-query"],
 
     "@inquirer/external-editor": ["@inquirer/external-editor@1.0.3", "", { "dependencies": { "chardet": "^2.1.1", "iconv-lite": "^0.7.0" }, "peerDependencies": { "@types/node": ">=18" }, "optionalPeers": ["@types/node"] }, "sha512-RWbSrDiYmO4LbejWY7ttpxczuwQyZLBUyygsA9Nsv95hpzUWwnNTVQmAq3xuh7vNwCp07UTmE5i11XAEExx4RA=="],
 
