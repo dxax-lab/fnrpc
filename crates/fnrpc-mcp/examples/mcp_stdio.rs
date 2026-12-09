@@ -27,11 +27,7 @@ async fn echo(_ctx: &AppState, input: EchoInput) -> Result<String, EchoErr> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), String> {
-    let router = std::sync::Arc::new(
-        fnrpc::router::RpcRouterBuilder::<AppState>::new()
-            .route_fn(__fnrpc_token_echo)
-            .build(),
-    );
+    let router = std::sync::Arc::new(fnrpc::router!(AppState));
     fnrpc_mcp::Server::from_router(AppState, router)
         .serve_stdio()
         .await

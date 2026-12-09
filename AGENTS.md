@@ -32,6 +32,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`
 - Release process (Changesets-driven, Rust versions derived from the TS package — do NOT hand-publish): see [`.agents/release.md`](.agents/release.md)
 - Contract generation → `crates/fnrpc-contract` (TS bindings, JSON Schema, ContractGenPlugin). Core only stores neutral `ProcedureMeta` + inventory; macro emits reflection entries when `fnrpc-contract` feature is on.
+- `router!(Ctx, layer: [Layer1, Layer2])` — build a router from inventory with middleware layers applied in order; no `__fnrpc_token_*` needed
 - Architecture, API, patterns → `SUMMARY.md`
 - Benchmark guide → `.agents/benchmark-guide.md`
 - Roadmap → `ROADMAP.md`

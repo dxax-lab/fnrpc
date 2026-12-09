@@ -356,8 +356,9 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
 /// let router = fnrpc::router!();
 /// // With a context type:
 /// let router = fnrpc::router!(MyCtx);
-/// // With contract-gen / build-time plugins (each must implement Default):
+/// // With middleware layers (expressions, applied in order) and plugins:
 /// let router = fnrpc::router!(MyCtx,
+///     layer: [TracingLayer, HookLayer::new()],
 ///     contract_gen = MyContractGenPlugin,
 ///     plugin = MyBuildTimePlugin,
 /// );
@@ -382,6 +383,8 @@ struct RouterInput {
     codecs: Vec<syn::Type>,
     contract_gens: Vec<syn::Type>,
     plugins: Vec<syn::Type>,
+    /// Middleware layer expressions, applied in the order written.
+    layers: Vec<syn::Expr>,
 }
 
 impl syn::parse::Parse for RouterInput {
@@ -396,6 +399,7 @@ impl syn::parse::Parse for RouterInput {
             codecs: Vec::new(),
             contract_gens: Vec::new(),
             plugins: Vec::new(),
+            layers: Vec::new(),
         };
         while !input.is_empty() {
             input.parse::<syn::Token![,]>()?;
@@ -403,6 +407,15 @@ impl syn::parse::Parse for RouterInput {
                 break;
             }
             let kind: syn::Ident = input.parse()?;
+            if kind == "layer" {
+                // layer: [expr, expr, ...]
+                input.parse::<syn::Token![:]>()?;
+                let content;
+                syn::bracketed!(content in input);
+                let exprs = content.parse_terminated(syn::Expr::parse, syn::Token![,])?;
+                out.layers.extend(exprs);
+                continue;
+            }
             input.parse::<syn::Token![=]>()?;
             let ty: syn::Type = input.parse()?;
             match kind.to_string().as_str() {
@@ -434,12 +447,14 @@ impl RouterInput {
         let codecs = &self.codecs;
         let contract_gens = &self.contract_gens;
         let plugins = &self.plugins;
+        let layers = &self.layers;
         quote::quote! {
             {
                 let mut builder = fnrpc::router::RpcRouterBuilder::<#ctx>::new();
                 #(let builder = builder.codec(<#codecs as ::core::default::Default>::default());)*
                 #(let builder = builder.contract_gen(<#contract_gens as ::core::default::Default>::default());)*
                 #(let builder = builder.plugin(<#plugins as ::core::default::Default>::default());)*
+                #(let builder = builder.layer(#layers);)*
                 builder.build_from_registry()
             }
         }

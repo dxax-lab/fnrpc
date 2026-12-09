@@ -25,6 +25,7 @@ bigint-schema = ["dep:specta", "dep:specta-serde"]
 tracing = ["dep:tracing"]
 
 [dev-dependencies]
+fnrpc-client = { path = "../fnrpc-client" }
 fnrpc-codec-envelope.workspace = true
 fnrpc-codec-json-schema.workspace = true
 tokio = { version = "1", features = ["rt", "macros"] }
