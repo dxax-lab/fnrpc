@@ -7,6 +7,7 @@ fnrpc is inspired by Next.js / TanStack Server Functions, not tRPC: each procedu
 ## Features
 
 - **One source of truth** — Rust functions + specta schema drive TypeScript types and JSON Schema contracts (contract generation lives in the opt-in `fnrpc-contract` crate; core has zero specta dependencies)
+- **Codec-owned serialization** — `RpcFn` doesn't require serde; each codec defines bytes↔T via `CodecOps`, so JSON, envelope, JSON Schema and gRPC/protobuf all use the same `#[rpc]` macro
 - **Pluggable wire codecs** — bare JSON (default), `{ json, meta }` envelope, JSON Schema, gRPC/protobuf
 - **Pluggable contract generators** — TypeScript, Rust, JSON Schema; several can coexist
 - **Multiple transports** — Axum, xitca-web, standalone HTTP/1 + HTTP/2, Tauri IPC, WebSocket

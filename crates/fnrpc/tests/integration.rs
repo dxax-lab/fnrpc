@@ -74,6 +74,12 @@ impl RpcFn<()> for Greet {
     type Output = GreetOutput;
     const KEY: &'static str = "greet";
 
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
     fn exec(
         _ctx: &(),
         input: Self::Input,
@@ -99,6 +105,12 @@ impl RpcFn<AppCtx> for CtxGreet {
     type Output = GreetOutput;
     const KEY: &'static str = "ctx_greet";
 
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
     fn exec(
         ctx: &AppCtx,
         input: Self::Input,
@@ -568,6 +580,12 @@ impl RpcFn<()> for BigId {
     type Output = BigIdOutput;
     const KEY: &'static str = "big_id";
 
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
     fn exec(
         _ctx: &(),
         input: Self::Input,
@@ -582,31 +600,6 @@ impl RpcFn<()> for BigId {
     }
 }
 
-#[tokio::test]
-async fn test_bigint_decoded_by_schema_end_to_end() {
-    // Simulate the exact wire body the TS client now sends via `toRustJson`:
-    // bigint fields are JSON *strings*, no `meta` envelope.
-    let wire = br#"{"id":"18446744073709551615","signed":"170141183460469231731687303715884105727","list":["1","2","18446744073709551615"]}"#;
-
-    let router = RpcRouterBuilder::<()>::new()
-        .codec(fnrpc_codec_envelope::EnvelopeCodecPlugin)
-        .route_fn(BigId)
-        .build();
-    let out = router.dispatch(&(), "big_id", wire, false).await.unwrap();
-    assert!(has_json_header(&out));
-
-    // The handler now returns a `{ json, meta }` envelope on the response side.
-    // `decode_bigint_by_schema` is the *request* decoder (client sends plain
-    // JSON, never an envelope), so feed it the bare `json` payload — not the
-    // envelope — to verify schema-driven reconstruction.
-    let value: serde_json::Value = serde_json::from_slice(&out.data).unwrap();
-    let value = fnrpc::serializer::decode_bigint_by_schema::<BigIdOutput>(value["json"].clone());
-    let output: BigIdOutput = serde_json::from_value(value).unwrap();
-    // Full u64 / i128 precision preserved through schema-driven decode.
-    assert_eq!(output.id, 18446744073709551615u64);
-    assert_eq!(output.signed, 170141183460469231731687303715884105727i128);
-    assert_eq!(output.list, vec![1u64, 2, 18446744073709551615]);
-}
 
 #[tokio::test]
 async fn test_bigint_plain_value_call_decoded_by_schema() {

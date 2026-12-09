@@ -18,6 +18,24 @@ use serde_json::Value;
 use crate::error::RpcErr;
 use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 
+/// Codec-owned bytes↔T conversion for a specific pair of message types.
+///
+/// Implemented per codec with that codec's own bounds (serde for JSON,
+/// prost::Message for gRPC, ...). `#[rpc]` emits calls to this trait so
+/// `RpcFn` itself stays independent of any serialization format.
+pub trait CodecOps<TIn, TOut>: Send + Sync + 'static {
+    /// Decode the request payload. `is_get` means `?input=<json>` query form.
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<TIn, RpcErr>;
+    /// Encode the response payload.
+    fn encode_output(value: &TOut) -> Result<Vec<u8>, RpcErr>;
+}
+
+/// Codec-owned conversion for subscription items.
+pub trait CodecStreamOps<TIn, TOut>: Send + Sync + 'static {
+    fn decode_input(bytes: &[u8]) -> Result<TIn, RpcErr>;
+    fn encode_item(value: &TOut) -> Result<Vec<u8>, RpcErr>;
+}
+
 /// A serialization codec for RPC protocols.
 ///
 /// Implementations define how handler Input/Output types are

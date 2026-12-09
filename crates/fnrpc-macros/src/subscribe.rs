@@ -443,6 +443,13 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 const KEY: &'static str = stringify!(#fn_name);
                 const METHOD: &'static str = #http_method;
 
+                fn decode_input(bytes: &[u8]) -> Result<Self::Input, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecStreamOps<Self::Input, Self::Output>>::decode_input(bytes)
+                }
+                fn encode_item(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecStreamOps<Self::Input, Self::Output>>::encode_item(value)
+                }
+
                 fn exec(
                     ctx: &#ctx_ty,
                     input: Self::Input,
@@ -470,6 +477,13 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 type Output = #output_ty;
                 const KEY: &'static str = stringify!(#fn_name);
                 const METHOD: &'static str = #http_method;
+
+                fn decode_input(bytes: &[u8]) -> Result<Self::Input, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecStreamOps<Self::Input, Self::Output>>::decode_input(bytes)
+                }
+                fn encode_item(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecStreamOps<Self::Input, Self::Output>>::encode_item(value)
+                }
 
                 fn exec(
                     _ctx: &T,

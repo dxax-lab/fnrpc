@@ -33,6 +33,32 @@ use fnrpc::output::{HttpInfo, RpcOutput};
 /// Codec plugin that uses schema-driven BigInt conversion over plain JSON.
 pub struct JsonSchemaCodecPlugin;
 
+impl<TIn, TOut> fnrpc::codec::CodecOps<TIn, TOut> for JsonSchemaCodecPlugin
+where
+    TIn: specta::Type + DeserializeOwned + 'static,
+    TOut: specta::Type + Serialize + 'static,
+{
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<TIn, RpcErr> {
+        decode_input::<TIn>(bytes, is_get)
+    }
+    fn encode_output(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        encode_output::<TOut>(value)
+    }
+}
+
+impl<TIn, TOut> fnrpc::codec::CodecStreamOps<TIn, TOut> for JsonSchemaCodecPlugin
+where
+    TIn: specta::Type + DeserializeOwned + 'static,
+    TOut: specta::Type + Serialize + 'static,
+{
+    fn decode_input(bytes: &[u8]) -> Result<TIn, RpcErr> {
+        decode_input::<TIn>(bytes, false)
+    }
+    fn encode_item(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        encode_output::<TOut>(value)
+    }
+}
+
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonSchemaCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>
     where
@@ -101,9 +127,9 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
         is_get: bool,
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
         Box::pin(async move {
-            let typed = decode_input::<H::Input>(input, is_get)?;
+            let typed = H::decode_input(input, is_get)?;
             let output = H::exec(ctx, typed).await?;
-            let data = encode_output(&output)?;
+            let data = H::encode_output(&output)?;
             Ok(RpcOutput {
                 data: Cow::Owned(data),
                 http: Some(HttpInfo {
@@ -126,13 +152,13 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
         input: &[u8],
     ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
     {
-        let typed = match decode_input::<S::Input>(input, false) {
+        let typed = match S::decode_input(input) {
             Ok(v) => v,
             Err(e) => return Box::pin(futures::stream::once(futures::future::ready(Err(e)))),
         };
         let stream = S::exec(ctx, typed);
         Box::pin(stream.map(|item| match item {
-            Ok(v) => encode_output(&v).map(Cow::Owned),
+            Ok(v) => S::encode_item(&v).map(Cow::Owned),
             Err(e) => Err(e),
         }))
     }

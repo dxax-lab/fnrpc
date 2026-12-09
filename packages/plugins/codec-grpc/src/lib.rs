@@ -23,17 +23,66 @@ use serde::{Serialize, de::DeserializeOwned};
 
 /// Codec plugin marker for gRPC routers. Handler registration goes through
 /// `GrpcRouterExt::route_grpc`, not the generic `CodecPlugin::bind`.
+#[derive(Default)]
 pub struct GrpcCodecPlugin;
 
+impl<TIn, TOut> fnrpc::codec::CodecOps<TIn, TOut> for GrpcCodecPlugin
+where
+    TIn: Message + Default + 'static,
+    TOut: Message + 'static,
+{
+    fn decode_input(bytes: &[u8], _is_get: bool) -> Result<TIn, RpcErr> {
+        decode_frame::<TIn>(bytes)
+    }
+    fn encode_output(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        encode_frame(value)
+    }
+}
+
+impl<TIn, TOut> fnrpc::codec::CodecStreamOps<TIn, TOut> for GrpcCodecPlugin
+where
+    TIn: Message + Default + 'static,
+    TOut: Message + 'static,
+{
+    fn decode_input(bytes: &[u8]) -> Result<TIn, RpcErr> {
+        decode_frame::<TIn>(bytes)
+    }
+    fn encode_item(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        encode_frame(value)
+    }
+}
+
 impl<Ctx: Send + Sync + 'static> fnrpc::codec::CodecPlugin<Ctx> for GrpcCodecPlugin {
-    fn bind<H>(&self, _handler: H) -> Box<dyn HandlerFn<Ctx>>
+    fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>
     where
         H: RpcFn<Ctx> + 'static,
     {
-        panic!("gRPC handlers must be registered with route_grpc(), not route_fn()")
+        // Codec-owned decode/encode are emitted by #[rpc] via CodecOps.
+        // This handler is codec-agnostic; no Message bound needed here.
+        Box::new(GrpcGenericHandler(handler, PhantomData))
     }
     fn name(&self) -> &'static str {
         "grpc"
+    }
+}
+
+struct GrpcGenericHandler<Ctx, H>(H, PhantomData<Ctx>);
+
+impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
+    for GrpcGenericHandler<Ctx, H>
+{
+    fn call<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        input: &'a [u8],
+        is_get: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
+        Box::pin(async move {
+            let msg = H::decode_input(input, is_get)?;
+            let out = H::exec(ctx, msg).await?;
+            let bytes = H::encode_output(&out)?;
+            Ok(RpcOutput::ok(bytes))
+        })
     }
 }
 

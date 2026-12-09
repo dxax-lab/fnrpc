@@ -30,17 +30,38 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
         is_get: bool,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<fnrpc::output::RpcOutput, fnrpc::error::RpcErr>> + Send + 'a>> {
         Box::pin(async move {
-            let input: H::Input = if is_get {
-                let t = std::str::from_utf8(wire).unwrap_or("");
-                serde_json::from_str(t).unwrap()
-            } else {
-                serde_json::from_slice(wire).unwrap()
-            };
+            let input = H::decode_input(wire, is_get)?;
             let out = H::exec(ctx, input).await?;
-            let inner = serde_json::to_vec(&out).unwrap();
+            let inner = H::encode_output(&out)?;
             let wrapped = serde_json::to_vec(&serde_json::json!({"wrapped": serde_json::from_slice::<serde_json::Value>(&inner).unwrap()})).unwrap();
             Ok(fnrpc::output::RpcOutput { data: std::borrow::Cow::Owned(wrapped), http: None })
         })
+    }
+}
+
+impl<TIn, TOut> fnrpc::codec::CodecOps<TIn, TOut> for WrappedCodec
+where
+    TIn: serde::de::DeserializeOwned + 'static,
+    TOut: serde::Serialize + 'static,
+{
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<TIn, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<TIn, TOut>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &TOut) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<TIn, TOut>>::encode_output(value)
+    }
+}
+
+impl<TIn, TOut> fnrpc::codec::CodecStreamOps<TIn, TOut> for WrappedCodec
+where
+    TIn: serde::de::DeserializeOwned + 'static,
+    TOut: serde::Serialize + 'static,
+{
+    fn decode_input(bytes: &[u8]) -> Result<TIn, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecStreamOps<TIn, TOut>>::decode_input(bytes)
+    }
+    fn encode_item(value: &TOut) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecStreamOps<TIn, TOut>>::encode_item(value)
     }
 }
 

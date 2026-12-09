@@ -27,6 +27,12 @@ impl RpcFn<()> for EchoManual {
     type Input = String;
     type Output = String;
     const KEY: &'static str = "echo";
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
     fn exec(
         _ctx: &(),
         input: String,

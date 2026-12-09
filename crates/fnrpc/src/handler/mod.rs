@@ -10,8 +10,6 @@ use std::pin::Pin;
 
 use futures::StreamExt;
 use futures::stream::Stream;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 pub mod bytes_handler;
 pub mod rpc_output;
 use crate::{error::RpcErr, handler::bytes_handler::BytesHandlerFn, output::RpcOutput};
@@ -52,11 +50,18 @@ impl<T: 'static> RpcType for T {}
 /// There is no query/mutate split — one procedure is one thing. Override
 /// `METHOD` with `#[rpc(method = "get")]` when GET semantics are wanted.
 pub trait RpcFn<Ctx>: Send + Sync {
-    type Input: DeserializeOwned + RpcType;
-    type Output: Serialize + RpcType;
+    type Input: RpcType;
+    type Output: RpcType;
     const KEY: &'static str;
     /// HTTP method: "POST" (default, input from body) or "GET" (query string).
     const METHOD: &'static str = "POST";
+
+    /// Decode wire bytes into the typed input. Emitted by `#[rpc]` using the
+    /// crate-wide codec from `set_codec!` — serde is NOT required here.
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, RpcErr>;
+
+    /// Encode the typed output into wire bytes. Also codec-owned.
+    fn encode_output(output: &Self::Output) -> Result<Vec<u8>, RpcErr>;
 
     fn exec(
         ctx: &Ctx,
@@ -82,10 +87,13 @@ pub trait RawRpcFn<Ctx>: Send + Sync {
 
 /// Typed RPC subscribe trait.
 pub trait RpcSubscribe<Ctx>: Send + Sync {
-    type Input: DeserializeOwned + RpcType;
-    type Output: Serialize + RpcType;
+    type Input: RpcType;
+    type Output: RpcType;
     const KEY: &'static str;
     const METHOD: &'static str = "GET";
+
+    fn decode_input(bytes: &[u8]) -> Result<Self::Input, RpcErr>;
+    fn encode_item(item: &Self::Output) -> Result<Vec<u8>, RpcErr>;
 
     fn exec(
         ctx: &Ctx,

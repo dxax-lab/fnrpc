@@ -12,7 +12,7 @@
 //! Run: `cargo test -p fnrpc --test bigint_wire`
 
 fnrpc::define_ctx!();
-fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
+fnrpc::set_codec!(fnrpc_codec_envelope::EnvelopeCodecPlugin);
 use fnrpc_codec_envelope::EnvelopeCodecPlugin;
 use fnrpc::output::RpcOutput;
 use fnrpc::router::RpcRouterBuilder;

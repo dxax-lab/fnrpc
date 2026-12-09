@@ -13,7 +13,7 @@ pub mod helloworld {
 use helloworld::{HelloReply, HelloRequest};
 
 fnrpc::define_ctx!();
-fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
+fnrpc::set_codec!(fnrpc_codec_grpc::GrpcCodecPlugin);
 
 // gRPC uses a standard method path, so specify it by name; method defaults to GET.
 #[fnrpc::rpc_query(path = "helloworld.Greeter/SayHello")]
@@ -24,11 +24,8 @@ async fn say_hello(input: HelloRequest) -> HelloReply {
 }
 
 fn main() {
-    // gRPC needs prost::Message on Input/Output, so register explicitly.
-    let mut builder = fnrpc::router::RpcRouterBuilder::<()>::new()
-        .codec(fnrpc_codec_grpc::GrpcCodecPlugin);
-    fnrpc_codec_grpc::GrpcRouterExt::route_grpc(&mut builder, __fnrpc_say_hello_struct);
-    let router = builder.build();
+    // One #[rpc] works for gRPC too — the codec from set_codec! owns the wire.
+    let router = fnrpc::router!();
 
     // Frame a request the way a gRPC client would.
     let req = HelloRequest { name: "world".into() };

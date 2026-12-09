@@ -6,6 +6,7 @@
 
 use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 
+use futures::StreamExt;
 use http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
@@ -23,6 +24,42 @@ use fnrpc::output::{HttpInfo, RpcOutput};
 /// envelope-aware transport. It pays the cost of an intermediate `Value`
 /// and schema reflection on every call — that complexity is opt-in.
 pub struct EnvelopeCodecPlugin;
+
+impl<TIn, TOut> fnrpc::codec::CodecOps<TIn, TOut> for EnvelopeCodecPlugin
+where
+    TIn: serde::de::DeserializeOwned + specta::Type + 'static,
+    TOut: serde::Serialize + specta::Type + 'static,
+{
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<TIn, RpcErr> {
+        let value: Value = if is_get {
+            query_input(bytes)
+        } else {
+            serde_json::from_slice(bytes)
+                .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
+        };
+        let value = fnrpc::serializer::decode_bigint_by_schema::<TIn>(value);
+        serde_json::from_value(value)
+            .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))
+    }
+    fn encode_output(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        let envelope = fnrpc::serializer::encode_bigint_by_schema::<TOut>(value);
+        serde_json::to_vec(&envelope)
+            .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))
+    }
+}
+
+impl<TIn, TOut> fnrpc::codec::CodecStreamOps<TIn, TOut> for EnvelopeCodecPlugin
+where
+    TIn: serde::de::DeserializeOwned + specta::Type + 'static,
+    TOut: serde::Serialize + specta::Type + 'static,
+{
+    fn decode_input(bytes: &[u8]) -> Result<TIn, RpcErr> {
+        <Self as fnrpc::codec::CodecOps<TIn, TOut>>::decode_input(bytes, false)
+    }
+    fn encode_item(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        <Self as fnrpc::codec::CodecOps<TIn, TOut>>::encode_output(value)
+    }
+}
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for EnvelopeCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>
@@ -63,18 +100,12 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
         is_get: bool,
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
         Box::pin(async move {
-            let value: Value = if is_get {
-                query_input(input)
-            } else {
-                serde_json::from_slice(input).unwrap_or(Value::Null)
-            };
-            let data = fnrpc::direct::RpcFnDirect::call_value(&self.0, ctx, value).await?;
+            let typed = H::decode_input(input, is_get)?;
+            let output = H::exec(ctx, typed).await?;
+            let data = H::encode_output(&output)?;
             Ok(RpcOutput {
-                data,
-                http: Some(HttpInfo {
-                    status: None,
-                    headers: Some(envelope_headers()),
-                }),
+                data: Cow::Owned(data),
+                http: Some(HttpInfo { status: None, headers: Some(envelope_headers()) }),
             })
         })
     }
@@ -92,7 +123,17 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
         input: &[u8],
     ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
     {
-        fnrpc::direct::RpcSubscribeDirect::call_bytes(&self.0, ctx, input)
+        let typed = match S::decode_input(input) {
+            Ok(v) => v,
+            Err(e) => return Box::pin(futures::stream::once(futures::future::ready(Err(e)))),
+        };
+        let stream = S::exec(ctx, typed);
+        Box::pin(stream.map(|item| match item {
+            Ok(v) => {
+                Ok(Cow::Owned(S::encode_item(&v)?))
+            }
+            Err(e) => Err(e),
+        }))
     }
 }
 

@@ -551,6 +551,13 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 const KEY: &'static str = #path_val;
                 const METHOD: &'static str = #method_upper;
 
+                fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+                }
+                fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+                }
+
                 fn exec(
                     ctx: &#ctx_ty,
                     input: Self::Input,
@@ -579,6 +586,13 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 type Output = #output_ty;
                 const KEY: &'static str = #path_val;
                 const METHOD: &'static str = #method_upper;
+
+                fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+                }
+                fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+                    <crate::__FnrpcCodec as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+                }
 
                 fn exec(
                     ctx: &T,

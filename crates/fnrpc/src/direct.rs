@@ -52,7 +52,11 @@ pub trait RpcFnDirect<Ctx>: RpcFn<Ctx> {
     ) -> impl Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a;
 }
 
-impl<Ctx: Send + Sync + 'static, T: RpcFn<Ctx>> RpcFnDirect<Ctx> for T {
+impl<Ctx: Send + Sync + 'static, T: RpcFn<Ctx>> RpcFnDirect<Ctx> for T
+where
+    T::Input: serde::de::DeserializeOwned + 'static,
+    T::Output: serde::Serialize + 'static,
+{
     fn call_bytes<'a>(
         &'a self,
         ctx: &'a Ctx,
@@ -134,7 +138,11 @@ pub trait RpcSubscribeDirect<Ctx>: RpcSubscribe<Ctx> {
     ) -> Pin<Box<dyn Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>;
 }
 
-impl<Ctx: Send + Sync + 'static, F: RpcSubscribe<Ctx>> RpcSubscribeDirect<Ctx> for F {
+impl<Ctx: Send + Sync + 'static, F: RpcSubscribe<Ctx>> RpcSubscribeDirect<Ctx> for F
+where
+    F::Input: serde::de::DeserializeOwned + 'static,
+    F::Output: serde::Serialize + 'static,
+{
     fn call(
         &self,
         ctx: &Ctx,

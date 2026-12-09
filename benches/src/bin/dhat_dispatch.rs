@@ -21,7 +21,13 @@ impl RpcFn<()> for Noop {
 struct RawNoop;
 impl RawRpcFn<()> for RawNoop {
     const KEY: &'static str = "raw_noop";
-    fn exec(_ctx: &(), _input: &[u8]) -> Result<Vec<u8>, RpcErr> { Ok(b"ok".to_vec()) }
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
+    fn exec(
 }
 
 #[global_allocator]

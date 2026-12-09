@@ -8,13 +8,41 @@ use futures::StreamExt;
 use http::{HeaderMap, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
 
-use super::{CodecPlugin, query_input};
+use super::{CodecOps, CodecPlugin, CodecStreamOps, query_input};
 use crate::error::RpcErr;
 use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
 
 #[derive(Clone)]
 pub struct JsonCodecPlugin;
+
+impl<TIn, TOut> CodecOps<TIn, TOut> for JsonCodecPlugin
+where
+    TIn: DeserializeOwned + 'static,
+    TOut: Serialize + 'static,
+{
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<TIn, RpcErr> {
+        decode_bare_input::<TIn>(bytes, is_get)
+    }
+    fn encode_output(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        serde_json::to_vec(value)
+            .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))
+    }
+}
+
+impl<TIn, TOut> CodecStreamOps<TIn, TOut> for JsonCodecPlugin
+where
+    TIn: DeserializeOwned + 'static,
+    TOut: Serialize + 'static,
+{
+    fn decode_input(bytes: &[u8]) -> Result<TIn, RpcErr> {
+        decode_bare_input::<TIn>(bytes, false)
+    }
+    fn encode_item(value: &TOut) -> Result<Vec<u8>, RpcErr> {
+        serde_json::to_vec(value)
+            .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))
+    }
+}
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>
@@ -97,9 +125,20 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
         is_get: bool,
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
         Box::pin(async move {
-            let typed = decode_bare_input::<H::Input>(input, is_get)?;
+            let typed = H::decode_input(input, is_get)?;
             let output = H::exec(ctx, typed).await?;
-            bare_output(&output)
+            let data = H::encode_output(&output)?;
+            Ok(RpcOutput {
+                data: Cow::Owned(data),
+                http: Some(HttpInfo {
+                    status: None,
+                    headers: Some({
+                        let mut h = HeaderMap::new();
+                        h.insert(http::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+                        h
+                    }),
+                }),
+            })
         })
     }
 }
@@ -117,7 +156,7 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
     ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>
     {
         // WS/Tauri subscribe frames are always body-style, never GET query.
-        let typed = match decode_bare_input::<S::Input>(input, false) {
+        let typed = match S::decode_input(input) {
             Ok(typed) => typed,
             Err(err) => {
                 return Box::pin(futures::stream::once(futures::future::ready(Err(err))));
@@ -125,7 +164,7 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
         };
         let stream = S::exec(ctx, typed);
         Box::pin(stream.map(|item| match item {
-            Ok(value) => match serde_json::to_vec(&value) {
+            Ok(value) => match S::encode_item(&value) {
                 Ok(bytes) => Ok(Cow::Owned(bytes)),
                 Err(e) => Err(RpcErr::internal(format!("serialize output: {e}"))),
             },

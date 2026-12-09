@@ -14,7 +14,13 @@ impl RpcFn<()> for Noop {
     type Input = ();
     type Output = ();
     const NAME: &'static str = "noop";
-    fn exec(_ctx: &(), _input: ()) -> Result<(), RpcErr> {
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
+    fn exec(
         Ok(())
     }
 }
@@ -24,7 +30,13 @@ impl RpcFn<()> for Echo {
     type Input = String;
     type Output = String;
     const NAME: &'static str = "echo";
-    fn exec(_ctx: &(), input: String) -> Result<String, RpcErr> {
+    fn decode_input(bytes: &[u8], is_get: bool) -> Result<Self::Input, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::decode_input(bytes, is_get)
+    }
+    fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
+    }
+    fn exec(
         Ok(input)
     }
 }
