@@ -283,10 +283,10 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 | `fnrpc-axum` / `fnrpc-xitca` | 框架集成（RPC + WS 适配器：`AxumWsIo`、`XitcaWsIo`） |
 | `fnrpc-ws` | WebSocket 传输（多路复用调用、增量订阅） |
 | `fnrpc-client` | Rust 客户端：同名调用 glue + 自定义传输、类型化 `call::<H, T>()` |
-| `crates/codec-envelope` | `{ json, meta }` 服务端编解码（可选） |
-| `crates/codec-envelope-client` | 客户端 `{ json, meta }` 解码（面向 TS；Rust↔Rust 不需要） |
-| `crates/codec-json-schema` | JSON Schema 编解码 + 契约生成 |
-| `crates/codec-grpc` | gRPC/protobuf 编解码插件 |
+| `packages/plugins/codec-envelope` | `{ json, meta }` 服务端编解码（可选） |
+| `packages/plugins/codec-envelope-client` | 客户端 `{ json, meta }` 解码（面向 TS；Rust↔Rust 不需要） |
+| `packages/plugins/codec-json-schema` | JSON Schema 编解码 + 契约生成 |
+| `packages/plugins/codec-grpc` | gRPC/protobuf 编解码插件 |
 | `@fnrpc/client` | TypeScript 类型安全客户端，基于 Proxy；fetch、Tauri、WS 传输 |
 | `@fnrpc/tanstack-query` | TanStack Query 工具函数 |
 

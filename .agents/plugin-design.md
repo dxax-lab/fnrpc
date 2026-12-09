@@ -496,7 +496,7 @@ bounds in RpcFn are the structural difference.
 
 ## gRPC plugin PoC (2026-12-05, branch grpc-plugin)
 
-Per the "gRPC is a plugin" decision: `crates/codec-grpc` adds
+Per the "gRPC is a plugin" decision: `packages/plugins/codec-grpc` adds
 `GrpcCodecPlugin` + `GrpcRouterExt::route_grpc()` with the extra
 `H::Input/Output: prost::Message` bound, without changing `RpcFn` or
 `CodecPlugin::bind`.

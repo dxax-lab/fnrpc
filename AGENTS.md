@@ -17,7 +17,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 - Contract generation lives in `fnrpc-contract` crate (NOT core); opt-in. Core has zero specta deps by default; `bigint-schema` is the only opt-in specta feature (runtime BigInt codec). `#[rpc(description = "...", tool)]` — description is generic RPC metadata, tool is bool marker. Enabling `fnrpc-contract` feature on the declaring crate makes the macro emit reflection entries for contract generation.
 - specta pinned to `=2.0.0-rc.29` (on crates.io; no `[patch.crates-io]` needed as of 2026-12-10). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
 - Features: `default = []` — core has no default features. **Server support (`fnrpc-server`), BigInt schema (`bigint-schema`) and tracing are all opt-in** — server crates forward `fnrpc-server = ["fnrpc/fnrpc-server"]`. Contract generation is NOT a core feature: it lives in the opt-in `fnrpc-contract` crate; enabling the `fnrpc-contract` feature on the crate declaring `#[rpc]` makes the macro emit reflection entries. Core's dependency tree stays free of specta.
-- Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `crates/*`
+- Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
 - Tests:
   - `cargo test -p fnrpc` — core unit + integration tests (78 assertions)
   - `cargo test -p fnrpc --features tracing` — +1 TracingLayer test
@@ -43,7 +43,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 - Local design notes → `.agents/raw-handler-response.md` (raw handler status/headers), `.agents/route_bytes-allocation.md` (dhat call-path analysis)
 - Plugin system (codec / contract-gen / build-time plugins) → `.agents/plugin-design.md`
 - Codec erasure design (inventory + pluggable codec) → `.agents/codec-erasure-design.md`
-- Built-in plugins → `crates/` (one crate per plugin: `codec-envelope`, `codec-envelope-client`, `codec-json-schema`, `codec-grpc`)
+- Built-in plugins → `packages/plugins/` (one crate per plugin: `codec-envelope`, `codec-envelope-client`, `codec-json-schema`, `codec-grpc`)
 - Allocation benchmarks: `cargo run -p benches --bin dhat_compare --features dhat-heap -- [name] [n]`
 
 ## Design philosophy

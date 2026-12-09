@@ -68,7 +68,7 @@ would emit `{"Ok":...}` / `{"Err":...}` in the success body. On reflection this
 is the wrong abstraction, for three concrete reasons:
 
 1. **gRPC cannot encode it.** `GrpcCodecPlugin` requires `H::Output: prost::Message`
-   (`crates/codec-grpc/src/lib.rs:49,100,108`); `Result<T,E>` is not a
+   (`packages/plugins/codec-grpc/src/lib.rs:49,100,108`); `Result<T,E>` is not a
    Message. gRPC errors belong in `grpc-status` trailers (ROADMAP.md:22), not
    in the response body. An Output-ADT design would force every codec to be
    able to encode arbitrary error types — false for protobuf.
