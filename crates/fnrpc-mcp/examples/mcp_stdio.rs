@@ -1,5 +1,6 @@
 //! MCP stdio server. Tools are `#[rpc_query(tool)]` functions.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use serde::Deserialize;
 
 #[derive(Clone)]

@@ -337,32 +337,15 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         &format!("__fnrpc_registration_sub_{}", fn_name),
         fn_name.span(),
     );
-    let reg_erased_ident = syn::Ident::new(
-        &format!("__fnrpc_register_erased_{}", fn_name),
-        fn_name.span(),
-    );
     let reg_fn_ident =
         syn::Ident::new(&format!("__fnrpc_register_sub_{}", fn_name), fn_name.span());
 
     let registration = quote! {
         fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
             let builder = builder
-                .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty>>()
+                .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty, crate::__FnrpcCodec>>()
                 .expect("fnrpc: inventory registration Ctx mismatch");
             builder.register_subscribe_in_place(#struct_name);
-        }
-
-        fn #reg_erased_ident(sink: &mut dyn fnrpc::codec::RegistrationSink) {
-            sink.register_subscribe_adapter(
-                stringify!(#fn_name),
-                ::std::stringify!(#input_ty),
-                ::std::stringify!(#output_ty),
-                ::std::any::TypeId::of::<#ctx_ty>(),
-                ::std::boxed::Box::new(fnrpc::codec::JsonSubscribeAdapter::<#ctx_ty, #struct_name>(
-                    #struct_name,
-                    ::std::marker::PhantomData,
-                )),
-            );
         }
 
         #[allow(non_upper_case_globals)]
@@ -375,7 +358,6 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 ::std::stringify!(#output_ty),
                 ::std::any::TypeId::of::<#ctx_ty>,
                 #reg_fn_ident,
-                #reg_erased_ident,
                 None,
                 false,
             );
@@ -500,26 +482,13 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             #[cfg(feature = "fnrpc-server")]
             fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
                 let builder = builder
-                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
+                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx, crate::__FnrpcCodec>>()
                     .expect("fnrpc: inventory registration Ctx mismatch");
                 builder.register_subscribe_in_place(#struct_name);
             }
 
             #[cfg(feature = "fnrpc-server")]
-            fn #reg_erased_ident(sink: &mut dyn fnrpc::codec::RegistrationSink) {
-            sink.register_subscribe_adapter(
-                stringify!(#fn_name),
-                ::std::stringify!(#input_ty),
-                ::std::stringify!(#output_ty),
-                ::std::any::TypeId::of::<#ctx_ty>(),
-                ::std::boxed::Box::new(fnrpc::codec::JsonSubscribeAdapter::<#ctx_ty, #struct_name>(
-                    #struct_name,
-                    ::std::marker::PhantomData,
-                )),
-            );
-        }
-
-            #[cfg(feature = "fnrpc-server")]
+                #[cfg(feature = "fnrpc-server")]
             #[allow(non_upper_case_globals)]
             const #reg_ident: fnrpc::registry::RpcRegistration =
                 fnrpc::registry::RpcRegistration::new(
@@ -530,8 +499,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     ::std::stringify!(#output_ty),
                     ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
-                    #reg_erased_ident,
-                    None,
+                        None,
                     false,
                 );
 

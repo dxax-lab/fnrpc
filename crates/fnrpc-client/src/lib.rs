@@ -10,6 +10,7 @@
 //!    [`Transport`], no bindings generated.
 //!
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 pub mod http;
 
 

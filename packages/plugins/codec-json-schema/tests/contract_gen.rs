@@ -10,6 +10,7 @@ struct Account {
 }
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[fnrpc::rpc("post", "get_account")]
 async fn get_account(input: Account) -> Account {

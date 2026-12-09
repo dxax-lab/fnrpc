@@ -6,6 +6,7 @@
 
 // 1. Declare the single Ctx for this application.
 fnrpc::define_ctx!(MyCtx);
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 use std::sync::Arc;
 

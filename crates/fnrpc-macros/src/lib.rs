@@ -418,7 +418,12 @@ impl syn::parse::Parse for RouterInput {
             input.parse::<syn::Token![=]>()?;
             let ty: syn::Type = input.parse()?;
             match kind.to_string().as_str() {
-                "codec" => out.codecs.push(ty),
+                "codec" => {
+                    return Err(syn::Error::new_spanned(
+                        kind,
+                        "codec = ... is not supported in router!(); use fnrpc::set_codec!(MyCodec) at crate root instead",
+                    ));
+                }
                 "contract_gen" => out.contract_gens.push(ty),
                 "plugin" => out.plugins.push(ty),
                 other => {
@@ -444,8 +449,7 @@ impl RouterInput {
         let layers = &self.layers;
         quote::quote! {
             {
-                let mut builder = fnrpc::router::RpcRouterBuilder::<#ctx>::new();
-                #(let builder = builder.codec(<#codecs as ::core::default::Default>::default());)*
+                let mut builder = fnrpc::router::RpcRouterBuilder::<#ctx, crate::__FnrpcCodec>::new();
                 #(let builder = builder.contract_gen(<#contract_gens as ::core::default::Default>::default());)*
                 #(let builder = builder.plugin(<#plugins as ::core::default::Default>::default());)*
                 #(let builder = builder.layer(#layers);)*
@@ -491,6 +495,26 @@ pub fn define_ctx(input: TokenStream) -> TokenStream {
 ///
 /// By default `code()` is the Rust type name and `data()` is the serialized
 /// error. Override with `#[rpc_error(code = "MY_CODE")]`.
+/// Declare the application-wide codec type for every `#[rpc]` procedure.
+///
+/// Expands to `pub type __FnrpcCodec = MyCodec;` in the calling module.
+/// Attribute macros reference this fixed path so the wire codec is known at
+/// type-check time; like `define_ctx!`, placement does not matter as long as
+/// it is at crate root.
+#[proc_macro]
+pub fn set_codec(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let codec: syn::Type = match syn::parse(input) {
+        Ok(t) => t,
+        Err(e) => return e.to_compile_error().into(),
+    };
+    quote::quote! {
+        /// The application-wide fnrpc wire codec type.
+        #[allow(non_camel_case_types)]
+        pub type __FnrpcCodec = #codec;
+    }
+    .into()
+}
+
 #[proc_macro_derive(RpcError, attributes(rpc_error))]
 pub fn derive_rpc_error(item: TokenStream) -> TokenStream {
     rpc_error::derive_rpc_error(item)

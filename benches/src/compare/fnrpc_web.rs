@@ -1,3 +1,4 @@
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::pin::Pin;
 
 use dhat::{HeapStats, Profiler};

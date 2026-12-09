@@ -388,32 +388,10 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
         quote! { builder.register_fn_in_place(#struct_name); }
     };
 
-    // Erased registration for custom codecs + inventory auto-registration.
-    // The adapter owns H and converts bytes through the neutral Value codec.
-    let reg_erased_ident = syn::Ident::new(&format!("__fnrpc_register_erased_{}", fn_name), fn_name.span());
-    let reg_erased = quote! {
-        #[cfg(feature = "fnrpc-server")]
-        fn #reg_erased_ident(sink: &mut dyn fnrpc::codec::RegistrationSink) {
-            sink.register_adapter(
-                #path_val,
-                #method_upper,
-                ::std::stringify!(#input_ty),
-                ::std::stringify!(#output_ty),
-                ::std::stringify!(fnrpc::error::RpcErr),
-                ::std::any::TypeId::of::<#ctx_ty>(),
-                ::std::boxed::Box::new(fnrpc::codec::JsonAdapter::<#ctx_ty, #struct_name>(
-                    #struct_name,
-                    ::std::marker::PhantomData,
-                )),
-            );
-        }
-    };
-
     let registration = quote! {
-        #reg_erased
         fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
             let builder = builder
-                .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty>>()
+                .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty, crate::__FnrpcCodec>>()
                 .expect("fnrpc: inventory registration Ctx mismatch");
             #reg_call
         }
@@ -428,7 +406,6 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 ::std::stringify!(#output_ty),
                 ::std::any::TypeId::of::<#ctx_ty>,
                 #reg_fn_ident,
-                #reg_erased_ident,
                 #description_lit,
                 #is_tool_lit,
             );
@@ -611,14 +588,12 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 }
             }
 
-            #reg_erased
-
-            // No-ctx handler: Ctx is the application-wide type declared
+                // No-ctx handler: Ctx is the application-wide type declared
             // with `fnrpc::define_ctx!`. The register fn knows it here.
             #[cfg(feature = "fnrpc-server")]
             fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
                 let builder = builder
-                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx>>()
+                    .downcast_mut::<fnrpc::router::RpcRouterBuilder<crate::__FnrpcCtx, crate::__FnrpcCodec>>()
                     .expect("fnrpc: inventory registration Ctx mismatch");
                 #reg_call
             }
@@ -634,8 +609,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                     ::std::stringify!(#output_ty),
                     ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
-                    #reg_erased_ident,
-                    #description_lit,
+                        #description_lit,
                     #is_tool_lit,
                 );
 

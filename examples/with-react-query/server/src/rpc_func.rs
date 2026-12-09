@@ -1,3 +1,4 @@
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use crate::ctx::Ctx;
 use fnrpc::error::RpcErr;
 use serde::{Deserialize, Serialize};

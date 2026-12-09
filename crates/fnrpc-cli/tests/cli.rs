@@ -3,6 +3,7 @@
 use fnrpc_client::__fnrpc_client_call;
 use fnrpc_cli::command;
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[derive(Clone, Default)]
 struct Ctx;

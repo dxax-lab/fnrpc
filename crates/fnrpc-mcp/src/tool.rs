@@ -1,6 +1,7 @@
 //! Tool registry. Tools are RPC procedures marked with `#[rpc_query(tool)]`;
 //! calls dispatch through the typed `RpcRouter`.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;

@@ -9,6 +9,7 @@
 //! Use [`generate_ts_client`] to get the string, or [`write_ts_client`]
 //! to write directly to disk.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::borrow::Cow;
 use std::path::Path;
 

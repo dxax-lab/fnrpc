@@ -1,5 +1,6 @@
 //! Transport-agnostic tests: dispatch and tool error mapping.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use fnrpc_mcp::dispatch::McpServer;
 use fnrpc_mcp::wire::{Id, RpcErrorBody, RpcRequest};
 use serde::Deserialize;

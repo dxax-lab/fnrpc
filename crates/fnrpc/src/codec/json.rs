@@ -8,23 +8,13 @@ use futures::StreamExt;
 use http::{HeaderMap, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
 
-use super::{FrameCodec, CodecPlugin, query_input};
+use super::{CodecPlugin, query_input};
 use crate::error::RpcErr;
 use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
 
 #[derive(Clone)]
 pub struct JsonCodecPlugin;
-
-impl FrameCodec for JsonCodecPlugin {
-    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, RpcErr> {
-        Ok(std::borrow::Cow::Borrowed(wire))
-    }
-    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, RpcErr> { Ok(payload) }
-    fn content_type(&self) -> &'static str { "application/json" }
-    fn name(&self) -> &'static str { "json" }
-    fn clone_box(&self) -> Box<dyn FrameCodec> { Box::new(JsonCodecPlugin) }
-}
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>

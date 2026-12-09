@@ -32,8 +32,9 @@ adopt or implement them: look for evidence or discuss the rationale first.
   - `cargo test -p fnrpc-codec-envelope` / `fnrpc-codec-json-schema` / `fnrpc-codec-grpc` — plugin tests
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`
 - Release process (Changesets-driven, Rust versions derived from the TS package — do NOT hand-publish): see [`.agents/release.md`](.agents/release.md)
+- Codec binding (compile-time, crate-wide) → `.agents/codec-erasure-design.md`: `fnrpc::set_codec!(MyCodec)` generates `crate::__FnrpcCodec`, used by both `#[rpc]` and `router!`; true bytes↔T, zero erasure
 - Contract generation → `crates/fnrpc-contract` (TS bindings, JSON Schema, ContractGenPlugin). Core only stores neutral `ProcedureMeta` + inventory; macro emits reflection entries when `fnrpc-contract` feature is on.
-- `router!(Ctx, layer: [Layer1, Layer2], codec = MyCodec)` — inventory router with middleware layers and optional custom codec (default JSON keeps the fast path); no hidden token needed
+- `router!(Ctx, layer: [Layer1, Layer2])` — inventory router with middleware layers; wire codec declared crate-wide via `fnrpc::set_codec!(MyCodec)` (see Codec binding below); no hidden token needed
 - Architecture, API, patterns → `SUMMARY.md`
 - Benchmark guide → `.agents/benchmark-guide.md`
 - Roadmap → `ROADMAP.md`

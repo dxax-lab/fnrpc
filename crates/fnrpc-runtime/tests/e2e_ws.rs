@@ -1,5 +1,6 @@
 //! End-to-end: fnrpc-runtime Server over WS, typed error, ConnHandle identity.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use fnrpc::error::RpcStatusCode;
 use fnrpc::state::StateRef;
 use fnrpc_runtime::{ConnHandle, Server, router};

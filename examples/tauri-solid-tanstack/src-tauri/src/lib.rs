@@ -1,4 +1,5 @@
 fnrpc::define_ctx!(crate::ctx::Ctx);
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::sync::Arc;
 
 mod ctx;

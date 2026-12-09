@@ -9,6 +9,7 @@ use fnrpc::router::RpcRouter;
 use std::sync::Arc;
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[fnrpc::rpc_query]
 async fn greet(name: String) -> String {

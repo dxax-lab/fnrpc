@@ -1,5 +1,6 @@
 //! fnrpc mounted on Axum — allocation comparison with axum and fnrpc-web.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::sync::Arc;
 
 use axum::Router;

@@ -1,5 +1,6 @@
 //! fnrpc mounted on xitca-web — allocation comparison with fnrpc-web and xitca-web.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use dhat::{HeapStats, Profiler};
 use fnrpc::router::RpcRouterBuilder;
 use fnrpc_xitca::{FnrpcState, handle};

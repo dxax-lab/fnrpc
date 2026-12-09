@@ -5,6 +5,7 @@
 //!       curl -X POST "http://127.0.0.1:3000/echo" -d '"hello"'
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::sync::Arc;
 
 use axum::Router;

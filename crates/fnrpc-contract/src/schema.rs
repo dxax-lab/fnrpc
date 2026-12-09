@@ -1,5 +1,6 @@
 //! JSON Schema generation from specta's strong type definitions.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 /// Generate a JSON Schema value for type `T` via `specta-jsonschema`.
 pub fn schema_for<T: specta::Type>() -> serde_json::Value {
     let mut types = specta::Types::default();

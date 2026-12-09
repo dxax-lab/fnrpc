@@ -9,6 +9,7 @@ use tokio::sync::mpsc;
 use tokio_tungstenite::{accept_async, connect_async, tungstenite::Message};
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 struct EchoBidi;
 impl BidiFn for EchoBidi {

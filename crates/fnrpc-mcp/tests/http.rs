@@ -1,5 +1,6 @@
 //! End-to-end MCP Streamable HTTP handshake + tools/call.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use serde::Deserialize;
 use serde_json::json;
 

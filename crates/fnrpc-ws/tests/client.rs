@@ -8,6 +8,7 @@ use tokio::net::TcpListener;
 use tokio_tungstenite::accept_async;
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[fnrpc::rpc_query]
 async fn echo(input: String) -> String {

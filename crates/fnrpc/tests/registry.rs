@@ -5,6 +5,7 @@
 
 // Declare the application-wide Ctx at the crate root.
 fnrpc::define_ctx!(MyCtx);
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[derive(Clone)]
 struct MyCtx {

@@ -83,9 +83,9 @@ let router = RpcRouterBuilder::<Ctx>::new()
     .build();
 ```
 
-Custom codecs work with `router!()` too: `router!(Ctx, codec = MyCodec)`. The
-inventory registry dispatches through an object-safe adapter in that case;
-the default JSON codec keeps the zero-Value fast path.
+Set the wire codec once per crate with `fnrpc::set_codec!(MyCodec)`; every
+`#[rpc]` and `router!()` uses it. The codec owns bytes ↔ T conversion at
+compile time — no erasure, no intermediate representation.
 
 ### 3. Serve
 

@@ -15,6 +15,7 @@ use tokio_tungstenite::accept_async;
 // The application's own store. A global is used here for simplicity; a real
 // app would use a shared handle from its own state / database.
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 type Store = Arc<Mutex<HashMap<String, Vec<String>>>>;
 fn store() -> &'static Store {
     static STORE: std::sync::OnceLock<Store> = std::sync::OnceLock::new();

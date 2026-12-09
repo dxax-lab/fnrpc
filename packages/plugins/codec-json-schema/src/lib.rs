@@ -25,23 +25,13 @@ use http::{HeaderMap, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use fnrpc::codec::{FrameCodec, CodecPlugin, query_input};
+use fnrpc::codec::{CodecPlugin, query_input};
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use fnrpc::output::{HttpInfo, RpcOutput};
 
 /// Codec plugin that uses schema-driven BigInt conversion over plain JSON.
 pub struct JsonSchemaCodecPlugin;
-
-impl FrameCodec for JsonSchemaCodecPlugin {
-    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, fnrpc::error::RpcErr> {
-        Ok(std::borrow::Cow::Borrowed(wire))
-    }
-    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, fnrpc::error::RpcErr> { Ok(payload) }
-    fn content_type(&self) -> &'static str { "application/json" }
-    fn name(&self) -> &'static str { "json-schema" }
-    fn clone_box(&self) -> Box<dyn FrameCodec> { Box::new(JsonSchemaCodecPlugin) }
-}
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonSchemaCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>

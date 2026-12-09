@@ -2,6 +2,7 @@
 //! `fnrpc-ws` adapter, which dispatches via `RpcRouter::dispatch_call`.
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::sync::Arc;
 
 use fnrpc::router::RpcRouterBuilder;

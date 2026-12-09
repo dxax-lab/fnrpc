@@ -1,4 +1,5 @@
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::path::Path;
 
 fn main() {

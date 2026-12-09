@@ -9,6 +9,7 @@ struct HelloRequest {
 }
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[fnrpc::rpc_query("post", "helloworld.Greeter/SayHello")]
 async fn say_hello(input: HelloRequest) -> HelloRequest {

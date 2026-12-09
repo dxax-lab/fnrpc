@@ -12,6 +12,7 @@
 //! Run: `cargo test -p fnrpc --test typegen`
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 fnrpc_contract::register_orphan_type!(Orphan);
 use fnrpc_contract::generate_ts_client;
 use fnrpc::router::RpcRouterBuilder;

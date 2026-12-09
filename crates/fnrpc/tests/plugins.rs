@@ -1,6 +1,7 @@
 //! Integration tests for the build-time plugin system.
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::borrow::Cow;
 use std::future::Future;
 use std::pin::Pin;

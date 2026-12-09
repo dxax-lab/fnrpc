@@ -73,12 +73,12 @@ Builder methods:
 - `builder.layer(layer)` — add middleware layer
 - `builder.layer_fn(func)` — add closure-based middleware
 
-### Codec erasure
+### Codec binding
 
-Inventory registration + custom codecs: see `.agents/codec-erasure-design.md`.
-Default JSON codec keeps the zero-Value fast path; custom codecs use an
-object-safe erased adapter (`CodecObj` + `TypedAdapter`) through
-`router!(Ctx, codec = MyCodec)`.
+`fnrpc::set_codec!(MyCodec)` generates crate-wide `crate::__FnrpcCodec`,
+used by both `#[rpc]` and `router!`. The codec owns bytes↔T conversion via
+generic `CodecPlugin::bind<H>`; no erasure, no Value intermediate.
+See `.agents/codec-erasure-design.md`.
 
 ### Proc macros
 

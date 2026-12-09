@@ -1,5 +1,6 @@
 //! WS over axum: the same fnrpc WS protocol served on an axum-upgraded socket.
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 use axum::{Router, extract::ws::WebSocketUpgrade, response::Response, routing::get};
 use fnrpc_axum::FnrpcState;

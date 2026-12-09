@@ -41,6 +41,7 @@ fn blanket_arc_borrow() {
 
 // One global Ctx per crate root, declared before any handler.
 fnrpc::define_ctx!(StateCtx);
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[derive(Clone)]
 struct StateCtx {

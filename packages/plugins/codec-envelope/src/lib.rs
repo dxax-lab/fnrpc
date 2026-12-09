@@ -9,7 +9,7 @@ use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 use http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
-use fnrpc::codec::{FrameCodec, CodecPlugin, query_input};
+use fnrpc::codec::{CodecPlugin, query_input};
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use fnrpc::output::{HttpInfo, RpcOutput};
@@ -23,25 +23,6 @@ use fnrpc::output::{HttpInfo, RpcOutput};
 /// envelope-aware transport. It pays the cost of an intermediate `Value`
 /// and schema reflection on every call — that complexity is opt-in.
 pub struct EnvelopeCodecPlugin;
-
-impl FrameCodec for EnvelopeCodecPlugin {
-    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, fnrpc::error::RpcErr> {
-        let v: serde_json::Value = serde_json::from_slice(wire)
-            .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("deserialize input: {e}")))?;
-        let json = v.get("json")
-            .ok_or_else(|| fnrpc::error::RpcErr::bad_request("missing envelope json"))?;
-        Ok(std::borrow::Cow::Owned(serde_json::to_vec(json).unwrap_or_default()))
-    }
-    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
-        let json: serde_json::Value = serde_json::from_slice(&payload)
-            .map_err(|e| fnrpc::error::RpcErr::internal(format!("serialize output: {e}")))?;
-        serde_json::to_vec(&serde_json::json!({ "json": json }))
-            .map_err(|e| fnrpc::error::RpcErr::internal(format!("serialize output: {e}")))
-    }
-    fn content_type(&self) -> &'static str { "application/json" }
-    fn name(&self) -> &'static str { "envelope" }
-    fn clone_box(&self) -> Box<dyn FrameCodec> { Box::new(EnvelopeCodecPlugin) }
-}
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for EnvelopeCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>

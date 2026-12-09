@@ -3,6 +3,7 @@
 //! Each `#[rpc]` procedure becomes a subcommand. Its input fields become
 //! `--field value` flags (JSON values, so nested structs and tuples work).
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::future::Future;
 use std::sync::Arc;
 

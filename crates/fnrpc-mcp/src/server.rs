@@ -1,5 +1,6 @@
 //! Builder with axum-like ergonomics.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use std::sync::Arc;
 
 use crate::dispatch::McpServer;

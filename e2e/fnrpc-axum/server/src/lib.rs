@@ -13,6 +13,7 @@
 //! or (for the SSE subscription) emit confirmations as streamed strings.
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use fnrpc::router::RpcRouterBuilder;
 use futures::StreamExt;
 use serde::{Deserialize, Serialize};

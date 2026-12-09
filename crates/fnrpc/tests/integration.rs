@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use fnrpc::direct::RpcFnDirect;
 use fnrpc::error::RpcErr;
 use fnrpc::handler::RpcFn;

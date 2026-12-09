@@ -13,6 +13,7 @@ pub mod helloworld {
 use helloworld::{HelloReply, HelloRequest};
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 // gRPC uses a standard method path, so specify it by name; method defaults to GET.
 #[fnrpc::rpc_query(path = "helloworld.Greeter/SayHello")]

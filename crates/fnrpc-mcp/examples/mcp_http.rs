@@ -1,5 +1,6 @@
 //! MCP Streamable HTTP server — POST /mcp with JSON response + session header.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use serde::Deserialize;
 
 #[derive(Clone)]

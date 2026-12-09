@@ -1,3 +1,4 @@
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use crate::{ctx::Ctx, feat::demo::func::__fnrpc_post_echo_stream_struct};
 use fnrpc::middlewares::tracing::TracingLayer;
 use std::sync::atomic::{AtomicU64, Ordering};

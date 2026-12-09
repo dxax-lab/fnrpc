@@ -14,6 +14,7 @@ struct Output {
 }
 
 fnrpc::define_ctx!();
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 
 #[fnrpc::rpc_query("post", "echo")]
 async fn echo(input: Input) -> Output {

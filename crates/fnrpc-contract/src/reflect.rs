@@ -4,6 +4,7 @@
 //! user crate enables the `fnrpc-contract` feature. fnrpc-contract then walks
 //! `router.procedures()` and matches by key to build enriched contract data.
 
+fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use fnrpc::handler::TsTypeInfo;
 use specta::Types;
 

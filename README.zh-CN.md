@@ -82,7 +82,7 @@ let router = RpcRouterBuilder::<Ctx>::new()
     .build();
 ```
 
-`router!()` 也支持自定义 codec：`router!(Ctx, codec = MyCodec)`。此时 inventory 注册通过 object-safe adapter 分发；默认 JSON codec 仍走零 Value 中间层的快速路径。
+用 `fnrpc::set_codec!(MyCodec)` 在每个 crate 里声明一次 wire codec；所有 `#[rpc]` 和 `router!()` 都使用它。codec 在编译期负责 bytes ↔ T 转换——无类型擦除、无中间表示。
 
 ### 3. 接入传输层
 
