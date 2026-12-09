@@ -48,7 +48,7 @@ forwarding `F::exec` directly (see "Attempt" below). Only the macro's
 ## Path String (the 3rd block, now removed)
 
 Before c164c0f there was a 3rd block: `str::to_owned` in
-`fnrpc_web::single_call` (`crates/fnrpc-web/src/lib.rs`, the `path.to_owned()`
+`fnrpc_web::single_call` (`packages/runtimes/fnrpc-web/src/lib.rs`, the `path.to_owned()`
 introduced by commit `64bada39` for SSE/subscribe). It was a **lazy borrow
 workaround**, not required by subscribe (all `dispatch`/`dispatch_subscribe`/
 `has_subscribe` take `&str`). Fixed by borrowing `path` after `req.body_mut()`

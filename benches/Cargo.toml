@@ -24,7 +24,7 @@ legacy-bins = []
 [dependencies]
 # fnrpc variants (always available via path)
 fnrpc = { path = "../crates/fnrpc", features = ["bigint-schema"] }
-fnrpc-web = { path = "../crates/fnrpc-web", features = ["file"] }
+fnrpc-web = { path = "../packages/runtimes/fnrpc-web", features = ["file"] }
 fnrpc-xitca = { path = "../crates/fnrpc-xitca" }
 fnrpc-axum = { path = "../crates/fnrpc-axum" }
 fnrpc-ws = { path = "../crates/fnrpc-ws" }
