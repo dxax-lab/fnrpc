@@ -14,6 +14,7 @@
 
 use std::any::{Any, TypeId};
 
+use crate::codec::RegistrationSink;
 use crate::router::{RpcRouter, RpcRouterBuilder};
 
 /// A procedure discovered at link time.
@@ -25,8 +26,11 @@ pub struct RpcRegistration {
     pub output_rust: &'static str,
     /// The Ctx type this handler was declared with (`()` for no-ctx handlers).
     pub ctx_type: fn() -> TypeId,
-    /// Register into the builder (downcasts to the declared Ctx type).
+    /// Register into the default-codec builder (fast path, downcasts to Ctx).
     pub register: fn(&mut dyn Any),
+    /// Register through an erased adapter into any codec's builder.
+    /// No-op for subscribe procedures until erased subscribe adapters land.
+    pub register_erased: fn(&mut dyn RegistrationSink),
     /// Optional documentation, useful for OpenAPI / MCP tools.
     pub description: Option<&'static str>,
     /// Whether this procedure is exposed as an MCP tool.
@@ -45,6 +49,7 @@ impl RpcRegistration {
         output_rust: &'static str,
         ctx_type: fn() -> TypeId,
         register: fn(&mut dyn Any),
+        register_erased: fn(&mut dyn RegistrationSink),
         description: Option<&'static str>,
         is_tool: bool,
     ) -> Self {
@@ -56,6 +61,7 @@ impl RpcRegistration {
             output_rust,
             ctx_type,
             register,
+            register_erased,
             description,
             is_tool,
         }
@@ -79,21 +85,28 @@ pub fn registrations() -> impl Iterator<Item = &'static RpcRegistration> {
 pub fn build_from_registry<Ctx, C>(mut builder: RpcRouterBuilder<Ctx, C>) -> RpcRouter<Ctx>
 where
     Ctx: Send + Sync + 'static,
-    C: crate::codec::CodecPlugin<Ctx>,
+    C: crate::codec::CodecPlugin<Ctx> + crate::codec::CodecObj + 'static,
 {
     let existing: Vec<_> = builder.procedures.iter().map(|p| p.key).collect();
     let wanted = TypeId::of::<Ctx>();
+    // Default JSON codec keeps the zero-Value fast path (generic bind<H>).
+    // Any other codec uses the erased adapter path through a RegistrationSink.
+    let use_fast = TypeId::of::<C>() == TypeId::of::<crate::codec::JsonCodecPlugin>();
     for reg in registrations() {
         if !reg.supports(wanted) || existing.contains(&reg.key) {
             continue;
         }
-        (reg.register)(&mut builder);
+        if use_fast {
+            (reg.register)(&mut builder);
+        } else {
+            (reg.register_erased)(&mut builder);
+        }
     }
     builder.build()
 }
 
 /// Build a unit-context router (convenience wrapper).
-pub fn build_unit_router<C: crate::codec::CodecPlugin<()>>(
+pub fn build_unit_router<C: crate::codec::CodecPlugin<()> + crate::codec::CodecObj>(
     builder: RpcRouterBuilder<(), C>,
 ) -> RpcRouter<()> {
     build_from_registry(builder)

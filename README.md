@@ -83,10 +83,9 @@ let router = RpcRouterBuilder::<Ctx>::new()
     .build();
 ```
 
-> Note: `router!()` auto-registration is compatible with contract-gen/build-time
-> plugins, but not with a non-default codec (inventory callbacks downcast to
-> the default-codec builder). For a custom codec, register handlers explicitly
-> as shown above.
+Custom codecs work with `router!()` too: `router!(Ctx, codec = MyCodec)`. The
+inventory registry dispatches through an object-safe adapter in that case;
+the default JSON codec keeps the zero-Value fast path.
 
 ### 3. Serve
 

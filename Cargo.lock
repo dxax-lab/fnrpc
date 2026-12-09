@@ -1824,6 +1824,7 @@ dependencies = [
  "futures",
  "prost",
  "serde",
+ "serde_json",
  "specta",
  "tokio",
 ]

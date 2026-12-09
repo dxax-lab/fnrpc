@@ -14,7 +14,6 @@
 use std::borrow::Cow;
 use std::pin::Pin;
 
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::error::RpcErr;
@@ -38,45 +37,66 @@ pub trait CodecObj: Send + Sync + 'static {
 
     /// Protocol name exposed to contract generators.
     fn name(&self) -> &'static str;
+
+    /// Clone into a box (object-safe replacement for `Clone`).
+    fn clone_box(&self) -> Box<dyn CodecObj>;
 }
 
 /// Object-safe typed adapter produced by `#[rpc]` macro expansion.
 ///
 /// The adapter owns the concrete `H` (token) type; `call` performs
 /// `bytes → Value → H::Input → H::Output → Value → bytes`.
-pub trait TypedAdapter<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
+pub trait TypedAdapter: Send + Sync + 'static {
     fn key(&self) -> &'static str;
     fn method(&self) -> &'static str;
 
     fn call<'a>(
         &'a self,
-        ctx: &'a Ctx,
+        ctx: &'a (dyn std::any::Any + Send + Sync),
         input: &'a [u8],
         is_get: bool,
         codec: &'a dyn CodecObj,
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>>;
 }
 
-/// A `HandlerFn` that delegates to a typed adapter through a codec.
-pub(crate) struct ErasedHandler<Ctx: Send + Sync + 'static> {
-    adapter: Box<dyn TypedAdapter<Ctx>>,
-    codec: Box<dyn CodecObj>,
+/// Object-safe sink used by inventory registration when the builder's codec
+/// is not the default JSON codec. Implemented by `RpcRouterBuilder<Ctx, C>`.
+pub trait RegistrationSink {
+    fn register_adapter(
+        &mut self,
+        key: &'static str,
+        method: &'static str,
+        input_rust: &'static str,
+        output_rust: &'static str,
+        error_rust: &'static str,
+        ctx_type: std::any::TypeId,
+        adapter: Box<dyn TypedAdapter>,
+    );
 }
 
-impl<Ctx: Send + Sync + 'static> ErasedHandler<Ctx> {
-    pub fn new(adapter: Box<dyn TypedAdapter<Ctx>>, codec: Box<dyn CodecObj>) -> Self {
-        Self { adapter, codec }
+/// A `HandlerFn` that delegates to a typed adapter through a codec.
+pub(crate) struct ErasedCodecHandler<Ctx: Send + Sync + 'static> {
+    adapter: Box<dyn TypedAdapter>,
+    codec: Box<dyn CodecObj>,
+    ctx_type: std::any::TypeId,
+    _marker: std::marker::PhantomData<Ctx>,
+}
+
+impl<Ctx: Send + Sync + 'static> ErasedCodecHandler<Ctx> {
+    pub fn new(adapter: Box<dyn TypedAdapter>, codec: Box<dyn CodecObj>, ctx_type: std::any::TypeId) -> Self {
+        Self { adapter, codec, ctx_type, _marker: std::marker::PhantomData }
     }
 }
 
-impl<Ctx: Send + Sync + 'static> HandlerFn<Ctx> for ErasedHandler<Ctx> {
+impl<Ctx: Send + Sync + 'static> HandlerFn<Ctx> for ErasedCodecHandler<Ctx> {
     fn call<'a>(
         &'a self,
         ctx: &'a Ctx,
         input: &'a [u8],
         is_get: bool,
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
-        self.adapter.call(ctx, input, is_get, self.codec.as_ref())
+        let erased_ctx: &(dyn std::any::Any + Send + Sync) = ctx;
+        self.adapter.call(erased_ctx, input, is_get, self.codec.as_ref())
     }
 }
 
@@ -84,7 +104,7 @@ impl<Ctx: Send + Sync + 'static> HandlerFn<Ctx> for ErasedHandler<Ctx> {
 /// Macro expansion will construct this with a concrete `H`.
 pub struct JsonAdapter<Ctx, H>(pub H, pub std::marker::PhantomData<Ctx>);
 
-impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> TypedAdapter<Ctx> for JsonAdapter<Ctx, H> {
+impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> TypedAdapter for JsonAdapter<Ctx, H> {
     fn key(&self) -> &'static str {
         H::KEY
     }
@@ -94,7 +114,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> TypedAdapter<Ctx> for 
 
     fn call<'a>(
         &'a self,
-        ctx: &'a Ctx,
+        ctx: &'a (dyn std::any::Any + Send + Sync),
         input: &'a [u8],
         is_get: bool,
         codec: &'a dyn CodecObj,
@@ -103,6 +123,8 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> TypedAdapter<Ctx> for 
             let value = codec.decode_value(input, is_get)?;
             let typed: H::Input = serde_json::from_value(value)
                 .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?;
+            let ctx = ctx.downcast_ref::<Ctx>()
+                .ok_or_else(|| RpcErr::internal("inventory registration Ctx mismatch"))?;
             let output = H::exec(ctx, typed).await?;
             let value = serde_json::to_value(&output)
                 .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?;

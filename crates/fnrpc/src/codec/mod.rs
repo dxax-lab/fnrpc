@@ -137,7 +137,8 @@ pub trait CodecPlugin<Ctx: Send + Sync + 'static>: Send + Sync + 'static {
 
 mod erased;
 mod json;
-pub use erased::{CodecObj, TypedAdapter, JsonAdapter};
+pub use erased::{CodecObj, RegistrationSink, TypedAdapter, JsonAdapter};
+pub(crate) use erased::ErasedCodecHandler;
 /// Default codec plugin: **bare JSON**, no envelope, no schema reflection.
 ///
 /// The wire is just the serde value: `echo("hi")` sends `"hi"` and receives

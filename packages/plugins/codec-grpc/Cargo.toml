@@ -10,6 +10,7 @@ default = ["fnrpc-server"]
 fnrpc-server = ["fnrpc/fnrpc-server"]
 
 [dependencies]
+serde_json.workspace = true
 fnrpc = { workspace = true, default-features = false }
 prost = "0.14"
 bytes = "1"

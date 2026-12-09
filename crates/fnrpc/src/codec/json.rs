@@ -13,6 +13,7 @@ use crate::error::RpcErr;
 use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
 
+#[derive(Clone)]
 pub struct JsonCodecPlugin;
 
 impl CodecObj for JsonCodecPlugin {
@@ -40,6 +41,10 @@ impl CodecObj for JsonCodecPlugin {
 
     fn name(&self) -> &'static str {
         "json"
+    }
+
+    fn clone_box(&self) -> Box<dyn CodecObj> {
+        Box::new(JsonCodecPlugin)
     }
 }
 

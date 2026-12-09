@@ -12,7 +12,7 @@ use std::sync::Arc;
 use http::Extensions;
 use xitca_router::Router;
 
-use crate::codec::{CodecPlugin, JsonCodecPlugin};
+use crate::codec::{CodecObj, CodecPlugin, ErasedCodecHandler, JsonCodecPlugin, RegistrationSink, TypedAdapter};
 use crate::error::RpcErr;
 use crate::handler::bytes_handler::BytesHandlerFn;
 use crate::handler::{CallResult, Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, SubscribeFn};
@@ -351,12 +351,48 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
     codec: C,
 }
 
+impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> + CodecObj> RegistrationSink
+    for RpcRouterBuilder<Ctx, C>
+{
+    fn register_adapter(
+        &mut self,
+        key: &'static str,
+        method: &'static str,
+        input_rust: &'static str,
+        output_rust: &'static str,
+        error_rust: &'static str,
+        ctx_type: std::any::TypeId,
+        adapter: Box<dyn TypedAdapter>,
+    ) {
+        if ctx_type != std::any::TypeId::of::<Ctx>() {
+            return;
+        }
+        self.procedures.push(ProcedureMeta {
+            key,
+            kind: "rpc",
+            method,
+            input_rust,
+            output_rust,
+            error_rust,
+        });
+        let bound = Box::new(ErasedCodecHandler::<Ctx>::new(
+            adapter,
+            self.codec.clone_box(),
+            ctx_type,
+        ));
+        self.register_bound_handler(key, method, bound);
+    }
+}
+
 impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// Build a router whose procedures were discovered at link time via
     /// `#[rpc_query]` / `#[rpc_mutate]` / `#[rpc_subscribe]` inventory
     /// submissions. No-ctx procedures join any router; ctx-bound ones join
     /// only their declared Ctx. Explicit registrations win on duplicates.
-    pub fn build_from_registry(self) -> RpcRouter<Ctx> {
+    pub fn build_from_registry(self) -> RpcRouter<Ctx>
+    where
+        C: CodecObj,
+    {
         crate::registry::build_from_registry(self)
     }
 }

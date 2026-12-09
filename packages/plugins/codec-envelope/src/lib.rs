@@ -9,7 +9,7 @@ use std::{borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 use http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
-use fnrpc::codec::{CodecPlugin, query_input};
+use fnrpc::codec::{CodecObj, CodecPlugin, query_input};
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use fnrpc::output::{HttpInfo, RpcOutput};
@@ -23,6 +23,29 @@ use fnrpc::output::{HttpInfo, RpcOutput};
 /// envelope-aware transport. It pays the cost of an intermediate `Value`
 /// and schema reflection on every call — that complexity is opt-in.
 pub struct EnvelopeCodecPlugin;
+
+impl CodecObj for EnvelopeCodecPlugin {
+    fn decode_value(&self, bytes: &[u8], is_get: bool) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
+        let raw: serde_json::Value = if is_get {
+            let text = std::str::from_utf8(bytes)
+                .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("invalid GET input: {e}")))?;
+            serde_json::from_str(text)
+                .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("deserialize input: {e}")))?
+        } else {
+            serde_json::from_slice(bytes)
+                .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("deserialize input: {e}")))?
+        };
+        // Envelope: { json, meta } — extract the `json` field.
+        raw.get("json").cloned().ok_or_else(|| fnrpc::error::RpcErr::bad_request("missing envelope json"))
+    }
+    fn encode_value(&self, value: &serde_json::Value) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        serde_json::to_vec(&serde_json::json!({ "json": value }))
+            .map_err(|e| fnrpc::error::RpcErr::internal(format!("serialize output: {e}")))
+    }
+    fn content_type(&self) -> &'static str { "application/json" }
+    fn name(&self) -> &'static str { "envelope" }
+    fn clone_box(&self) -> Box<dyn CodecObj> { Box::new(EnvelopeCodecPlugin) }
+}
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for EnvelopeCodecPlugin {
     fn bind<H>(&self, handler: H) -> Box<dyn HandlerFn<Ctx>>

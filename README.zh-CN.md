@@ -82,7 +82,7 @@ let router = RpcRouterBuilder::<Ctx>::new()
     .build();
 ```
 
-> 注意：`router!()` 自动注册可以搭配契约生成/构建期插件，但不能搭配非默认编解码插件（inventory 回调会 downcast 到默认 codec 的 builder）。需要自定义 codec 时请按上面方式显式注册 handler。
+`router!()` 也支持自定义 codec：`router!(Ctx, codec = MyCodec)`。此时 inventory 注册通过 object-safe adapter 分发；默认 JSON codec 仍走零 Value 中间层的快速路径。
 
 ### 3. 接入传输层
 

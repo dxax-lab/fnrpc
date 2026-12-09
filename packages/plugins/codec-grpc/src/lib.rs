@@ -25,6 +25,18 @@ use serde::{Serialize, de::DeserializeOwned};
 /// `GrpcRouterExt::route_grpc`, not the generic `CodecPlugin::bind`.
 pub struct GrpcCodecPlugin;
 
+impl fnrpc::codec::CodecObj for GrpcCodecPlugin {
+    fn decode_value(&self, _bytes: &[u8], _is_get: bool) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
+        Err(fnrpc::error::RpcErr::internal("gRPC procedures must be registered via route_grpc()"))
+    }
+    fn encode_value(&self, _value: &serde_json::Value) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        Err(fnrpc::error::RpcErr::internal("gRPC procedures must be registered via route_grpc()"))
+    }
+    fn content_type(&self) -> &'static str { "application/grpc" }
+    fn name(&self) -> &'static str { "grpc" }
+    fn clone_box(&self) -> Box<dyn fnrpc::codec::CodecObj> { Box::new(GrpcCodecPlugin) }
+}
+
 impl<Ctx: Send + Sync + 'static> fnrpc::codec::CodecPlugin<Ctx> for GrpcCodecPlugin {
     fn bind<H>(&self, _handler: H) -> Box<dyn HandlerFn<Ctx>>
     where

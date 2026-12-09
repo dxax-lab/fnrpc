@@ -362,9 +362,8 @@ pub fn derive_state(input: TokenStream) -> TokenStream {
 ///     contract_gen = MyContractGenPlugin,
 ///     plugin = MyBuildTimePlugin,
 /// );
-/// // Note: a non-default codec cannot be combined with inventory auto-registration
-/// // (the registration callback downcasts to the default-codec builder). Build the
-/// // router manually with `.codec(...)` and `.route_fn(...)` for that case.
+/// // A custom codec works with inventory auto-registration through the
+/// // object-safe erased adapter path (see codec/erased.rs).
 /// ```
 ///
 /// Equivalent to `RpcRouterBuilder::<Ctx>::new().build_from_registry()` plus
@@ -419,19 +418,14 @@ impl syn::parse::Parse for RouterInput {
             input.parse::<syn::Token![=]>()?;
             let ty: syn::Type = input.parse()?;
             match kind.to_string().as_str() {
-                "codec" => {
-                    return Err(syn::Error::new_spanned(
-                        kind,
-                        "codec = ... is not supported with router!() inventory registration; build the router manually with RpcRouterBuilder::codec() and route_fn()",
-                    ));
-                }
+                "codec" => out.codecs.push(ty),
                 "contract_gen" => out.contract_gens.push(ty),
                 "plugin" => out.plugins.push(ty),
                 other => {
                     return Err(syn::Error::new_spanned(
                         kind,
                         format!(
-                            "unknown router plugin kind `{other}`; expected contract_gen or plugin"
+                            "unknown router plugin kind `{other}`; expected codec, contract_gen or plugin"
                         ),
                     ));
                 }
