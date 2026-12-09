@@ -101,7 +101,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
         Box::pin(async move {
             let typed = H::decode_input(input, is_get)?;
-            let output = H::exec(ctx, typed).await?;
+            let output = H::call(ctx, typed).await?;
             let data = H::encode_output(&output)?;
             Ok(RpcOutput {
                 data: Cow::Owned(data),
@@ -127,7 +127,7 @@ impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> SubscribeFn<Ctx
             Ok(v) => v,
             Err(e) => return Box::pin(futures::stream::once(futures::future::ready(Err(e)))),
         };
-        let stream = S::exec(ctx, typed);
+        let stream = S::call(ctx, typed);
         Box::pin(stream.map(|item| match item {
             Ok(v) => {
                 Ok(Cow::Owned(S::encode_item(&v)?))

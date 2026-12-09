@@ -20,7 +20,7 @@ impl RpcFn<()> for Noop {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         Ok(())
     }
 }
@@ -36,7 +36,7 @@ impl RpcFn<()> for Echo {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         Ok(input)
     }
 }

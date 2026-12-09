@@ -10,7 +10,7 @@ impl RpcFn<()> for Noop {
     type Input = ();
     type Output = ();
     const KEY: &'static str = "noop";
-    fn exec<'a>(
+    fn call<'a>(
         _ctx: &'a (),
         _input: (),
     ) -> impl Future<Output = Result<(), RpcErr>> + Send + 'a {
@@ -27,7 +27,7 @@ impl RawRpcFn<()> for RawNoop {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
 }
 
 #[global_allocator]
@@ -57,7 +57,7 @@ fn main() {
     struct Lookup;
     impl RawRpcFn<AppCtx> for Lookup {
         const KEY: &'static str = "lookup";
-        fn exec(ctx: &AppCtx, input: &[u8]) -> Result<Vec<u8>, RpcErr> {
+        fn call(ctx: &AppCtx, input: &[u8]) -> Result<Vec<u8>, RpcErr> {
             let query_str = std::str::from_utf8(input).unwrap_or("");
             let key = query_str.split('&').find_map(|pair| {
                 let mut parts = pair.splitn(2, '=');

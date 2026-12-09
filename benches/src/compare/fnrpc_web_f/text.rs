@@ -6,7 +6,7 @@ use fnrpc_web::App;
 
 // ── 变体 0:baseline(route_bytes + 借用 &'static [u8]) ──
 // 当前 fnrpc-web/text 测量值:48B, 1 block/op(见 c164c0f / f0c27cd 优化)。
-// 唯一的一个 block:RawRpcFn::exec 的 Box::pin(bytes_handler.rs:80,宏生成)。
+// 唯一的一个 block:RawRpcFn::call 的 Box::pin(bytes_handler.rs:80,宏生成)。
 // 响应体 b"ok" 走 Cow::Borrowed → Bytes::from_static,零拷贝,不分配。
 #[fnrpc::rpc_bytes]
 async fn text(_input: &[u8]) -> &'static [u8] {

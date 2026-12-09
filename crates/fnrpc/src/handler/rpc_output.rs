@@ -7,7 +7,7 @@ use crate::{error::RpcErr, output::RpcOutput};
 pub trait RpcOutputFn<Ctx>: Send + Sync {
     const KEY: &'static str;
     const METHOD: &'static str = "GET";
-    fn exec<'a>(
+    fn call<'a>(
         ctx: &'a Ctx,
         input: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>>;

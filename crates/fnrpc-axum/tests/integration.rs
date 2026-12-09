@@ -24,7 +24,7 @@ impl RpcFn<()> for Greet {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         _ctx: &(),
         input: String,
     ) -> Pin<Box<dyn futures::Future<Output = Result<String, RpcErr>> + Send + '_>> {

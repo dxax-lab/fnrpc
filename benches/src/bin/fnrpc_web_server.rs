@@ -25,7 +25,7 @@ type AppCtx = Arc<RwLock<HashMap<String, f64>>>;
 //     type Input = ();
 //     type Output = ();
 //     const KEY: &'static str = "noop";
-//     fn exec<'a>(
+//     fn call<'a>(
 //         _ctx: &'a AppCtx,
 //         _input: (),
 //     ) -> impl Future<Output = Result<(), RpcErr>> + Send + 'a {
@@ -44,7 +44,7 @@ async fn noop() -> () {}
 //     type Output = String;
 //     const KEY: &'static str = "echo";
 //     const METHOD: &'static str = "POST";
-//     fn exec<'a>(
+//     fn call<'a>(
 //         _ctx: &'a AppCtx,
 //         input: String,
 //     ) -> impl Future<Output = Result<String, RpcErr>> + Send + 'a {
@@ -74,7 +74,7 @@ struct MediumPayload {
 //     type Output = MediumPayload;
 //     const KEY: &'static str = "medium";
 //     const METHOD: &'static str = "POST";
-//     fn exec<'a>(
+//     fn call<'a>(
 //         _ctx: &'a AppCtx,
 //         input: MediumPayload,
 //     ) -> impl Future<Output = Result<MediumPayload, RpcErr>> + Send + 'a {
@@ -117,7 +117,7 @@ async fn large(input: LargePayload) -> LargePayload {
 //     type Output = LargePayload;
 //     const KEY: &'static str = "large";
 //     const METHOD: &'static str = "POST";
-//     fn exec<'a>(
+//     fn call<'a>(
 //         _ctx: &'a AppCtx,
 //         input: LargePayload,
 //     ) -> impl Future<Output = Result<LargePayload, RpcErr>> + Send + 'a {
@@ -130,7 +130,7 @@ async fn large(input: LargePayload) -> LargePayload {
 // struct Lookup;
 // impl RawRpcFn<AppCtx> for Lookup {
 //     const KEY: &'static str = "in";
-//     fn exec(ctx: &AppCtx, input: &[u8]) -> Result<Vec<u8>, RpcErr> {
+//     fn call(ctx: &AppCtx, input: &[u8]) -> Result<Vec<u8>, RpcErr> {
 //         let query_str = std::str::from_utf8(input).unwrap_or("");
 //         let key = query_str
 //             .split('&')
@@ -185,7 +185,7 @@ struct LookupOutput {
 //     type Input = ();
 //     type Output = JsonMessage;
 //     const KEY: &'static str = "json";
-//     fn exec<'a>(
+//     fn call<'a>(
 //         _ctx: &'a AppCtx,
 //         _input: (),
 //     ) -> impl Future<Output = Result<JsonMessage, RpcErr>> + Send + 'a {
@@ -216,7 +216,7 @@ async fn plaintext(_input: &[u8]) -> &'static [u8] {
 // struct PlaintextEndpoint;
 // impl RawRpcFn<AppCtx> for PlaintextEndpoint {
 //     const KEY: &'static str = "plaintext";
-//     fn exec(_ctx: &AppCtx, _input: &[u8]) -> Result<Vec<u8>, RpcErr> {
+//     fn call(_ctx: &AppCtx, _input: &[u8]) -> Result<Vec<u8>, RpcErr> {
 //         Ok(b"Hello, World!".to_vec())
 //     }
 // }
@@ -226,7 +226,7 @@ async fn plaintext(_input: &[u8]) -> &'static [u8] {
 // struct RawNoop;
 // impl RawRpcFn<AppCtx> for RawNoop {
 //     const KEY: &'static str = "raw_noop";
-//     fn exec(_ctx: &AppCtx, _input: &[u8]) -> Result<Vec<u8>, RpcErr> {
+//     fn call(_ctx: &AppCtx, _input: &[u8]) -> Result<Vec<u8>, RpcErr> {
 //         Ok(b"ok".to_vec())
 //     }
 // }

@@ -92,7 +92,7 @@ pub(crate) fn rpc_raw_impl(attr: TokenStream, item: TokenStream) -> TokenStream 
 
             impl fnrpc::handler::RpcOutputFn<#ctx_ty> for #fn_name {
                 const KEY: &'static str = #key;
-                fn exec<'a>(ctx: &'a #ctx_ty, input: &'a [u8]) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<fnrpc::output::RpcOutput, fnrpc::error::RpcErr>> + Send + 'a>> {
+                fn call<'a>(ctx: &'a #ctx_ty, input: &'a [u8]) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<fnrpc::output::RpcOutput, fnrpc::error::RpcErr>> + Send + 'a>> {
                     Box::pin(async move { #exec_body })
                 }
             }
@@ -106,7 +106,7 @@ pub(crate) fn rpc_raw_impl(attr: TokenStream, item: TokenStream) -> TokenStream 
 
             impl fnrpc::handler::RpcOutputFn<()> for #fn_name {
                 const KEY: &'static str = #key;
-                fn exec<'a>(_ctx: &'a (), input: &'a [u8]) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<fnrpc::output::RpcOutput, fnrpc::error::RpcErr>> + Send + 'a>> {
+                fn call<'a>(_ctx: &'a (), input: &'a [u8]) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<fnrpc::output::RpcOutput, fnrpc::error::RpcErr>> + Send + 'a>> {
                     Box::pin(async move { #exec_body })
                 }
             }

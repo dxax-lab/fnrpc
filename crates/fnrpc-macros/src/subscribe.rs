@@ -235,7 +235,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         )
     }));
 
-    // --- Build call expression (not async — subscribe exec is sync) ---
+    // --- Build call expression (not async — subscribe call is sync) ---
     let call_args: Vec<proc_macro2::TokenStream> = classified
         .iter()
         .map(|(p, _)| {
@@ -307,7 +307,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     // --- Extract output type from stream item ---
     let (output_ty, is_result_item) = extract_stream_output(&input_fn.sig.output);
 
-    // --- Build exec body ---
+    // --- Build call body ---
     let exec_body = if is_result_item {
         quote! {
             Box::pin({
@@ -450,7 +450,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     <crate::__FnrpcCodec as fnrpc::codec::CodecStreamOps<Self::Input, Self::Output>>::encode_item(value)
                 }
 
-                fn exec(
+                fn call(
                     ctx: &#ctx_ty,
                     input: Self::Input,
                 ) -> std::pin::Pin<Box<dyn ::futures::Stream<Item = Result<Self::Output, fnrpc::error::RpcErr>> + Send + 'static>> {
@@ -485,7 +485,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     <crate::__FnrpcCodec as fnrpc::codec::CodecStreamOps<Self::Input, Self::Output>>::encode_item(value)
                 }
 
-                fn exec(
+                fn call(
                     _ctx: &T,
                     input: Self::Input,
                 ) -> std::pin::Pin<Box<dyn ::futures::Stream<Item = Result<Self::Output, fnrpc::error::RpcErr>> + Send + 'static>> {

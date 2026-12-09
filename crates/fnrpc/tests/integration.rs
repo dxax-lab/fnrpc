@@ -80,7 +80,7 @@ impl RpcFn<()> for Greet {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         _ctx: &(),
         input: Self::Input,
     ) -> Pin<Box<dyn futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
@@ -111,7 +111,7 @@ impl RpcFn<AppCtx> for CtxGreet {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         ctx: &AppCtx,
         input: Self::Input,
     ) -> Pin<Box<dyn futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
@@ -586,7 +586,7 @@ impl RpcFn<()> for BigId {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         _ctx: &(),
         input: Self::Input,
     ) -> Pin<Box<dyn futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
@@ -700,7 +700,7 @@ fn typed_err_proc(input: bool) -> Result<String, TypedError> {
 #[tokio::test]
 async fn typed_error_uses_trait_code_and_data() {
     use fnrpc::handler::RpcFn;
-    let err = <__fnrpc_typed_err_proc_struct as RpcFn<()>>::exec(
+    let err = <__fnrpc_typed_err_proc_struct as RpcFn<()>>::call(
         &(),
         serde_json::from_str("false").unwrap(),
     )
@@ -714,7 +714,7 @@ async fn typed_error_uses_trait_code_and_data() {
 #[tokio::test]
 async fn typed_error_ok_path_still_works() {
     use fnrpc::handler::RpcFn;
-    let out = <__fnrpc_typed_err_proc_struct as RpcFn<()>>::exec(
+    let out = <__fnrpc_typed_err_proc_struct as RpcFn<()>>::call(
         &(),
         serde_json::from_str("true").unwrap(),
     )

@@ -79,7 +79,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
         Box::pin(async move {
             let msg = H::decode_input(input, is_get)?;
-            let out = H::exec(ctx, msg).await?;
+            let out = H::call(ctx, msg).await?;
             let bytes = H::encode_output(&out)?;
             Ok(RpcOutput::ok(bytes))
         })
@@ -105,7 +105,7 @@ where
     ) -> Pin<Box<dyn Future<Output = Result<RpcOutput, RpcErr>> + Send + 'a>> {
         Box::pin(async move {
             let msg = decode_frame::<H::Input>(input)?;
-            let out = H::exec(ctx, msg).await?;
+            let out = H::call(ctx, msg).await?;
             let bytes = encode_frame(&out)?;
             Ok(RpcOutput::ok(bytes))
         })

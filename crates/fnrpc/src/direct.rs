@@ -1,6 +1,6 @@
 //! Direct in-process invocation of typed handlers.
 //!
-//! These helpers call `RpcFn::exec` / `RpcSubscribe::exec` directly with JSON
+//! These helpers call `RpcFn::call` / `RpcSubscribe::call` directly with JSON
 //! [`Value`] or bytes, applying schema-driven BigInt restoration so the result
 //! matches the TypeScript client's view. They are NOT codec plugins — router
 //! dispatch goes through [`CodecPlugin`](crate::codec::CodecPlugin) instead.
@@ -72,7 +72,7 @@ where
                 serde_json::from_value(value)
                     .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
             };
-            let output = T::exec(ctx, input).await?;
+            let output = T::call(ctx, input).await?;
             let value = crate::serializer::encode_bigint_by_schema::<T::Output>(&output);
             Ok(serde_json::to_vec(&value)
                 .map(Cow::Owned)
@@ -93,7 +93,7 @@ where
                 serde_json::from_value(input)
                     .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
             };
-            let output = T::exec(ctx, input).await?;
+            let output = T::call(ctx, input).await?;
             Ok(crate::serializer::encode_bigint_by_schema::<T::Output>(
                 &output,
             ))
@@ -113,7 +113,7 @@ where
                 serde_json::from_value(input)
                     .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))?
             };
-            let output = T::exec(ctx, input).await?;
+            let output = T::call(ctx, input).await?;
             let value = crate::serializer::encode_bigint_by_schema::<T::Output>(&output);
             Ok(serde_json::to_vec(&value)
                 .map(Cow::Owned)
@@ -159,7 +159,7 @@ where
                 ))));
             }
         };
-        let stream = F::exec(ctx, input);
+        let stream = F::call(ctx, input);
         Box::pin(stream.map(|item| match item {
             Ok(v) => Ok(crate::serializer::encode_bigint_by_schema::<F::Output>(&v)),
             Err(e) => Err(e),
@@ -190,7 +190,7 @@ where
                 ))));
             }
         };
-        let stream = F::exec(ctx, input);
+        let stream = F::call(ctx, input);
         Box::pin(stream.map(|item| match item {
             Ok(v) => {
                 let value = crate::serializer::encode_bigint_by_schema::<F::Output>(&v);

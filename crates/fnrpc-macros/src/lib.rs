@@ -125,7 +125,7 @@ use proc_macro::TokenStream;
 ///     type Input = ();
 ///     type Output = &'static str;
 ///     const NAME: &'static str = "health_check";
-///     fn exec(_ctx: &T, _input: ()) -> Result<Self::Output, RpcErr> {
+///     fn call(_ctx: &T, _input: ()) -> Result<Self::Output, RpcErr> {
 ///         Ok("ok")
 ///     }
 /// }

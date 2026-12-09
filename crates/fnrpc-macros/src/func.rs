@@ -558,7 +558,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                     <crate::__FnrpcCodec as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
                 }
 
-                fn exec(
+                fn call(
                     ctx: &#ctx_ty,
                     input: Self::Input,
                 ) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_>> {
@@ -594,7 +594,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                     <crate::__FnrpcCodec as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
                 }
 
-                fn exec(
+                fn call(
                     ctx: &T,
                     input: Self::Input,
                 ) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_>> {

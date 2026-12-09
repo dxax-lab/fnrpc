@@ -103,7 +103,7 @@ impl RpcCodec for NoCodec {
 /// no vtable beyond what was already there.
 ///
 /// This is the hook for custom protocols: implement `bind` to decode `input`
-/// with prost/bincode/CBOR, call `H::exec`, and encode `H::Output` back. The
+/// with prost/bincode/CBOR, call `H::call`, and encode `H::Output` back. The
 /// default [`JsonCodecPlugin`] reproduces fnrpc's JSON + BigInt-envelope wire
 /// format.
 ///

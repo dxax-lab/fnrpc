@@ -63,7 +63,7 @@ pub trait RpcFn<Ctx>: Send + Sync {
     /// Encode the typed output into wire bytes. Also codec-owned.
     fn encode_output(output: &Self::Output) -> Result<Vec<u8>, RpcErr>;
 
-    fn exec(
+    fn call(
         ctx: &Ctx,
         input: Self::Input,
     ) -> Pin<Box<dyn Future<Output = Result<Self::Output, RpcErr>> + Send + '_>>;
@@ -77,7 +77,7 @@ pub trait RpcFn<Ctx>: Send + Sync {
 /// Raw handlers are not included in contract generation.
 pub trait RawRpcFn<Ctx>: Send + Sync {
     const KEY: &'static str;
-    fn exec<'a>(
+    fn call<'a>(
         ctx: &'a Ctx,
         input: &'a [u8],
     ) -> Pin<Box<dyn Future<Output = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'a>>;
@@ -95,7 +95,7 @@ pub trait RpcSubscribe<Ctx>: Send + Sync {
     fn decode_input(bytes: &[u8]) -> Result<Self::Input, RpcErr>;
     fn encode_item(item: &Self::Output) -> Result<Vec<u8>, RpcErr>;
 
-    fn exec(
+    fn call(
         ctx: &Ctx,
         input: Self::Input,
     ) -> Pin<Box<dyn Stream<Item = Result<Self::Output, RpcErr>> + Send + 'static>>;
@@ -146,7 +146,7 @@ impl<'a> CallResult<'a> {
 /// Object-safe dispatcher for subscribe procedures, produced by a codec plugin.
 ///
 /// Symmetric to [`HandlerFn`]: it owns the whole wire protocol for one typed
-/// subscription (decode input → `RpcSubscribe::exec` → encode each item).
+/// subscription (decode input → `RpcSubscribe::call` → encode each item).
 pub trait SubscribeFn<Ctx>: Send + Sync {
     fn call(
         &self,

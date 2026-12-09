@@ -12,7 +12,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 // Client-side token for the server's `greet` procedure. Only KEY/METHOD and
-// Input/Output matter on the client — exec is never called.
+// Input/Output matter on the client — call is never called.
 struct __fnrpc_greet_struct;
 impl RpcFn<()> for __fnrpc_greet_struct {
     type Input = String;
@@ -25,7 +25,7 @@ impl RpcFn<()> for __fnrpc_greet_struct {
     fn encode_output(value: &Self::Output) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
         <fnrpc::codec::JsonCodecPlugin as fnrpc::codec::CodecOps<Self::Input, Self::Output>>::encode_output(value)
     }
-    fn exec(
+    fn call(
         _ctx: &(),
         _input: Self::Input,
     ) -> Pin<Box<dyn Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
