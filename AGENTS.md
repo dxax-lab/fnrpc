@@ -59,7 +59,7 @@ opts into GET. `#[rpc_query]`/`#[rpc_mutate]`/`#[rpc_subscribe]` are aliases.
 
 Key differences from tRPC:
 - No central router/procedure registry — each function is independently importable and callable
-- No query/mutate distinction on server or client — just `call("method", input)`
+- No query/mutate distinction on server or client — clients call the same-named Rust function directly (`agent_add(req).await`); `#[rpc]` generates the client wrapper. The wire key/method are internal to that wrapper, never written by callers.
 - The `RpcRouter` exists only as a server-side collection for HTTP transport; on the client, you just call functions
 - `query`/`mutate` on the server side are just semantic hints (default HTTP method), not architectural boundaries
 
