@@ -20,43 +20,41 @@ fnrpc is inspired by Next.js / TanStack Server Functions, not tRPC: each procedu
 ### 1. Define RPCs
 
 ```rust
-use fnrpc::{rpc_query, rpc_mutate, rpc_subscribe, RpcErr};
+use fnrpc::{rpc, RpcErr};
 
-// Single param, no context
-#[rpc_query]
+// Single param, no context — default POST
+#[rpc]
 async fn health_check() -> String {
     "ok".into()
 }
 
-// Multi-param query with context
-#[rpc_query]
+// Multi-param with context
+#[rpc(method = "get")]
 async fn get_user(ctx: &Ctx, id: i64) -> Result<User, RpcErr> {
     // ctx.db.query(...)
     todo!()
 }
 
-// Mutation — structured input
+// Structured input
 #[derive(specta::Type, serde::Deserialize)]
 struct CreateUserInput {
     name: String,
     email: String,
 }
 
-#[rpc_mutate]
+#[rpc]
 async fn create_user(ctx: &Ctx, input: CreateUserInput) -> Result<User, RpcErr> {
     todo!()
 }
 
-// Subscription — sync fn returning a Stream
-#[rpc_subscribe]
+// Subscription — a fn returning a Stream is auto-detected as a subscribe
+#[rpc]
 fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpdate, RpcErr>> {
     todo!()
 }
 ```
 
-Both `method` and `path` are optional: `method` defaults to GET for `#[rpc_query]` / POST for `#[rpc_mutate]`, and `path` defaults to the function name. Override either with named arguments, e.g. `#[rpc_query(path = "users.get")]` or `#[rpc_mutate("post")]`.
-
-`#[query]` defaults to GET (input from `?input=<json>`); `#[mutate]` uses POST. Subscriptions are served as SSE over HTTP or as multiplexed frames over WS.
+There is no query/mutate split on the server: one `#[rpc]` is one procedure; clients decide how to use it (e.g. TanStack query vs mutation hooks). `method` defaults to POST; use `#[rpc(method = "get")]` for GET semantics (input from `?input=<json>`). Multi-parameter handlers get a generated named input struct so parameter names survive into the wire format (`{a, b}`), the TS contract, and CLI flags. Subscriptions are served as SSE over HTTP or as multiplexed frames over WS.
 
 ### 2. Build a router
 
@@ -154,7 +152,7 @@ my-api = { path = "../my-api" }
 
 ```rust
 // my-api/src/lib.rs — one definition, shared by both sides:
-#[fnrpc::rpc_query]
+#[fnrpc::rpc]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
@@ -286,7 +284,7 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 | `fnrpc` | Core: traits, router, middleware, default JSON codec (no specta, no contract generation) |
 | `fnrpc-contract` | Opt-in: TS bindings, JSON Schema, `ContractGenPlugin` |
 | `fnrpc-mcp` / `fnrpc-cli` | Opt-in: expose `#[rpc]` procedures as MCP tools / CLI subcommands |
-| `fnrpc-macros` | `#[rpc_query]`, `#[rpc_mutate]`, `#[rpc_subscribe]`, `router!`, `define_ctx!` |
+| `fnrpc-macros` | `#[rpc]` (query/mutate/subscribe auto-detected; `#[rpc_query]` etc. remain as aliases), `router!`, `define_ctx!` |
 | `fnrpc-web` | Standalone HTTP/1 + HTTP/2 server |
 | `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapters: `AxumWsIo`, `XitcaWsIo`) |
 | `fnrpc-ws` | WebSocket transport (multiplexed calls, incremental subscriptions) |

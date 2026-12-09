@@ -20,42 +20,40 @@ fnrpc 借鉴 Next.js / TanStack Server Functions 而非 tRPC：每个 procedure 
 ### 1. 定义 RPC
 
 ```rust
-use fnrpc::{rpc_query, rpc_mutate, rpc_subscribe, RpcErr};
+use fnrpc::{rpc, RpcErr};
 
-// 单参数、无上下文
-#[rpc_query]
+// 单参数、无上下文 —— 默认 POST
+#[rpc]
 async fn health_check() -> String {
     "ok".into()
 }
 
-// 多参数查询，带上下文
-#[rpc_query]
+// 多参数、带上下文
+#[rpc(method = "get")]
 async fn get_user(ctx: &Ctx, id: i64) -> Result<User, RpcErr> {
     todo!()
 }
 
-// 变更 — 结构化入参
+// 结构化入参
 #[derive(specta::Type, serde::Deserialize)]
 struct CreateUserInput {
     name: String,
     email: String,
 }
 
-#[rpc_mutate]
+#[rpc]
 async fn create_user(ctx: &Ctx, input: CreateUserInput) -> Result<User, RpcErr> {
     todo!()
 }
 
-// 订阅 — 同步函数，返回 Stream
-#[rpc_subscribe]
+// 订阅 —— 返回 Stream 的函数会自动识别为 subscribe
+#[rpc]
 fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpdate, RpcErr>> {
     todo!()
 }
 ```
 
-`method` 和 `path` 都是可选的：`method` 对 `#[rpc_query]` 默认 GET、`#[rpc_mutate]` 默认 POST；`path` 默认等于函数名。需要覆盖时用命名参数，例如 `#[rpc_query(path = "users.get")]` 或 `#[rpc_mutate("post")]`。
-
-`#[query]` 默认 GET（input 来自 `?input=<json>`），`#[mutate]` 使用 POST。订阅在 HTTP 上以 SSE 提供，在 WS 上以多路复用帧提供。
+服务端不区分 query/mutate：一个 `#[rpc]` 就是一个 procedure，客户端决定怎么用（例如 TanStack 的 query / mutation hook）。`method` 默认 POST，用 `#[rpc(method = "get")]` 指定 GET 语义（input 来自 `?input=<json>`）。多参数 handler 会生成一个具名 input struct，参数名保留到 wire 格式（`{a, b}`）、TS 契约和 CLI flag 中。订阅在 HTTP 上以 SSE 提供，在 WS 上以多路复用帧提供。
 
 ### 2. 构建路由
 
@@ -150,7 +148,7 @@ my-api = { path = "../my-api" }
 
 ```rust
 // my-api/src/lib.rs —— 一份定义，两端共用：
-#[fnrpc::rpc_query]
+#[fnrpc::rpc]
 pub async fn greet(name: String) -> String {
     format!("Hello, {name}!")
 }
@@ -280,7 +278,7 @@ JSON Schema 编解码插件生成 draft 2020-12 标准契约，大整数用 `for
 | 包名 | 说明 |
 |---------|-------------|
 | `fnrpc` | 核心：traits、路由、中间件、代码生成、默认 JSON codec |
-| `fnrpc-macros` | 过程宏：`#[rpc_query]`、`#[rpc_mutate]`、`#[rpc_subscribe]`、`router!`、`define_ctx!` |
+| `fnrpc-macros` | `#[rpc]`（自动识别 query/mutate/subscribe；`#[rpc_query]` 等仍是别名）、`router!`、`define_ctx!` |
 | `fnrpc-web` | 独立 HTTP/1 + HTTP/2 服务器 |
 | `fnrpc-axum` / `fnrpc-xitca` | 框架集成（RPC + WS 适配器：`AxumWsIo`、`XitcaWsIo`） |
 | `fnrpc-ws` | WebSocket 传输（多路复用调用、增量订阅） |
