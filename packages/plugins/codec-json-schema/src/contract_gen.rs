@@ -21,7 +21,7 @@ impl ContractGenPlugin for JsonSchemaContractGenPlugin {
 
     fn generate(&self, input: &ContractGenInput<'_>) -> String {
         let mut defs = Map::new();
-        for ndt in input.types.into_sorted_iter() {
+        for ndt in input.types.iter_sorted() {
             if let Some(ty) = &ndt.ty {
                 defs.insert(ndt.name.to_string(), convert(ty, input.types));
             }

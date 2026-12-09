@@ -13,7 +13,7 @@ fnrpc-codec-grpc = { path = "../../packages/plugins/codec-grpc" }
 tokio = { version = "1", features = ["full"] }
 prost = "0.14"
 serde = { version = "1", features = ["derive"] }
-specta = { version = "=2.0.0-rc.26", features = ["derive"] }
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 
 [build-dependencies]
 prost-build = "0.14"

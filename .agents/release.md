@@ -76,10 +76,9 @@ bug where it did not).
   `cargo search` / `cargo update --precise` resolve against the mirror.
   `cargo publish` still targets crates.io (pass `--registry crates-io` if
   needed).
-- specta is pinned to `=2.0.0-rc.26` (the same git rev tauri-specta uses) via a
-  `[patch.crates-io]` block in the workspace `Cargo.toml`. **rc.26 is NOT on
-  crates.io yet** — it is only available from the specta git repo. tauri-specta
-  uses the identical setup and is likewise blocked from publishing an rc.26
+- ~~specta is pinned to `=2.0.0-rc.26` via `[patch.crates-io]`~~ **RESOLVED
+  2026-12-10**: specta `2.0.0-rc.29` and配套 crates are on crates.io; the git
+  patch was removed. crates.io publishing is no longer blocked by specta.
   build to crates.io (its crates.io releases stop at rc.21).
 
 ## TEMPORARY: manual publish until specta rc.26 hits crates.io

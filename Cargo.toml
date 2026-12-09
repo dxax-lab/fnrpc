@@ -37,11 +37,11 @@ http = "1"
 # survive round-trips without precision loss.
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 serde = { version = "1", features = ["derive"] }
-specta = { version = "=2.0.0-rc.26", features = ["derive", "serde_json"] }
-specta-typescript = { version = "0.0.13", features = ["serde"] }
-specta-serde = { version = "0.0.13" }
-specta-util = { version = "0.0.13" }
-specta-jsonschema = { version = "0.0.4" }
+specta = { version = "=2.0.0-rc.29", features = ["derive", "serde_json1"] }
+specta-typescript = { version = "0.0.16", features = ["serde"] }
+specta-serde = { version = "0.0.16" }
+specta-util = { version = "0.0.16" }
+specta-jsonschema = { version = "0.0.7" }
 xitca-router = "0.4"
 fnrpc = { version = "0.4.6", path = "crates/fnrpc" }
 fnrpc-contract = { version = "0.4.6", path = "crates/fnrpc-contract" }
@@ -63,10 +63,3 @@ codegen-units = 1
 # commit tauri-specta uses so we stay in sync with upstream behaviour
 # (including serde variant/field renames via `specta-serde::PhasesFormat`).
 # TODO: Remove once the rc.26 Specta crates are published.
-[patch.crates-io]
-specta = { git = "https://github.com/specta-rs/specta.git", rev = "7bfd7428d675201f2beec8a0f0221599a2b3ea45" }
-specta-macros = { git = "https://github.com/specta-rs/specta.git", rev = "7bfd7428d675201f2beec8a0f0221599a2b3ea45" }
-specta-serde = { git = "https://github.com/specta-rs/specta.git", rev = "7bfd7428d675201f2beec8a0f0221599a2b3ea45" }
-specta-typescript = { git = "https://github.com/specta-rs/specta.git", rev = "7bfd7428d675201f2beec8a0f0221599a2b3ea45" }
-specta-util = { git = "https://github.com/specta-rs/specta.git", rev = "7bfd7428d675201f2beec8a0f0221599a2b3ea45" }
-specta-jsonschema = { git = "https://github.com/specta-rs/specta.git", rev = "7bfd7428d675201f2beec8a0f0221599a2b3ea45" }
