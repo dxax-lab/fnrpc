@@ -366,56 +366,38 @@ where
 
 /// Per-connection handle injected into request `Extensions`.
 ///
-/// Handlers extract it as a typed state field via `StateRef<ConnHandle>`.
-/// It identifies the connection and provides the outbound channel later used
-/// by server-initiated MCP requests/notifications. Wire frames are deferred
-/// until MCP defines them; `request`/`notify` are skeletons today.
-#[derive(Debug, Clone)]
-pub struct ConnHandle {
-    id: u64,
-    tx: mpsc::UnboundedSender<Vec<u8>>,
-}
+/// Per-connection handle is defined in `fnrpc-runtime` (transport-agnostic).
+/// Re-exported here for backwards compatibility with WS users.
+pub use fnrpc_runtime::ConnHandle;
 
-impl ConnHandle {
-    pub fn new(id: u64, tx: mpsc::UnboundedSender<Vec<u8>>) -> Self {
-        Self { id, tx }
-    }
+/// WebSocket transport protocol: serves a router on `addr` over WS.
+///
+/// Implements `fnrpc_runtime::Protocol`, so `fnrpc_runtime::Server` can be
+/// assembled with it without the runtime depending on WS.
+pub struct WsProtocol(pub String);
 
-    /// Stable id for this connection (two calls on one connection see the
-    /// same id; different connections see different ids).
-    pub fn id(&self) -> u64 {
-        self.id
-    }
-
-    /// Send raw bytes to the client. Used by the WS driver today; the typed
-    /// `request`/`notify` API will use it once server-initiated frames exist.
-    pub fn send_raw(&self, bytes: Vec<u8>) -> Result<(), String> {
-        self.tx.send(bytes).map_err(|e| e.to_string())
-    }
-
-    /// Server-initiated request awaiting a client reply.
-    /// Deferred until MCP fixes the wire frame shape.
-    pub async fn request(
-        &self,
-        _method: &str,
-        _params: serde_json::Value,
-    ) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
-        Err(fnrpc::error::RpcErr::new(
-            "UNIMPLEMENTED",
-            "server-initiated requests are not wired yet (MCP task)",
-        ))
-    }
-
-    /// Server-initiated notification (no reply expected).
-    /// Deferred until MCP fixes the wire frame shape.
-    pub fn notify(
-        &self,
-        _method: &str,
-        _params: serde_json::Value,
-    ) -> Result<(), fnrpc::error::RpcErr> {
-        Err(fnrpc::error::RpcErr::new(
-            "UNIMPLEMENTED",
-            "server-initiated notifications are not wired yet (MCP task)",
-        ))
+impl<Ctx> fnrpc_runtime::Protocol<Ctx> for WsProtocol
+where
+    Ctx: Send + Sync + Clone + 'static,
+{
+    async fn serve(
+        self,
+        router: Arc<fnrpc::router::RpcRouter<Ctx>>,
+        ctx: Ctx,
+    ) -> Result<(), String> {
+        let listener = tokio::net::TcpListener::bind(&self.0)
+            .await
+            .map_err(|e| e.to_string())?;
+        loop {
+            let (socket, _) = listener.accept().await.map_err(|e| e.to_string())?;
+            let ws = tokio_tungstenite::accept_async(socket)
+                .await
+                .map_err(|e| e.to_string())?;
+            let router = Arc::clone(&router);
+            let ctx = ctx.clone();
+            tokio::spawn(async move {
+                let _ = handle_connection(router, ctx, TungsteniteIo(ws)).await;
+            });
+        }
     }
 }

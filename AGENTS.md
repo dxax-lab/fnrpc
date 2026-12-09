@@ -27,7 +27,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
   - `cargo test -p fnrpc-axum` — 3 integration tests
   - `cargo test -p fnrpc-mcp` — MCP stdio + HTTP e2e + server-initiated requests (sampling primitive)
   - `cargo test -p fnrpc-cli` — CLI subcommand generation + e2e
-  - `cargo test -p fnrpc-runtime` — e2e WS via runtime Server
+  - `cargo test -p fnrpc-runtime` — e2e WS via Protocol abstraction (WsProtocol impl)
   - `cargo test -p fnrpc-ws` — 13 integration tests (unary/stream + client + bidi)
   - `cargo test -p fnrpc-codec-envelope` / `fnrpc-codec-json-schema` / `fnrpc-codec-grpc` — plugin tests
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`

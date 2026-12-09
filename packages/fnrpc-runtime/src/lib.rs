@@ -1,18 +1,53 @@
-//! fnrpc runtime — server wiring and per-connection handles.
+//! Transport-agnostic server assembly for fnrpc.
 //!
-//! This crate lives **outside** `fnrpc` core: the core stays ignorant of
-//! transport and server wiring, just as Effect RPC consumes `Layer` from the
-//! base `effect` crate but does not own DI. Dependency direction is one-way:
-//! transports → fnrpc-runtime → core.
-//!
-//! Dependency assembly is not a separate concept here: core's compile-time
-//! typed state extraction (`#[derive(fnrpc::State)]` + `#[borrow]` on context
-//! fields, extracted by handlers as `StateRef<T>` / `StateOwn<T>`) already
-//! covers it. There is no runtime `Any` map, no `Layer` (that name is taken by
-//! middleware in fnrpc), and no second DI abstraction.
+//! Like Effect's `RpcServer`, this crate is a pure dispatch engine: it holds
+//! a router and context, and delegates transport concerns to a [`Protocol`]
+//! implementation supplied by the caller. It depends on NO concrete runtime
+//! (WS/HTTP/stdio) — those live in their own crates and implement `Protocol`.
+
+use std::sync::Arc;
+
+use fnrpc::router::{RpcRouter, RpcRouterBuilder};
 
 pub mod connection;
-pub mod server;
-
 pub use connection::ConnHandle;
-pub use server::{Server, router};
+
+/// Start a router builder with the default JSON codec.
+pub fn router<Ctx: Send + Sync + 'static>() -> RpcRouterBuilder<Ctx, fnrpc::codec::JsonCodecPlugin> {
+    RpcRouterBuilder::<Ctx>::new()
+}
+
+/// A transport protocol: given a router and app context, serve until done.
+///
+/// Implemented by transport crates (e.g. `fnrpc-ws`). Generic over `Ctx` so
+/// dispatch stays statically dispatched — no trait objects, no boxed futures
+/// on the hot path.
+pub trait Protocol<Ctx: Send + Sync + 'static>: Sized {
+    fn serve(
+        self,
+        router: Arc<RpcRouter<Ctx>>,
+        ctx: Ctx,
+    ) -> impl std::future::Future<Output = Result<(), String>> + Send;
+}
+
+/// Owns a router, application context, and a transport protocol.
+pub struct Server<Ctx: Send + Sync + 'static, P> {
+    router: Arc<RpcRouter<Ctx>>,
+    ctx: Ctx,
+    protocol: P,
+}
+
+impl<Ctx: Send + Sync + Clone + 'static, P: Protocol<Ctx>> Server<Ctx, P> {
+    pub fn new(router: RpcRouter<Ctx>, ctx: Ctx, protocol: P) -> Self {
+        Self {
+            router: Arc::new(router),
+            ctx,
+            protocol,
+        }
+    }
+
+    /// Hand router + context to the protocol; all transport logic lives there.
+    pub async fn run(self) -> Result<(), String> {
+        self.protocol.serve(self.router, self.ctx).await
+    }
+}

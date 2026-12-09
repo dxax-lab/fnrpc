@@ -161,10 +161,11 @@ let app = Router::new()
   `tool` is a bool marker; `inputSchema` generated from the strong Input type
   via `specta-jsonschema`, inside the opt-in `fnrpc-mcp` crate (zero cost when unused).
   Protocol version 2025-11-25.
-- `fnrpc-runtime`: server wiring outside core (no separate assembly abstraction —
-  core `BorrowState` + `#[derive(State)]` already covers typed state extraction)
-  and `Server::serve_ws` wiring outside core; `ConnHandle` carries per-connection
-  identity and a deferred typed API for MCP's server→client calls.
+- `fnrpc-runtime`: transport-agnostic server assembly outside core — a `Protocol<Ctx>`
+  trait (statically dispatched, no boxed futures) and `Server<Ctx, P>`. Concrete
+  transports implement `Protocol` (e.g. `fnrpc_ws::WsProtocol`); the runtime
+  depends on no specific transport. `ConnHandle` carries per-connection identity
+  and a deferred typed API for MCP's server→client calls.
 - Typed errors: `#[derive(RpcError)]` on an error enum; `Result<T, E>` in a
   handler keeps E's code/data through the RpcErr envelope, and contract-gen
   emits `error: E`. Optional `middlewares::error_status::error_status_layer`

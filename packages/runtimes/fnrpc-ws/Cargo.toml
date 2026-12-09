@@ -13,6 +13,7 @@ tls = ["tokio-tungstenite/rustls-tls-native-roots", "dep:rustls", "dep:rustls-pk
 
 [dependencies]
 fnrpc = { workspace = true, default-features = false }
+fnrpc-runtime = { workspace = true, default-features = false }
 tokio-tungstenite = "0.28"
 rustls = { version = "0.23", optional = true }
 rustls-pki-types = { version = "1", optional = true }

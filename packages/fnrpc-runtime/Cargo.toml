@@ -11,12 +11,11 @@ fnrpc-server = ["fnrpc/fnrpc-server"]
 
 [dependencies]
 fnrpc = { workspace = true, default-features = false }
-tokio = { version = "1", features = ["rt", "net", "macros"] }
+tokio = { version = "1", features = ["sync"] }
 serde_json.workspace = true
-specta = { workspace = true }
-futures = "0.3"
-tokio-tungstenite = "0.28"
-fnrpc-ws = { workspace = true, features = [] }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
+specta = { workspace = true }
+fnrpc-ws = { workspace = true }
+tokio = { version = "1", features = ["full"] }

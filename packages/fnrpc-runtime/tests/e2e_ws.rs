@@ -4,6 +4,7 @@ fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 use fnrpc::error::RpcStatusCode;
 use fnrpc::state::StateRef;
 use fnrpc_runtime::{ConnHandle, Server, router};
+use fnrpc_ws::WsProtocol;
 use tokio::net::TcpListener;
 
 #[derive(Debug, Clone)]
@@ -48,19 +49,20 @@ async fn server_serves_ws_with_typed_error() {
         AppState {
             label: "app".into(),
         },
+        WsProtocol(addr.to_string()),
     );
-    tokio::spawn(server.serve_ws(addr.to_string()));
+    tokio::spawn(server.run());
 
     // Wait for bind by retrying connect.
     // Give the server a moment to bind by polling with a real WS handshake.
     let mut connected = false;
     for _ in 0..50 {
-        if let Ok(stream) = tokio::net::TcpStream::connect(addr).await {
-            if let Ok((ws, _)) = tokio_tungstenite::client_async("ws://localhost", stream).await {
-                connected = true;
-                drop(ws);
-                break;
-            }
+        if fnrpc_ws::client::WsClient::connect(format!("ws://{addr}"))
+            .await
+            .is_ok()
+        {
+            connected = true;
+            break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }

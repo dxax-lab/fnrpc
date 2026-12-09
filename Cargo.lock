@@ -1887,12 +1887,10 @@ version = "0.4.6"
 dependencies = [
  "fnrpc",
  "fnrpc-ws",
- "futures",
  "serde",
  "serde_json",
  "specta",
  "tokio",
- "tokio-tungstenite 0.28.0",
 ]
 
 [[package]]
@@ -1932,6 +1930,7 @@ version = "0.4.6"
 dependencies = [
  "base64 0.22.1",
  "fnrpc",
+ "fnrpc-runtime",
  "futures",
  "rustls",
  "rustls-pki-types",
