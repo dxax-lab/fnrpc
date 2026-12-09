@@ -58,8 +58,8 @@ fn replay(key: String, cursor: usize) -> impl futures::Stream<Item = String> {
 async fn main() {
     let router = Arc::new(
         fnrpc::router::RpcRouterBuilder::<()>::new()
-            .subscribe(__fnrpc_token_events)
-            .subscribe(__fnrpc_token_replay)
+            .subscribe(__fnrpc_events_struct)
+            .subscribe(__fnrpc_replay_struct)
             .build(),
     );
     let listener = TcpListener::bind("127.0.0.1:9004").await.unwrap();

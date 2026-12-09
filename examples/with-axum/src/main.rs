@@ -31,8 +31,8 @@ async fn echo(input: String) -> String {
 #[tokio::main]
 async fn main() {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_greet)
-        .route_fn(__fnrpc_token_echo)
+        .route_fn(__fnrpc_greet_struct)
+        .route_fn(__fnrpc_echo_struct)
         .build();
 
     let state = Arc::new(FnrpcState::new(router, |_| ()));

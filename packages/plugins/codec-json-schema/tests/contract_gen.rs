@@ -20,7 +20,7 @@ async fn get_account(input: Account) -> Account {
 fn generates_json_schema_contract() {
     let router = std::sync::Arc::new(
         fnrpc::router::RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_get_account)
+            .route_fn(__fnrpc_get_account_struct)
             .build(),
     );
     let types = fnrpc_contract::reflect::collect_types();

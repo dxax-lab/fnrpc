@@ -99,7 +99,7 @@ fn tick(interval_ms: u64) -> impl futures::Stream<Item = u64> {
 async fn test_subscribe_sse() {
     use xitca_http::body::BodyExt;
 
-    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_tick).build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_tick_struct).build();
     let app = App::new(router, |_| ());
     // Use 1ms interval so the stream yields quickly, read first event
     let res = app.call(get_req("/tick?input=1")).await;
@@ -123,7 +123,7 @@ async fn test_subscribe_sse() {
 
 #[tokio::test]
 async fn test_subscribe_not_found() {
-    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_token_tick).build();
+    let router = RpcRouterBuilder::<()>::new().subscribe(__fnrpc_tick_struct).build();
     let app = App::new(router, |_| ());
     let res = app.call(get_req("/nonexistent")).await;
     assert_eq!(res.status(), xitca_http::http::StatusCode::INTERNAL_SERVER_ERROR);

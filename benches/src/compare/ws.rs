@@ -134,7 +134,7 @@ async fn drive_raw(ws: &mut ClientWs, n: usize, name: &str) {
 pub async fn bench_fnrpc_ws(n: usize) {
     let router = Arc::new(
         fnrpc::router::RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_ws_echo)
+            .route_fn(__fnrpc_ws_echo_struct)
             .build(),
     );
     let addr = free_addr();
@@ -166,7 +166,7 @@ pub async fn bench_fnrpc_xitca(n: usize) {
         let (tx, rx) = mpsc::unbounded_channel();
         let router: Arc<fnrpc::router::RpcRouter<()>> = Arc::new(
             fnrpc::router::RpcRouterBuilder::<()>::new()
-                .route_fn(__fnrpc_token_ws_echo)
+                .route_fn(__fnrpc_ws_echo_struct)
                 .build(),
         );
         ws.on_msg(move |_, msg| {
@@ -245,7 +245,7 @@ pub async fn bench_fnrpc_axum(n: usize) {
     async fn handler(ws: WebSocketUpgrade) -> Response {
         let router: Arc<fnrpc::router::RpcRouter<()>> = Arc::new(
             fnrpc::router::RpcRouterBuilder::<()>::new()
-                .route_fn(__fnrpc_token_ws_echo)
+                .route_fn(__fnrpc_ws_echo_struct)
                 .build(),
         );
         ws.on_upgrade(move |socket| async move {

@@ -30,7 +30,7 @@ async fn echo(_s: &AppState, input: EchoInput) -> Result<String, EchoErr> {
 async fn http_handshake_and_tools_call() {
     let router = std::sync::Arc::new(
         fnrpc::router::RpcRouterBuilder::<AppState>::new()
-            .route_fn(__fnrpc_token_echo)
+            .route_fn(__fnrpc_echo_struct)
             .build(),
     );
     let app = fnrpc_mcp::Server::from_router(AppState, router).into_router();

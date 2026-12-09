@@ -112,7 +112,7 @@ impl CodecPlugin<()> for UpperCodec {
 #[tokio::test]
 async fn custom_codec_controls_serialization() {
     let default_router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_echo)
+        .route_fn(__fnrpc_echo_struct)
         .build();
     let response = default_router
         .dispatch(&(), "echo", br#""hello""#, false)
@@ -123,7 +123,7 @@ async fn custom_codec_controls_serialization() {
 
     let custom_router = RpcRouterBuilder::<()>::new()
         .codec(UpperCodec)
-        .route_fn(__fnrpc_token_echo)
+        .route_fn(__fnrpc_echo_struct)
         .build();
     let response = custom_router
         .dispatch(&(), "echo", b"hello", false)
@@ -183,7 +183,7 @@ impl RpcPlugin<()> for MiddlewarePlugin {
 async fn plugin_contributed_middleware_applies() {
     let router = RpcRouterBuilder::<()>::new()
         .plugin(MiddlewarePlugin)
-        .route_fn(__fnrpc_token_echo)
+        .route_fn(__fnrpc_echo_struct)
         .build();
     let response = router
         .dispatch(&(), "echo", br#""plugin""#, false)
@@ -197,8 +197,8 @@ async fn plugin_contributed_middleware_applies() {
 #[tokio::test]
 async fn unified_dispatch_covers_unary_and_stream() {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_echo)
-        .subscribe(__fnrpc_token_echo_stream)
+        .route_fn(__fnrpc_echo_struct)
+        .subscribe(__fnrpc_echo_stream_struct)
         .build();
 
     // Unary path: CallResult::Once, identical bytes to dispatch().
@@ -225,7 +225,7 @@ async fn unified_dispatch_covers_unary_and_stream() {
 async fn custom_codec_controls_subscription_serialization() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(UpperCodec)
-        .subscribe(__fnrpc_token_echo_stream)
+        .subscribe(__fnrpc_echo_stream_struct)
         .build();
     let mut ext = http::Extensions::new();
     let result = router

@@ -53,7 +53,7 @@ async fn plain_echo(input: Plain) -> Plain {
 fn plain_struct_is_the_control_case() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_plain_echo)
+        .route_fn(__fnrpc_plain_echo_struct)
         .build();
     let out = dispatch(
         &router,
@@ -86,7 +86,7 @@ async fn camel_echo(input: Camel) -> Camel {
 fn rename_all_camelcase_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_camel_echo)
+        .route_fn(__fnrpc_camel_echo_struct)
         .build();
     let out = dispatch(
         &router,
@@ -127,7 +127,7 @@ async fn flat_echo(input: Flat) -> Flat {
 fn flatten_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_flat_echo)
+        .route_fn(__fnrpc_flat_echo_struct)
         .build();
     let out = dispatch(
         &router,
@@ -162,7 +162,7 @@ async fn wrapper_echo(input: Wrapper<u64>) -> Wrapper<u64> {
 fn generic_wrapper_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_wrapper_echo)
+        .route_fn(__fnrpc_wrapper_echo_struct)
         .build();
     let out = dispatch(
         &router,
@@ -200,7 +200,7 @@ async fn payload_echo(input: Payload) -> Payload {
 fn enum_newtype_variant_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_payload_echo)
+        .route_fn(__fnrpc_payload_echo_struct)
         .build();
     let out = dispatch(
         &router,
@@ -222,7 +222,7 @@ fn enum_newtype_variant_bigint() {
 fn enum_named_variant_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_payload_echo)
+        .route_fn(__fnrpc_payload_echo_struct)
         .build();
     let out = dispatch(
         &router,
@@ -259,7 +259,7 @@ async fn newtype_echo(input: HasId) -> HasId {
 fn newtype_struct_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_newtype_echo)
+        .route_fn(__fnrpc_newtype_echo_struct)
         .build();
     let out = dispatch(&router, "newtype_echo", br#"{"id":"18446744073709551615"}"#);
     let env = envelope(&out);
@@ -292,7 +292,7 @@ async fn no_bigint_echo(input: NoBigInt) -> NoBigInt {
 fn envelope_is_always_emitted_even_without_bigint() {
     let router = RpcRouterBuilder::<()>::new()
         .codec(EnvelopeCodecPlugin)
-        .route_fn(__fnrpc_token_no_bigint_echo)
+        .route_fn(__fnrpc_no_bigint_echo_struct)
         .build();
     let out = dispatch(&router, "no_bigint_echo", br#"{"name":"x","count":1}"#);
     let env = envelope(&out);

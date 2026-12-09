@@ -330,7 +330,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     };
 
     // Hidden token name (see func.rs for rationale).
-    let token_ident = syn::Ident::new(&format!("__fnrpc_token_{}", fn_name), fn_name.span());
+    let token_ident = syn::Ident::new(&format!("__fnrpc_{}_struct", fn_name), fn_name.span());
     let struct_name = &token_ident;
     // let _path_val = path_str.clone();
     let reg_ident = syn::Ident::new(

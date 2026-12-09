@@ -43,8 +43,8 @@ async fn rpc_only(_state: &AppState, _input: EchoInput) -> Result<String, EchoEr
 fn engine() -> McpServer<AppState> {
     let router = std::sync::Arc::new(
         fnrpc::router::RpcRouterBuilder::<AppState>::new()
-            .route_fn(__fnrpc_token_echo)
-            .route_fn(__fnrpc_token_rpc_only)
+            .route_fn(__fnrpc_echo_struct)
+            .route_fn(__fnrpc_rpc_only_struct)
             .build(),
     );
     fnrpc_mcp::Server::from_router(AppState { prefix: ">".into() }, router).into_engine()

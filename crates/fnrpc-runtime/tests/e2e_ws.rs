@@ -41,7 +41,7 @@ async fn server_serves_ws_with_typed_error() {
     let addr = listener.local_addr().unwrap();
     drop(listener);
 
-    let rt = router::<AppState>().route_fn(__fnrpc_token_find).build();
+    let rt = router::<AppState>().route_fn(__fnrpc_find_struct).build();
     let server = Server::new(
         rt,
         AppState {

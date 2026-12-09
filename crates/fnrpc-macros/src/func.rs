@@ -366,7 +366,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     // Hidden token name: a unit struct named `greet` would collide with
     // the generated `fn greet` wrapper (value namespace). Keep it private
     // and internal; the router/inventory use this name.
-    let token_ident = syn::Ident::new(&format!("__fnrpc_token_{}", fn_name), fn_name.span());
+    let token_ident = syn::Ident::new(&format!("__fnrpc_{}_struct", fn_name), fn_name.span());
     let struct_name = &token_ident;
     let path_val = path_str.clone();
     // Unique identifiers for the compile-time inventory submission.

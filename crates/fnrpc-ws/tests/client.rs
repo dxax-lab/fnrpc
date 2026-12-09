@@ -17,7 +17,7 @@ async fn echo(input: String) -> String {
 fn router() -> Arc<fnrpc::router::RpcRouter<()>> {
     Arc::new(
         RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_echo)
+            .route_fn(__fnrpc_echo_struct)
             .build(),
     )
 }

@@ -9,7 +9,7 @@ async fn echo(_input: Input) -> String { "ok".into() }
 
 #[test]
 fn reflection_registered() {
-    let _ = __fnrpc_token_echo;
+    let _ = __fnrpc_echo_struct;
     assert!(fnrpc_contract::reflect::find("echo").is_some());
 }
 
@@ -17,7 +17,7 @@ fn reflection_registered() {
 fn generate_ts_bindings() {
     let router = std::sync::Arc::new(
         fnrpc::router::RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_echo)
+            .route_fn(__fnrpc_echo_struct)
             .build(),
     );
     let ts = fnrpc_contract::generate_ts_client(&router);

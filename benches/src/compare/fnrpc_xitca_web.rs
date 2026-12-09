@@ -58,7 +58,7 @@ fn build_svc(router: fnrpc::router::RpcRouter<()>) -> impl Service<WebRequest<Re
 // ── Benchmarks ────────────────────────────────────────
 
 pub async fn bench_macro(n: usize) {
-    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_token_echo_macro).build();
+    let router = RpcRouterBuilder::<()>::new().route_fn(__fnrpc_echo_macro_struct).build();
     let svc = build_svc(router);
     let uri_echo_get: Uri = r#"/echo?input=%22hello%22"#.parse().unwrap();
     let reqs = prebuild_get(&uri_echo_get, n);

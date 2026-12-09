@@ -91,14 +91,14 @@ pub fn watch_status(ctx: &Ctx, key: String) -> impl futures::Stream<Item = Strin
 
 pub fn build_fn_rpc_router() -> fnrpc::router::RpcRouter<Ctx> {
     fnrpc::router::RpcRouterBuilder::<Ctx>::new()
-        .route_fn(__fnrpc_token_greet)
-        .route_fn(__fnrpc_token_add)
-        .route_fn(__fnrpc_token_get_user)
-        .route_fn(__fnrpc_token_divide)
-        .route_fn(__fnrpc_token_create_user)
-        .subscribe(__fnrpc_token_tick)
-        .subscribe(__fnrpc_token_echo_stream)
-        .subscribe(__fnrpc_token_post_echo_stream)
-        .subscribe(__fnrpc_token_watch_status)
+        .route_fn(__fnrpc_greet_struct)
+        .route_fn(__fnrpc_add_struct)
+        .route_fn(__fnrpc_get_user_struct)
+        .route_fn(__fnrpc_divide_struct)
+        .route_fn(__fnrpc_create_user_struct)
+        .subscribe(__fnrpc_tick_struct)
+        .subscribe(__fnrpc_echo_stream_struct)
+        .subscribe(__fnrpc_post_echo_stream_struct)
+        .subscribe(__fnrpc_watch_status_struct)
         .build()
 }

@@ -15,7 +15,7 @@ async fn get_account(input: Account) -> Account { input }
 fn contract_plugin_generates_output() {
     let router = std::sync::Arc::new(
         fnrpc::router::RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_get_account)
+            .route_fn(__fnrpc_get_account_struct)
             .build(),
     );
     let types = fnrpc_contract::reflect::collect_types();

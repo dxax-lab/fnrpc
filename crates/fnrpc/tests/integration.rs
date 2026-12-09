@@ -182,7 +182,7 @@ async fn test_ctx_rpc() {
 async fn test_macro_rpc() {
     let input = serde_json::json!({ "name": "world" });
 
-    let result = __fnrpc_token_macro_greet.call(&(), input).await.unwrap();
+    let result = __fnrpc_macro_greet_struct.call(&(), input).await.unwrap();
     let output: GreetOutput = serde_json::from_value(payload_of(result)).unwrap();
     assert_eq!(output.message, "macro hello world");
 }
@@ -191,7 +191,7 @@ async fn test_macro_rpc() {
 
 #[tokio::test]
 async fn test_macro_health_no_ctx() {
-    let result = __fnrpc_token_macro_health
+    let result = __fnrpc_macro_health_struct
         .call(&(), serde_json::json!(null))
         .await
         .unwrap();
@@ -200,7 +200,7 @@ async fn test_macro_health_no_ctx() {
 
 #[tokio::test]
 async fn test_macro_health_with_ctx() {
-    let result = __fnrpc_token_macro_health_ctx
+    let result = __fnrpc_macro_health_ctx_struct
         .call(&(), serde_json::json!(null))
         .await
         .unwrap();
@@ -214,7 +214,7 @@ async fn test_macro_ctx_rpc() {
     };
     let input = serde_json::json!({ "name": "world" });
 
-    let result = __fnrpc_token_macro_ctx_greet
+    let result = __fnrpc_macro_ctx_greet_struct
         .call(&ctx, input)
         .await
         .unwrap();
@@ -242,7 +242,7 @@ fn sub_count_ctx(
 #[tokio::test]
 async fn test_subscribe() {
     use fnrpc::direct::RpcSubscribeDirect;
-    let stream = __fnrpc_token_sub_count.call(&(), serde_json::json!(3));
+    let stream = __fnrpc_sub_count_struct.call(&(), serde_json::json!(3));
     let items: Vec<i32> = stream
         .map(|v| {
             let env = v.unwrap();
@@ -260,7 +260,7 @@ async fn test_subscribe_ctx() {
     let ctx = AppCtx {
         prefix: "n".to_string(),
     };
-    let stream = __fnrpc_token_sub_count_ctx.call(&ctx, serde_json::json!(2));
+    let stream = __fnrpc_sub_count_ctx_struct.call(&ctx, serde_json::json!(2));
     let items: Vec<String> = stream
         .map(|v| {
             let env = v.unwrap();
@@ -292,7 +292,7 @@ fn multi_param_ctx(ctx: &AppCtx, a: i32, b: i32) -> String {
 #[tokio::test]
 async fn test_multi_param() {
     let input = serde_json::json!([1, 2, "hello"]);
-    let result = __fnrpc_token_multi_param.call(&(), input).await.unwrap();
+    let result = __fnrpc_multi_param_struct.call(&(), input).await.unwrap();
     assert_eq!(payload_of(result), serde_json::json!("12hello"));
 }
 
@@ -302,7 +302,7 @@ async fn test_multi_param_ctx() {
         prefix: "x".to_string(),
     };
     let input = serde_json::json!([3, 4]);
-    let result = __fnrpc_token_multi_param_ctx
+    let result = __fnrpc_multi_param_ctx_struct
         .call(&ctx, input)
         .await
         .unwrap();
@@ -326,7 +326,7 @@ async fn test_middleware_before_hook_short_circuit() {
                 Err(RpcErr::new("BLOCKED", "blocked by middleware"))
             }),
         )
-        .route_fn(__fnrpc_token_macro_health)
+        .route_fn(__fnrpc_macro_health_struct)
         .build();
 
     let result = router.dispatch(&(), "macro_health", b"null", false).await;
@@ -343,7 +343,7 @@ async fn test_middleware_modify_input() {
             // Return input unchanged
             Ok(input)
         }))
-        .route_fn(__fnrpc_token_macro_health)
+        .route_fn(__fnrpc_macro_health_struct)
         .build();
 
     let result = router.dispatch(&(), "macro_health", b"null", false).await;
@@ -361,7 +361,7 @@ async fn test_middleware_after_hook() {
         .layer(HookLayer::new().after(move |_ctx, _path, _result| {
             ac.fetch_add(1, Ordering::SeqCst);
         }))
-        .route_fn(__fnrpc_token_macro_health)
+        .route_fn(__fnrpc_macro_health_struct)
         .build();
 
     let result = router.dispatch(&(), "macro_health", b"null", false).await;
@@ -394,7 +394,7 @@ async fn test_middleware_chain_order() {
                 Ok(_input)
             }),
         )
-        .route_fn(__fnrpc_token_macro_health)
+        .route_fn(__fnrpc_macro_health_struct)
         .build();
 
     let _ = router
@@ -436,7 +436,7 @@ async fn test_echo_get(input: String) -> String {
 #[tokio::test]
 async fn test_echo_get_dispatch() {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_test_echo_get)
+        .route_fn(__fnrpc_test_echo_get_struct)
         .build();
     // GET dispatch: bytes are query string, handler parses `input` param
     let out = router
@@ -457,7 +457,7 @@ async fn test_echo_post(input: String) -> String {
 #[tokio::test]
 async fn test_echo_post_dispatch() {
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_test_echo_post)
+        .route_fn(__fnrpc_test_echo_post_struct)
         .build();
     let out = router
         .dispatch(&(), "test_echo_post", br#""world""#, false)
@@ -483,7 +483,7 @@ async fn test_echo_with_middleware() {
                 Ok(_input)
             }),
         )
-        .route_fn(__fnrpc_token_test_echo_get)
+        .route_fn(__fnrpc_test_echo_get_struct)
         .build();
 
     let out = router
@@ -513,7 +513,7 @@ async fn test_layer_fn_middleware() {
                 inner.call(ctx, path, input, is_get, extensions).await
             })
         })
-        .route_fn(__fnrpc_token_test_echo_get)
+        .route_fn(__fnrpc_test_echo_get_struct)
         .build();
 
     let out = router
@@ -532,7 +532,7 @@ async fn test_tracing_layer() {
     use fnrpc::middlewares::tracing::TracingLayer;
 
     let router = RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_test_echo_get)
+        .route_fn(__fnrpc_test_echo_get_struct)
         .layer(TracingLayer)
         .build();
 
@@ -706,7 +706,7 @@ fn typed_err_proc(input: bool) -> Result<String, TypedError> {
 #[tokio::test]
 async fn typed_error_uses_trait_code_and_data() {
     use fnrpc::handler::RpcFn;
-    let err = <__fnrpc_token_typed_err_proc as RpcFn<()>>::exec(
+    let err = <__fnrpc_typed_err_proc_struct as RpcFn<()>>::exec(
         &(),
         serde_json::from_str("false").unwrap(),
     )
@@ -720,7 +720,7 @@ async fn typed_error_uses_trait_code_and_data() {
 #[tokio::test]
 async fn typed_error_ok_path_still_works() {
     use fnrpc::handler::RpcFn;
-    let out = <__fnrpc_token_typed_err_proc as RpcFn<()>>::exec(
+    let out = <__fnrpc_typed_err_proc_struct as RpcFn<()>>::exec(
         &(),
         serde_json::from_str("true").unwrap(),
     )
@@ -798,8 +798,8 @@ fn unified_stream(input: u32) -> impl futures::Stream<Item = u32> {
 #[test]
 fn unified_rpc_macro_detects_stream_from_return_type() {
     let router = fnrpc::router::RpcRouterBuilder::<()>::new()
-        .route_fn(__fnrpc_token_unified_unary)
-        .subscribe(__fnrpc_token_unified_stream)
+        .route_fn(__fnrpc_unified_unary_struct)
+        .subscribe(__fnrpc_unified_stream_struct)
         .build();
     let kinds: Vec<_> = router
         .procedures()
@@ -820,7 +820,7 @@ async fn async_stream_test(input: u32) -> impl futures::Stream<Item = u32> {
 async fn async_fn_returning_stream_is_registered_as_subscribe() {
     use futures::StreamExt;
     let router = fnrpc::router::RpcRouterBuilder::<()>::new()
-        .subscribe(__fnrpc_token_async_stream_test)
+        .subscribe(__fnrpc_async_stream_test_struct)
         .build();
     let meta = router
         .procedures()

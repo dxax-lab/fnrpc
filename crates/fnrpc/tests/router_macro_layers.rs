@@ -7,14 +7,14 @@ async fn ping() -> &'static str { "pong" }
 
 #[test]
 fn router_macro_accepts_layers() {
-    let _ = __fnrpc_token_ping;
+    let _ = __fnrpc_ping_struct;
     let router = fnrpc::router!((), layer: [fnrpc::middlewares::hook::HookLayer::new()]);
     assert!(router.procedures().iter().any(|p| p.key == "ping"));
 }
 
 #[test]
 fn router_macro_accepts_multiple_layers_in_order() {
-    let _ = __fnrpc_token_ping;
+    let _ = __fnrpc_ping_struct;
     let router = fnrpc::router!(
         (),
         layer: [
@@ -28,7 +28,7 @@ fn router_macro_accepts_multiple_layers_in_order() {
 #[cfg(feature = "tracing")]
 #[test]
 fn router_macro_accepts_tracing_layer() {
-    let _ = __fnrpc_token_ping;
+    let _ = __fnrpc_ping_struct;
     let router = fnrpc::router!((), layer: [fnrpc::middlewares::tracing::TracingLayer]);
     assert_eq!(router.procedures().len(), 1);
 }

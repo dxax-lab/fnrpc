@@ -27,7 +27,7 @@ async fn echo(input: Input) -> Output {
 async fn bigint_roundtrips_over_plain_json() {
     let router = fnrpc::router::RpcRouterBuilder::<()>::new()
         .codec(fnrpc_codec_json_schema::JsonSchemaCodecPlugin)
-        .route_fn(__fnrpc_token_echo)
+        .route_fn(__fnrpc_echo_struct)
         .build();
 
     // Wire format is plain JSON: u64 is a string, no { json, meta } envelope.

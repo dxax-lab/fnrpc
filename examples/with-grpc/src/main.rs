@@ -26,7 +26,7 @@ fn main() {
     // gRPC needs prost::Message on Input/Output, so register explicitly.
     let mut builder = fnrpc::router::RpcRouterBuilder::<()>::new()
         .codec(fnrpc_codec_grpc::GrpcCodecPlugin);
-    fnrpc_codec_grpc::GrpcRouterExt::route_grpc(&mut builder, __fnrpc_token_say_hello);
+    fnrpc_codec_grpc::GrpcRouterExt::route_grpc(&mut builder, __fnrpc_say_hello_struct);
     let router = builder.build();
 
     // Frame a request the way a gRPC client would.

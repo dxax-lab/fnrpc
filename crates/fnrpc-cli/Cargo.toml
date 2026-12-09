@@ -1,0 +1,33 @@
+[package]
+name = "fnrpc-cli"
+version = "0.4.6"
+edition = "2024"
+description = "Expose fnrpc procedures as CLI subcommands"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+fnrpc = { workspace = true, default-features = false }
+fnrpc-contract.workspace = true
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+specta.workspace = true
+inventory = "0.3"
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[[bin]]
+name = "cli_demo"
+path = "examples/cli_demo.rs"
+
+[features]
+default = ["fnrpc-contract", "fnrpc-server"]
+fnrpc-contract = []
+fnrpc-server = []
+
+[dev-dependencies]
+fnrpc-contract.workspace = true
+fnrpc-client = { path = "../fnrpc-client" }
+tokio = { version = "1", features = ["rt", "macros"] }
+serde = { version = "1", features = ["derive"] }
+specta.workspace = true
+inventory = "0.3"

@@ -37,9 +37,9 @@ fn slow_stream(input: String) -> impl futures::Stream<Item = String> {
 async fn spawn_server() -> String {
     let router = Arc::new(
         RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_echo)
-            .subscribe(__fnrpc_token_echo_stream)
-            .subscribe(__fnrpc_token_slow_stream)
+            .route_fn(__fnrpc_echo_struct)
+            .subscribe(__fnrpc_echo_stream_struct)
+            .subscribe(__fnrpc_slow_stream_struct)
             .build(),
     );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -335,7 +335,7 @@ async fn typed_error_uses_ws_err_frame() {
     let url = format!("ws://{}", listener.local_addr().unwrap());
     let router = Arc::new(
         RpcRouterBuilder::<()>::new()
-            .route_fn(__fnrpc_token_typed_error_ws)
+            .route_fn(__fnrpc_typed_error_ws_struct)
             .build(),
     );
     tokio::spawn(async move {
