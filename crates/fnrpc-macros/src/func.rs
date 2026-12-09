@@ -277,6 +277,13 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let inputs = &input_fn.sig.inputs;
     let output = &input_fn.sig.output;
 
+    // Client-side wrapper excludes ctx/extractor params: they are server-only.
+    // The wire input is built from `input_params` alone.
+    let client_inputs: syn::punctuated::Punctuated<syn::FnArg, syn::Token![,]> = input_params
+        .iter()
+        .map(|p| (*p).clone())
+        .collect();
+
     // --- Build the call expression to the renamed impl function ---
     // Rebuild the call: pass original params in order. Extractor params are
     // bound first; input params are read from the tuple `input`.
@@ -382,14 +389,14 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let client_entry: syn::Expr = if is_result_return {
         let err_ty = _err_ty_opt.clone().unwrap_or_else(|| syn::parse_quote! { fnrpc::error::RpcErr });
         if method_upper == "GET" {
-            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_query::<#struct_name, #err_ty> }
+            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_query::<_, #err_ty>(#path_val, input) }
         } else {
-            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_body::<#struct_name, #err_ty> }
+            syn::parse_quote! { fnrpc_client::__fnrpc_client_call_result_body::<_, #err_ty>(#path_val, input) }
         }
     } else if method_upper == "GET" {
-        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_query::<#struct_name, _> }
+        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_query(#path_val, input) }
     } else {
-        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_body::<#struct_name, _> }
+        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_body(#path_val, input) }
     };
     // Registration code is generated in both branches. The register fn
     // downcasts to the handler's concrete Ctx type (known from the signature
@@ -406,6 +413,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     };
 
     let registration = quote! {
+        #[cfg(feature = "fnrpc-server")]
         fn #reg_fn_ident(builder: &mut dyn ::std::any::Any) {
             let builder = builder
                 .downcast_mut::<fnrpc::router::RpcRouterBuilder<#ctx_ty, crate::__FnrpcCodec>>()
@@ -413,6 +421,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
             #reg_call
         }
 
+        #[cfg(feature = "fnrpc-server")]
         #[allow(non_upper_case_globals)]
         const #reg_ident: fnrpc::registry::RpcRegistration =
             fnrpc::registry::RpcRegistration::new(
@@ -427,6 +436,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 #is_tool_lit,
             );
 
+        #[cfg(feature = "fnrpc-server")]
         fnrpc::inventory_submit! { #reg_ident }
     };
 
@@ -445,21 +455,33 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     } else {
         server_call
     };
-    let client_bind = if all_names.len() == 1 {
-        let n = all_names[0];
+    let input_names: Vec<_> = input_params
+        .iter()
+        .map(|p| match p {
+            FnArg::Typed(pat) => &pat.pat,
+            FnArg::Receiver(_) => unreachable!(),
+        })
+        .collect();
+    let client_bind = if input_names.len() == 1 {
+        let n = input_names[0];
         quote! { let input = #n; }
-    } else if all_names.is_empty() {
+    } else if input_names.is_empty() {
         quote! { let input = (); }
     } else {
-        quote! { let input = #input_struct_name { #(#all_names,)* }; }
+        quote! { let input = #input_struct_name { #(#input_names,)* }; }
     };
+    // Two cfg-exclusive wrappers so each build gets the right signature:
+    // server takes the full params (incl. ctx) and calls the original body;
+    // client takes only wire-input params and delegates to the transport.
     let wrapper = quote! {
+        #[cfg(feature = "fnrpc-server")]
         #fn_vis #async_kw fn #fn_name #generics (#inputs) #output {
-            #[cfg(feature = "fnrpc-server")]
-            { #server_body }
+            #server_body
+        }
 
-            #[cfg(not(feature = "fnrpc-server"))]
-            { #client_bind #client_entry(input).await }
+        #[cfg(not(feature = "fnrpc-server"))]
+        #fn_vis #async_kw fn #fn_name #generics (#client_inputs) #output {
+            #client_bind #client_entry.await
         }
     };
 
@@ -582,7 +604,6 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
             }
 
             #wrapper
-            #[cfg(feature = "fnrpc-server")]
             #registration
             #contract_reflection
         }
@@ -641,7 +662,8 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 );
 
             #[cfg(feature = "fnrpc-server")]
-            fnrpc::inventory_submit! { #reg_ident }
+            #[cfg(feature = "fnrpc-server")]
+        fnrpc::inventory_submit! { #reg_ident }
 
             #wrapper
             #contract_reflection

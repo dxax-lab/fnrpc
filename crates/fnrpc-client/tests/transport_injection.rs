@@ -36,7 +36,7 @@ impl fnrpc_client::RawTransport for MockTransport {
 #[tokio::test]
 async fn custom_transport_used_by_glue() {
     fnrpc_client::set_raw_transport(MockTransport).ok();
-    let result: String = fnrpc_client::__fnrpc_client_call_body::<__fnrpc_greet_struct, _>("world").await;
+    let result: String = fnrpc_client::__fnrpc_client_call_body::<String>("greet", "world").await;
     assert_eq!(result, "Hello, body!");
     assert_eq!(CALLS.load(Ordering::SeqCst), 1);
 }

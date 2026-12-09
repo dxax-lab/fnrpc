@@ -188,7 +188,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     // Parse attribute
     let sub_attr: RpcSubscribeAttr = parse_macro_input!(attr as RpcSubscribeAttr);
     let method_str = sub_attr.method.as_deref().unwrap_or("get");
-    // let path_str = sub_attr.key.unwrap_or_else(|| fn_name.to_string());
+    let path_str = sub_attr.key.unwrap_or_else(|| fn_name.to_string());
     let http_method = if method_str == "post" { "POST" } else { "GET" };
 
     // --- Classify parameters: special extractors vs wire input ---
@@ -332,7 +332,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
     // Hidden token name (see func.rs for rationale).
     let token_ident = syn::Ident::new(&format!("__fnrpc_{}_struct", fn_name), fn_name.span());
     let struct_name = &token_ident;
-    // let _path_val = path_str.clone();
+    let path_val = path_str.clone();
     let reg_ident = syn::Ident::new(
         &format!("__fnrpc_registration_sub_{}", fn_name),
         fn_name.span(),
@@ -392,7 +392,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             { #server_call }
 
             #[cfg(not(feature = "fnrpc-server"))]
-            { #client_bind fnrpc_client::__fnrpc_client_call_body::<#struct_name, _>(input) }
+            { #client_bind fnrpc_client::__fnrpc_client_call_body(#path_val, input) }
         }
     };
 

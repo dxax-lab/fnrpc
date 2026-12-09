@@ -62,24 +62,28 @@ fn raw_transport() -> &'static dyn RawTransport {
 
 /// Client entry for body-style procedures. The `#[rpc]` macro selects this at
 /// expansion time from the procedure's declaration — no runtime method check.
-pub async fn __fnrpc_client_call_body<H: RpcFn<()>, T: DeserializeOwned>(
+/// The key is the procedure's declaration-time constant; the output type comes
+/// from the generated wrapper's return type. No `RpcFn`/Ctx knowledge needed.
+pub async fn __fnrpc_client_call_body<T: DeserializeOwned>(
+    key: &str,
     input: impl Serialize,
 ) -> T {
     let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
     let raw = raw_transport()
-        .call_with_body(H::KEY, bytes)
+        .call_with_body(key, bytes)
         .await
         .expect("fnrpc: transport error");
     serde_json::from_slice(&raw).expect("fnrpc: deserialize output")
 }
 
 /// Client entry for query-style procedures (GET semantics).
-pub async fn __fnrpc_client_call_query<H: RpcFn<()>, T: DeserializeOwned>(
+pub async fn __fnrpc_client_call_query<T: DeserializeOwned>(
+    key: &str,
     input: impl Serialize,
 ) -> T {
     let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
     let raw = raw_transport()
-        .call_with_query(H::KEY, bytes)
+        .call_with_query(key, bytes)
         .await
         .expect("fnrpc: transport error");
     serde_json::from_slice(&raw).expect("fnrpc: deserialize output")
@@ -90,18 +94,19 @@ pub async fn __fnrpc_client_call_query<H: RpcFn<()>, T: DeserializeOwned>(
 /// The wire carries bare `T` on success and a serialized `RpcErr` envelope on
 /// failure. This reconstructs the original `Result<T, E>` so callers get the
 /// exact return type of the server-side function (dioxus-style same-name calls).
-pub async fn __fnrpc_client_call_result_body<H, E>(input: impl Serialize) -> Result<H::Output, E>
+pub async fn __fnrpc_client_call_result_body<T, E>(
+    key: &str,
+    input: impl Serialize,
+) -> Result<T, E>
 where
-    H: RpcFn<()>,
-    H::Output: DeserializeOwned,
+    T: DeserializeOwned,
     E: DeserializeOwned,
 {
     let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
-    match raw_transport().call_with_body(H::KEY, bytes).await {
+    match raw_transport().call_with_body(key, bytes).await {
         Ok(raw) => serde_json::from_slice(&raw)
             .map_err(|e| panic!("fnrpc: deserialize output: {e}")),
         Err(wire) => {
-            // Wire error is a serialized RpcErr; its `data` field carries E.
             let env: serde_json::Value = serde_json::from_str(&wire)
                 .unwrap_or_else(|_| serde_json::json!({ "data": wire }));
             let data = env.get("data").cloned().unwrap_or(serde_json::Value::Null);
@@ -112,14 +117,16 @@ where
 }
 
 /// Query-style counterpart of `__fnrpc_client_call_result_body`.
-pub async fn __fnrpc_client_call_result_query<H, E>(input: impl Serialize) -> Result<H::Output, E>
+pub async fn __fnrpc_client_call_result_query<T, E>(
+    key: &str,
+    input: impl Serialize,
+) -> Result<T, E>
 where
-    H: RpcFn<()>,
-    H::Output: DeserializeOwned,
+    T: DeserializeOwned,
     E: DeserializeOwned,
 {
     let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
-    match raw_transport().call_with_query(H::KEY, bytes).await {
+    match raw_transport().call_with_query(key, bytes).await {
         Ok(raw) => serde_json::from_slice(&raw)
             .map_err(|e| panic!("fnrpc: deserialize output: {e}")),
         Err(wire) => {
