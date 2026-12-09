@@ -204,6 +204,9 @@ where
                     .and_then(|h| h.status)
                     .unwrap_or(StatusCode::OK);
                 let mut builder = xitca_web::http::Response::builder().status(status);
+                if let Some(ct) = out.content_type {
+                    builder = builder.header(xitca_web::http::header::CONTENT_TYPE, xitca_web::http::HeaderValue::from_static(ct));
+                }
                 if let Some(headers) = out.http.as_ref().and_then(|h| h.headers.as_ref()) {
                     for (name, value) in headers.iter() {
                         builder = builder.header(name, value);

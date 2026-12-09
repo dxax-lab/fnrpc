@@ -211,6 +211,9 @@ where
                     .and_then(|h| h.status)
                     .unwrap_or(StatusCode::OK);
                 let mut builder = Response::builder().status(status);
+                if let Some(ct) = out.content_type {
+                    builder = builder.header(axum::http::header::CONTENT_TYPE, axum::http::HeaderValue::from_static(ct));
+                }
                 if let Some(headers) = out.http.as_ref().and_then(|h| h.headers.as_ref()) {
                     for (name, value) in headers.iter() {
                         builder = builder.header(name, value);

@@ -12,7 +12,7 @@ use tower::ServiceExt;
 
 // ── Handlers ──────────────────────────────────────────
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc_query("get", "echo")]
 async fn echo_macro(input: String) -> String {
     input
 }

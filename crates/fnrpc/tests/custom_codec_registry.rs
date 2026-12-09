@@ -34,7 +34,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
             let out = H::call(ctx, input).await?;
             let inner = H::encode_output(&out)?;
             let wrapped = serde_json::to_vec(&serde_json::json!({"wrapped": serde_json::from_slice::<serde_json::Value>(&inner).unwrap()})).unwrap();
-            Ok(fnrpc::output::RpcOutput { data: std::borrow::Cow::Owned(wrapped), http: None })
+            Ok(fnrpc::output::RpcOutput { data: std::borrow::Cow::Owned(wrapped), http: None, content_type: None })
         })
     }
 }

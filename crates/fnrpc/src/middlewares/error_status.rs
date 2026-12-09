@@ -31,6 +31,7 @@ pub fn error_status_layer<Ctx: Send + Sync + 'static>(mapper: StatusMapper) -> H
                     status: Some(status),
                     headers: None,
                 }),
+                content_type: None,
             });
         }
     })

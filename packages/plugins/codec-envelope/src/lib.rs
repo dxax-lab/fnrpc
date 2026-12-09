@@ -106,6 +106,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
             Ok(RpcOutput {
                 data: Cow::Owned(data),
                 http: Some(HttpInfo { status: None, headers: Some(envelope_headers()) }),
+                content_type: None,
             })
         })
     }

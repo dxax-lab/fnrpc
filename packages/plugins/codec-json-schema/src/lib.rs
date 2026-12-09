@@ -136,6 +136,7 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
                     status: None,
                     headers: Some(schema_headers()),
                 }),
+                content_type: None,
             })
         })
     }

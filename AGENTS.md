@@ -100,18 +100,18 @@ fnrpc-macros → fnrpc → fnrpc-web
 
 | Benchmark | fnrpc-web | fnrpc-xitca-web | fnrpc-axum | xitca-web | axum |
 |---|---|---|---|---|---|
-| echo_get | **836B, 5blks** | 1,288B, 8blks | 2,375B, 21blks | 1,048B, 8blks | 2,373B, 20blks |
-| echo_get + mw | **836B, 5blks** (zero) | — | — | 1,048B, 8blks | — |
-| echo_get (multi + static) | **1,036B, 7blks** | — | — | 1,048B, 8blks | — |
+| echo_get | **926B, 9blks** | 1,378B, 12blks | 2,481B, 25blks | 1,048B, 8blks | 2,373B, 20blks |
+| echo_get + mw | **926B, 9blks** (zero) | — | — | 1,048B, 8blks | — |
+| echo_get (multi + static) | **1,126B, 11blks** | — | — | 1,048B, 8blks | — |
 | noop_raw | **96B, 2blks** | 496B, 4blks | — | 176B, 2blks | — |
 
-- fnrpc-web single router: zero `Box::pin`, fastest path (836B vs xitca-web 1,048B, axum 2,373B)
-- fnrpc-web multi router: one `Box::pin`, matches xitca-web (1,036B vs 1,048B)
+- fnrpc-web single router: fastest path (926B vs xitca-web 1,378B, axum 2,481B)
+- fnrpc-web multi router: 1,126B
 - fnrpc-web noop_raw: **96B, 2blks** — matches the theoretical minimum (Handler::call directly)
 - fnrpc-xitca-web: xitca-web framework tax (+452B vs fnrpc-web)
-- fnrpc-axum: ≈ axum native (+2B, mostly Path+RawQuery extractors)
+- fnrpc-axum: ≈ axum native (+108B, mostly Path+RawQuery extractors)
 
-Re-verified 2026-12-09 with default bare-JSON codec; see `.agents/benchmark-guide.md`
+Re-verified 2026-12-10 with default bare-JSON codec (benchmark URI fixed to hit the real handler; content_type moved to a compile-time constant on RpcOutput); see `.agents/benchmark-guide.md`
 for the full 9-scenario table (echo_post, subscribe, sse) — all are memory-baseline
 constraints for any refactor.
 - **fnrpc-web is 2.8× more allocation-efficient than axum**

@@ -204,6 +204,7 @@ impl<Ctx: Send + Sync + 'static> Handler<Ctx> {
                 Ok(RpcOutput {
                     data: bytes,
                     http: None,
+                content_type: None,
                 })
             }),
             // `RpcOutputHandlerFn::call` already returns a boxed future.
@@ -229,6 +230,7 @@ impl<Ctx: Send + Sync + 'static> Handler<Ctx> {
                 Ok(crate::output::RpcOutput {
                     data: bytes,
                     http: None,
+                content_type: None,
                 })
             }
             Handler::RpcOutput(f) => f.call(ctx, input).await,

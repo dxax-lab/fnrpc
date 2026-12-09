@@ -19,10 +19,12 @@ use std::sync::Arc;
 /// Whether the output carries a JSON content-type header (the new form of the
 /// old `is_json` flag returned by `dispatch`).
 fn has_json_header(out: &RpcOutput) -> bool {
-    out.http
-        .as_ref()
-        .and_then(|h| h.headers.as_ref())
-        .map_or(false, |h| h.contains_key(http::header::CONTENT_TYPE))
+    out.content_type == Some("application/json")
+        || out
+            .http
+            .as_ref()
+            .and_then(|h| h.headers.as_ref())
+            .map_or(false, |h| h.contains_key(http::header::CONTENT_TYPE))
 }
 
 /// Parse a `route_fn` response and return the decoded value.

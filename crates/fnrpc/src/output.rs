@@ -6,12 +6,16 @@ use http::{HeaderMap, StatusCode};
 pub struct RpcOutput {
     pub data: Cow<'static, [u8]>, // 载荷，中性命名，不叫 body
     pub http: Option<HttpInfo>,   // 仅 HTTP 需要的附加信息，tauri/SSE 留 None
+    /// MIME type of `data`, as a compile-time constant from the codec.
+    /// Transports set this header directly without the handler having to
+    /// build a `HeaderMap` (which allocates on first insert).
+    pub content_type: Option<&'static str>,
 }
 
 #[derive(Debug, Default)]
 pub struct HttpInfo {
     pub status: Option<StatusCode>, // None → 传输默认 200
-    pub headers: Option<HeaderMap>, // None → 不加额外头
+    pub headers: Option<HeaderMap>, // None → 只用 content_type
 }
 
 impl RpcOutput {
@@ -20,7 +24,14 @@ impl RpcOutput {
         RpcOutput {
             data: data.into(),
             http: None,
+            content_type: None,
         }
+    }
+
+    /// Set the codec's content type (a `&'static str`, no allocation).
+    pub fn with_content_type(mut self, content_type: &'static str) -> Self {
+        self.content_type = Some(content_type);
+        self
     }
 
     /// Set an explicit HTTP status code (keeps any previously set headers).
@@ -30,13 +41,6 @@ impl RpcOutput {
     }
 
     /// Set an explicit response header (keeps any previously set status).
-    ///
-    /// Takes the xitca/http style concrete types directly:
-    ///
-    /// ```ignore
-    /// RpcOutput::ok(b"null")
-    ///     .header(http::header::CONTENT_TYPE, http::HeaderValue::from_static("application/json"))
-    /// ```
     pub fn header(mut self, key: http::HeaderName, value: http::HeaderValue) -> Self {
         let info = self.http.get_or_insert_with(HttpInfo::default);
         info.headers
@@ -45,8 +49,7 @@ impl RpcOutput {
         self
     }
 
-    /// Convenience form accepting `&'static str` for both name and value
-    /// (the common case).
+    /// Convenience form accepting `&'static str` for both name and value.
     pub fn header_str(self, key: &'static str, value: &'static str) -> Self {
         self.header(
             http::HeaderName::from_static(key),

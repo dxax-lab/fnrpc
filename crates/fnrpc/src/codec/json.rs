@@ -5,7 +5,7 @@
 use std::{any::TypeId, borrow::Cow, future::Future, marker::PhantomData, pin::Pin};
 
 use futures::StreamExt;
-use http::{HeaderMap, HeaderValue};
+
 use serde::{Serialize, de::DeserializeOwned};
 
 use super::{CodecOps, CodecPlugin, CodecStreamOps, query_input};
@@ -98,17 +98,10 @@ pub(crate) fn bare_output<T: Serialize>(value: &T) -> Result<RpcOutput, RpcErr> 
     let data = serde_json::to_vec(value)
         .map(Cow::Owned)
         .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?;
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        http::header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
     Ok(RpcOutput {
         data,
-        http: Some(HttpInfo {
-            status: None,
-            headers: Some(headers),
-        }),
+        http: None,
+        content_type: Some("application/json"),
     })
 }
 
@@ -130,14 +123,8 @@ impl<Ctx: Send + Sync + 'static, H: RpcFn<Ctx> + 'static> HandlerFn<Ctx>
             let data = H::encode_output(&output)?;
             Ok(RpcOutput {
                 data: Cow::Owned(data),
-                http: Some(HttpInfo {
-                    status: None,
-                    headers: Some({
-                        let mut h = HeaderMap::new();
-                        h.insert(http::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
-                        h
-                    }),
-                }),
+                http: None,
+                content_type: Some("application/json"),
             })
         })
     }

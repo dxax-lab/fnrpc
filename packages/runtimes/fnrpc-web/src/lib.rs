@@ -292,6 +292,7 @@ impl<Ctx: Send + Sync + 'static> fnrpc::middleware::RpcService<Ctx> for StaticDi
             Ok(data) => Ok(fnrpc::output::RpcOutput {
                 data: Cow::Owned(data),
                 http: None,
+                content_type: None,
             }),
             Err(_) => Ok(fnrpc::output::RpcOutput {
                 data: Cow::Borrowed(b"not found"),
@@ -299,6 +300,7 @@ impl<Ctx: Send + Sync + 'static> fnrpc::middleware::RpcService<Ctx> for StaticDi
                     status: Some(StatusCode::NOT_FOUND),
                     headers: None,
                 }),
+                content_type: None,
             }),
         }
     }
@@ -468,6 +470,9 @@ fn build_response(result: Result<fnrpc::output::RpcOutput, RpcErr>) -> Response<
                 .and_then(|h| h.status)
                 .unwrap_or(StatusCode::OK);
             let mut builder = Response::builder().status(status);
+            if let Some(ct) = out.content_type {
+                builder = builder.header(CONTENT_TYPE, HeaderValue::from_static(ct));
+            }
             if let Some(headers) = out.http.as_ref().and_then(|h| h.headers.as_ref()) {
                 for (name, value) in headers.iter() {
                     builder = builder.header(name, value);

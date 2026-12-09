@@ -15,7 +15,7 @@ use xitca_http::http::{Method, Request, RequestExt, Uri};
 
 // ── 宏生成的 handler ──
 
-#[fnrpc::rpc_query]
+#[fnrpc::rpc_query("get", "echo")]
 async fn echo_macro(input: String) -> String {
     input
 }
@@ -41,7 +41,7 @@ impl RpcFn<()> for EchoManual {
     }
 }
 
-#[fnrpc::rpc_mutate]
+#[fnrpc::rpc_mutate("post", "echo")]
 async fn echo_post(input: String) -> String {
     input
 }

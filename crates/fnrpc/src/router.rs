@@ -531,6 +531,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
                 Ok(RpcOutput {
                     data: result,
                     http: None,
+                content_type: None,
                 })
             }
         }
