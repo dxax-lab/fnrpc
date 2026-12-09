@@ -1,4 +1,11 @@
-# Codec erasure: inventory registration + pluggable codec (design, 2026-12-09)
+# Codec erasure: inventory registration + pluggable codec
+
+**Status: COMPLETED 2026-12-09** (Phases 1–3 landed; see "Actual implementation" below).
+
+> Original design doc below. The shipped implementation diverges from the
+> blueprint — most notably the builder kept its codec generic parameter, and
+> only the inventory registration path was erased. See the final section for
+> what actually landed.
 
 ## Problem
 
@@ -195,3 +202,50 @@ produces the same builder type regardless of codec; `build_from_registry` works.
   the codec's `bare_output` sets `application/json`. With codec erasure, `HttpInfo`
   may need to be produced by the codec too. Keep as-is for phase 1 to limit scope.
 - Subscribe adapters need the same treatment; phase 2 covers both paths.
+
+
+## Actual implementation (what shipped)
+
+The original blueprint proposed erasing `RpcRouterBuilder<Ctx, C>` into
+`Arc<dyn CodecObj>`. **That was not done** — unnecessary, and it would have
+cost the zero-Value fast path. Instead:
+
+- `RpcRouterBuilder<Ctx, C>` keeps its generic codec. `route_fn()` /
+  `route_bytes()` / `subscribe()` still call the generic `CodecPlugin::bind<H>`
+  (fast path, no `Value` intermediate).
+- `inventory` registration gained a second callback:
+  `RpcRegistration::register_erased: fn(&mut dyn RegistrationSink)`.
+- `RegistrationSink` and `TypedAdapter` are **Ctx-free**, using
+  `&(dyn Any + Send + Sync)` and a `ctx_type: TypeId` so the fn pointer can be
+  stored in `inventory` (which requires non-generic concrete types).
+- `build_from_registry` picks the path by `TypeId::of::<C>()`:
+  - `JsonCodecPlugin` → original fast `register` callback (downcast to
+    `RpcRouterBuilder<Ctx, JsonCodecPlugin>`), zero dhat change.
+  - any other codec → `register_erased`, which builds a
+    `JsonAdapter`/`JsonSubscribeAdapter` and binds it through `CodecObj`
+    (Value intermediate — new capability, not a regression).
+- `CodecObj` is object-safe with `clone_box()` for owned clones. Built-in
+  plugins (envelope, json-schema, grpc) implement it.
+- `router!(Ctx, codec = MyCodec)` is supported again.
+
+### Result
+
+`router!(Ctx, codec = MyCodec)` + inventory auto-registration works for both
+unary and subscribe. All 9 dhat scenarios unchanged:
+836B/5, 844B/6, 836B/5, 1036B/7, 96B/2, 28B/2, 852B/7, 1288B/8, 2375B/21.
+
+### Why this is better than the blueprint
+
+- No new allocation on any existing request path.
+- No changes to transports or plugin crate APIs beyond adding `CodecObj`.
+- The `Value` intermediate exists only in the new custom-codec inventory path,
+  where it buys generic codec support that was previously impossible.
+
+### Remaining gaps
+
+- Custom codecs that cannot represent their wire format as `serde_json::Value`
+  (e.g. pure protobuf with non-serde types) still cannot use inventory
+  auto-registration — they must use explicit `route_grpc()`-style registration.
+  gRPC's `CodecObj` impl returns an error for the erased path.
+- `CodecObj::encode_value` currently hardcodes the response Content-Type via
+  `content_type()`; per-procedure content types would need a hook.
