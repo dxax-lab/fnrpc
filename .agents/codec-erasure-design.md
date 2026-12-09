@@ -249,3 +249,29 @@ unary and subscribe. All 9 dhat scenarios unchanged:
   gRPC's `CodecObj` impl returns an error for the erased path.
 - `CodecObj::encode_value` currently hardcodes the response Content-Type via
   `content_type()`; per-procedure content types would need a hook.
+
+
+## Follow-up: framing-only codec (2026-12-09, replaces the Value-based erased path)
+
+The Value intermediate in `CodecObj::decode_value`/`encode_value` was an
+artifact of drawing the abstraction boundary in the wrong place. Following
+xitca's `ServiceObject` pattern (generics consumed inside the impl, trait
+methods stay non-generic), the erased path was reworked:
+
+- `FrameCodec` (replaces `CodecObj`) is **framing-only**: `unframe(wire) ->
+  payload bytes`, `frame(payload) -> wire bytes`. It never sees `H::Input`
+  or `H::Output` and has no `serde_json::Value` in its signature.
+- `TypedAdapter` / `JsonAdapter<Ctx,H>` still own `H`; they now do
+  `serde_json::from_slice::<H::Input>(payload)` and `to_vec(&output)` directly.
+  Generic types are consumed inside the adapter impl — like xitca's blanket
+  `ServiceObject for S: Service<Req>`.
+- All built-in plugins migrated: JSON identity framing; envelope extracts
+  `{json,...}`; JSON-Schema identity; gRPC does 5-byte length-prefix framing.
+  gRPC auto-registration is now unblocked since protobuf messages already
+  satisfy `Serialize`/`DeserializeOwned`.
+- GET inputs are decoded once in `ErasedCodecHandler` and passed to the
+  adapter as an owned `Cow`, so no borrowed-local lifetime escapes.
+
+Result: no Value intermediate in the erased path's typed conversion; envelope
+and gRPC pay Value only where their *wire format* is Value-shaped. All 9 dhat
+scenarios unchanged. No PoC file kept — the real implementation subsumes it.

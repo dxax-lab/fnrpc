@@ -25,16 +25,26 @@ use serde::{Serialize, de::DeserializeOwned};
 /// `GrpcRouterExt::route_grpc`, not the generic `CodecPlugin::bind`.
 pub struct GrpcCodecPlugin;
 
-impl fnrpc::codec::CodecObj for GrpcCodecPlugin {
-    fn decode_value(&self, _bytes: &[u8], _is_get: bool) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
-        Err(fnrpc::error::RpcErr::internal("gRPC procedures must be registered via route_grpc()"))
+impl fnrpc::codec::FrameCodec for GrpcCodecPlugin {
+    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, fnrpc::error::RpcErr> {
+        if wire.len() < 5 {
+            return Err(fnrpc::error::RpcErr::bad_request("gRPC frame too short"));
+        }
+        let len = u32::from_be_bytes([wire[0], wire[1], wire[2], wire[3]]) as usize;
+        wire.get(5..5 + len)
+            .map(std::borrow::Cow::Borrowed)
+            .ok_or_else(|| fnrpc::error::RpcErr::bad_request("gRPC frame length mismatch"))
     }
-    fn encode_value(&self, _value: &serde_json::Value) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
-        Err(fnrpc::error::RpcErr::internal("gRPC procedures must be registered via route_grpc()"))
+    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        let mut out = Vec::with_capacity(5 + payload.len());
+        out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        out.push(0); // compressed flag
+        out.extend_from_slice(&payload);
+        Ok(out)
     }
     fn content_type(&self) -> &'static str { "application/grpc" }
     fn name(&self) -> &'static str { "grpc" }
-    fn clone_box(&self) -> Box<dyn fnrpc::codec::CodecObj> { Box::new(GrpcCodecPlugin) }
+    fn clone_box(&self) -> Box<dyn fnrpc::codec::FrameCodec> { Box::new(GrpcCodecPlugin) }
 }
 
 impl<Ctx: Send + Sync + 'static> fnrpc::codec::CodecPlugin<Ctx> for GrpcCodecPlugin {

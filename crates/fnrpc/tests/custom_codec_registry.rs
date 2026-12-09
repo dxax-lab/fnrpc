@@ -1,6 +1,6 @@
 //! Phase 2: custom codec + inventory auto-registration.
 
-use fnrpc::codec::{CodecObj, CodecPlugin, query_input};
+use fnrpc::codec::{FrameCodec, CodecPlugin, query_input};
 use fnrpc::handler::{HandlerFn, RpcFn};
 
 fnrpc::define_ctx!();
@@ -12,22 +12,19 @@ async fn add(a: i32, b: i32) -> i32 { a + b }
 #[derive(Clone, Default)]
 struct WrappedCodec;
 
-impl CodecObj for WrappedCodec {
-    fn decode_value(&self, bytes: &[u8], is_get: bool) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
-        if is_get {
-            let text = std::str::from_utf8(bytes).unwrap_or("");
-            serde_json::from_str(text).map_err(|e| fnrpc::error::RpcErr::bad_request(e.to_string()))
-        } else {
-            serde_json::from_slice(bytes).map_err(|e| fnrpc::error::RpcErr::bad_request(e.to_string()))
-        }
+impl FrameCodec for WrappedCodec {
+    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, fnrpc::error::RpcErr> {
+        Ok(std::borrow::Cow::Borrowed(wire))
     }
-    fn encode_value(&self, value: &serde_json::Value) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
-        serde_json::to_vec(&serde_json::json!({"wrapped": value}))
+    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
+        let json: serde_json::Value = serde_json::from_slice(&payload)
+            .map_err(|e| fnrpc::error::RpcErr::internal(e.to_string()))?;
+        serde_json::to_vec(&serde_json::json!({"wrapped": json}))
             .map_err(|e| fnrpc::error::RpcErr::internal(e.to_string()))
     }
     fn content_type(&self) -> &'static str { "application/json" }
     fn name(&self) -> &'static str { "wrapped" }
-    fn clone_box(&self) -> Box<dyn CodecObj> { Box::new(WrappedCodec) }
+    fn clone_box(&self) -> Box<dyn FrameCodec> { Box::new(WrappedCodec) }
 }
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for WrappedCodec {

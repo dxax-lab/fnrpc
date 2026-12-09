@@ -25,7 +25,7 @@ use http::{HeaderMap, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use fnrpc::codec::{CodecObj, CodecPlugin, query_input};
+use fnrpc::codec::{FrameCodec, CodecPlugin, query_input};
 use fnrpc::error::RpcErr;
 use fnrpc::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use fnrpc::output::{HttpInfo, RpcOutput};
@@ -33,25 +33,14 @@ use fnrpc::output::{HttpInfo, RpcOutput};
 /// Codec plugin that uses schema-driven BigInt conversion over plain JSON.
 pub struct JsonSchemaCodecPlugin;
 
-impl CodecObj for JsonSchemaCodecPlugin {
-    fn decode_value(&self, bytes: &[u8], is_get: bool) -> Result<serde_json::Value, fnrpc::error::RpcErr> {
-        if is_get {
-            let text = std::str::from_utf8(bytes)
-                .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("invalid GET input: {e}")))?;
-            serde_json::from_str(text)
-                .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("deserialize input: {e}")))
-        } else {
-            serde_json::from_slice(bytes)
-                .map_err(|e| fnrpc::error::RpcErr::bad_request(format!("deserialize input: {e}")))
-        }
+impl FrameCodec for JsonSchemaCodecPlugin {
+    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, fnrpc::error::RpcErr> {
+        Ok(std::borrow::Cow::Borrowed(wire))
     }
-    fn encode_value(&self, value: &serde_json::Value) -> Result<Vec<u8>, fnrpc::error::RpcErr> {
-        serde_json::to_vec(value)
-            .map_err(|e| fnrpc::error::RpcErr::internal(format!("serialize output: {e}")))
-    }
+    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, fnrpc::error::RpcErr> { Ok(payload) }
     fn content_type(&self) -> &'static str { "application/json" }
     fn name(&self) -> &'static str { "json-schema" }
-    fn clone_box(&self) -> Box<dyn CodecObj> { Box::new(JsonSchemaCodecPlugin) }
+    fn clone_box(&self) -> Box<dyn FrameCodec> { Box::new(JsonSchemaCodecPlugin) }
 }
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonSchemaCodecPlugin {

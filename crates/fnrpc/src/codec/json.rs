@@ -8,7 +8,7 @@ use futures::StreamExt;
 use http::{HeaderMap, HeaderValue};
 use serde::{Serialize, de::DeserializeOwned};
 
-use super::{CodecObj, CodecPlugin, query_input};
+use super::{FrameCodec, CodecPlugin, query_input};
 use crate::error::RpcErr;
 use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
@@ -16,36 +16,14 @@ use crate::output::{HttpInfo, RpcOutput};
 #[derive(Clone)]
 pub struct JsonCodecPlugin;
 
-impl CodecObj for JsonCodecPlugin {
-    fn decode_value(&self, bytes: &[u8], is_get: bool) -> Result<serde_json::Value, RpcErr> {
-        if is_get {
-            // GET inputs arrive as ?input=<json> — parse via Value as today.
-            let text = std::str::from_utf8(bytes)
-                .map_err(|e| RpcErr::bad_request(format!("invalid GET input: {e}")))?;
-            serde_json::from_str(text)
-                .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))
-        } else {
-            serde_json::from_slice(bytes)
-                .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}")))
-        }
+impl FrameCodec for JsonCodecPlugin {
+    fn unframe<'a>(&self, wire: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, RpcErr> {
+        Ok(std::borrow::Cow::Borrowed(wire))
     }
-
-    fn encode_value(&self, value: &serde_json::Value) -> Result<Vec<u8>, RpcErr> {
-        serde_json::to_vec(value)
-            .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))
-    }
-
-    fn content_type(&self) -> &'static str {
-        "application/json"
-    }
-
-    fn name(&self) -> &'static str {
-        "json"
-    }
-
-    fn clone_box(&self) -> Box<dyn CodecObj> {
-        Box::new(JsonCodecPlugin)
-    }
+    fn frame(&self, payload: Vec<u8>) -> Result<Vec<u8>, RpcErr> { Ok(payload) }
+    fn content_type(&self) -> &'static str { "application/json" }
+    fn name(&self) -> &'static str { "json" }
+    fn clone_box(&self) -> Box<dyn FrameCodec> { Box::new(JsonCodecPlugin) }
 }
 
 impl<Ctx: Send + Sync + 'static> CodecPlugin<Ctx> for JsonCodecPlugin {

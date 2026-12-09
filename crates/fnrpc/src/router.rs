@@ -12,7 +12,7 @@ use std::sync::Arc;
 use http::Extensions;
 use xitca_router::Router;
 
-use crate::codec::{CodecObj, CodecPlugin, ErasedCodecHandler, ErasedSubscribeCodecHandler, JsonCodecPlugin, RegistrationSink, TypedAdapter, TypedSubscribeAdapter};
+use crate::codec::{FrameCodec, CodecPlugin, ErasedCodecHandler, ErasedSubscribeCodecHandler, JsonCodecPlugin, RegistrationSink, TypedAdapter, TypedSubscribeAdapter};
 use crate::error::RpcErr;
 use crate::handler::bytes_handler::BytesHandlerFn;
 use crate::handler::{CallResult, Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, SubscribeFn};
@@ -351,7 +351,7 @@ pub struct RpcRouterBuilder<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> = Js
     codec: C,
 }
 
-impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> + CodecObj> RegistrationSink
+impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> + FrameCodec> RegistrationSink
     for RpcRouterBuilder<Ctx, C>
 {
     fn register_adapter(
@@ -416,7 +416,7 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx>> RpcRouterBuilder<Ctx, C> {
     /// only their declared Ctx. Explicit registrations win on duplicates.
     pub fn build_from_registry(self) -> RpcRouter<Ctx>
     where
-        C: CodecObj,
+        C: FrameCodec,
     {
         crate::registry::build_from_registry(self)
     }
