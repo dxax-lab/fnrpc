@@ -287,7 +287,7 @@ pub async fn greet(name: String) -> String { format!("Hello, {name}!") }
 
 Generates one `pub async fn greet` whose body has two cfg'd blocks:
 `#[cfg(not(feature="client"))]` runs the original body; `#[cfg(feature="client")]`
-calls `__fnrpc_client_call(key, input)`. The same call `greet("world").await`
+calls `__fnrpc_client_call_body::<H>(input)` (or `_query` for GET procedures). The same call `greet("world").await`
 returns "Hello, world!" in the server build and "REMOTE:world" in the client
 build; verified by `examples/same-name-poc` (with/without `--features client`).
 
@@ -317,7 +317,7 @@ hidden implementor type — **renamed to `__fnrpc_<name>_struct`** and no longer
 as the value `name`. Both macros now generate a same-named wrapper function:
 
 - default build: `greet(...)` runs the original body locally
-- `--features fnrpc-client`: `greet(...)` delegates to `__fnrpc_client_call(key, input)`
+- `--features fnrpc-client`: `greet(...)` delegates to `__fnrpc_client_call_body::<H>(input)`
 
 Because the token moved out of the value namespace, explicit registrations
 changed from `route_fn(greet)` to `route_fn(__fnrpc_greet_struct)`; prefer `router!()` which needs no explicit token

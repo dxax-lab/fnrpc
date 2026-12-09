@@ -374,6 +374,13 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     let reg_fn_ident = syn::Ident::new(&format!("__fnrpc_register_{}", fn_name), fn_name.span());
 
     let method_upper = method_str.to_uppercase();
+    // Select the client entry point at macro expansion time: the declaration
+    // fixes the wire placement, so no runtime method check is needed.
+    let client_entry: syn::Path = if method_upper == "GET" {
+        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_query::<#struct_name, _> }
+    } else {
+        syn::parse_quote! { fnrpc_client::__fnrpc_client_call_body::<#struct_name, _> }
+    };
     // Registration code is generated in both branches. The register fn
     // downcasts to the handler's concrete Ctx type (known from the signature
     // at macro-expansion time), so no runtime state lookup is needed.
@@ -442,7 +449,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
             { #server_body }
 
             #[cfg(not(feature = "fnrpc-server"))]
-            { #client_bind __fnrpc_client_call(#path_val, #method_upper, input).await }
+            { #client_bind #client_entry(input).await }
         }
     };
 

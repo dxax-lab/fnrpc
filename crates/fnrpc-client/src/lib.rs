@@ -27,11 +27,20 @@ use serde_json::Value;
 /// installed with [`set_raw_transport`] before any generated function is
 /// called. The default is [`http::HttpTransport`].
 pub trait RawTransport: Send + Sync {
-    fn call_raw(
+    /// Send the input as the request body (the default for mutations).
+    fn call_with_body(
         &self,
         key: &str,
-        method: &str,
-        input: Vec<u8>,
+        body: Vec<u8>,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + '_>>;
+
+    /// Send the input via the query string (for GET-style queries).
+    /// Transports without a query concept may implement this identically to
+    /// `call_with_body` — the input is still the same bytes.
+    fn call_with_query(
+        &self,
+        key: &str,
+        body: Vec<u8>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + '_>>;
 }
 
@@ -51,42 +60,56 @@ fn raw_transport() -> &'static dyn RawTransport {
         .as_ref()
 }
 
-/// Entry point for the macro-generated `fnrpc-client` branch of a
-/// `#[rpc_query]` function. Uses the transport installed by
-/// [`set_raw_transport`] (default: [`http::HttpTransport`]).
-pub async fn __fnrpc_client_call<T: DeserializeOwned>(
-    key: &str,
-    method: &str,
+/// Client entry for body-style procedures. The `#[rpc]` macro selects this at
+/// expansion time from the procedure's declaration — no runtime method check.
+pub async fn __fnrpc_client_call_body<H: RpcFn<()>, T: DeserializeOwned>(
     input: impl Serialize,
 ) -> T {
     let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
     let raw = raw_transport()
-        .call_raw(key, method, bytes)
+        .call_with_body(H::KEY, bytes)
+        .await
+        .expect("fnrpc: transport error");
+    serde_json::from_slice(&raw).expect("fnrpc: deserialize output")
+}
+
+/// Client entry for query-style procedures (GET semantics).
+pub async fn __fnrpc_client_call_query<H: RpcFn<()>, T: DeserializeOwned>(
+    input: impl Serialize,
+) -> T {
+    let bytes = serde_json::to_vec(&input).expect("fnrpc: serialize input");
+    let raw = raw_transport()
+        .call_with_query(H::KEY, bytes)
         .await
         .expect("fnrpc: transport error");
     serde_json::from_slice(&raw).expect("fnrpc: deserialize output")
 }
 
 impl RawTransport for http::HttpTransport {
-    fn call_raw(
+    fn call_with_body(
         &self,
         key: &str,
-        method: &str,
-        input: Vec<u8>,
+        body: Vec<u8>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + '_>> {
-        Box::pin(self.send(key.to_owned(), method.to_owned(), input))
+        Box::pin(self.send(key.to_owned(), "POST".into(), body))
+    }
+    fn call_with_query(
+        &self,
+        key: &str,
+        body: Vec<u8>,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<Vec<u8>, String>> + Send + '_>> {
+        Box::pin(self.send(key.to_owned(), "GET".into(), body))
     }
 }
 
 /// A transport sends an encoded input to a procedure and returns encoded output.
 ///
-/// The `RpcFn` token's `KEY` and `METHOD` are passed so the transport can build
-/// the request (URL path, GET query vs POST body, etc.).
+/// The `RpcFn` token's `KEY` is passed so the transport can build the request path.
+/// Input placement (query vs body) is chosen by the macro at expansion time.
 pub trait Transport {
     fn call<H>(
         &self,
         key: &str,
-        method: &str,
         input: Vec<u8>,
     ) -> impl Future<Output = Result<Vec<u8>, String>> + Send
     where
@@ -105,7 +128,7 @@ where
     T: Transport + Default,
 {
     let bytes = serde_json::to_vec(&input).map_err(|e| e.to_string())?;
-    let out = T::call::<H>(&T::default(), H::KEY, H::METHOD, bytes).await?;
+    let out = T::call::<H>(&T::default(), H::KEY, bytes).await?;
     serde_json::from_slice(&out).map_err(|e| e.to_string())
 }
 
@@ -114,7 +137,6 @@ pub trait DynTransport: Send + Sync {
     fn call(
         &self,
         key: &str,
-        method: &str,
         input: Vec<u8>,
     ) -> impl Future<Output = Result<Vec<u8>, String>> + Send;
 }

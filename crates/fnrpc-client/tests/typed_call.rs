@@ -24,10 +24,11 @@ struct MockTransport {
 }
 
 impl Transport for MockTransport {
-    async fn call<H>(&self, key: &str, method: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
+    async fn call<H>(&self, key: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
     where
         H: fnrpc::handler::RpcFn<()>,
     {
+        let method = H::METHOD;
         // MockTransport isn't generic-state-friendly, so use thread_local
         // storage for the recorded calls.
         RECORDED.with(|r| {

@@ -25,7 +25,7 @@ mod client_plugins {
 }
 
 #[cfg(not(feature = "fnrpc-server"))]
-async fn __fnrpc_client_call(key: &str, _method: &str, input: impl serde::Serialize) -> String {
+async fn __fnrpc_client_call_body(key: &str, input: impl serde::Serialize) -> String {
     client_plugins::call(key, input).await
 }
 

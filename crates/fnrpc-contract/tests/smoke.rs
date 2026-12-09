@@ -1,4 +1,3 @@
-use fnrpc_client::__fnrpc_client_call;
 fnrpc::define_ctx!();
 fnrpc::set_codec!(fnrpc::codec::JsonCodecPlugin);
 

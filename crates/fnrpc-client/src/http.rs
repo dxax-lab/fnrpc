@@ -60,10 +60,11 @@ impl HttpTransport {
 }
 
 impl Transport for HttpTransport {
-    async fn call<H>(&self, key: &str, method: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
+    async fn call<H>(&self, key: &str, input: Vec<u8>) -> Result<Vec<u8>, String>
     where
         H: fnrpc::handler::RpcFn<()>,
     {
+        let method = if H::METHOD == "GET" { "GET" } else { "POST" };
         self.send(key.to_owned(), method.to_owned(), input).await
     }
 }

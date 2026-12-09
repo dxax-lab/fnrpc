@@ -392,7 +392,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             { #server_call }
 
             #[cfg(not(feature = "fnrpc-server"))]
-            { #client_bind __fnrpc_client_call(stringify!(#fn_name), "POST", input) }
+            { #client_bind fnrpc_client::__fnrpc_client_call_body::<#struct_name, _>(input) }
         }
     };
 
