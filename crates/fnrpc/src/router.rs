@@ -12,7 +12,7 @@ use std::sync::Arc;
 use http::Extensions;
 use xitca_router::Router;
 
-use crate::codec::{CodecObj, CodecPlugin, ErasedCodecHandler, JsonCodecPlugin, RegistrationSink, TypedAdapter};
+use crate::codec::{CodecObj, CodecPlugin, ErasedCodecHandler, ErasedSubscribeCodecHandler, JsonCodecPlugin, RegistrationSink, TypedAdapter, TypedSubscribeAdapter};
 use crate::error::RpcErr;
 use crate::handler::bytes_handler::BytesHandlerFn;
 use crate::handler::{CallResult, Handler, HandlerFn, RpcFn, RpcOutputHandlerFn, SubscribeFn};
@@ -381,6 +381,31 @@ impl<Ctx: Send + Sync + 'static, C: CodecPlugin<Ctx> + CodecObj> RegistrationSin
             ctx_type,
         ));
         self.register_bound_handler(key, method, bound);
+    }
+
+    fn register_subscribe_adapter(
+        &mut self,
+        key: &'static str,
+        input_rust: &'static str,
+        output_rust: &'static str,
+        ctx_type: std::any::TypeId,
+        adapter: Box<dyn TypedSubscribeAdapter>,
+    ) {
+        if ctx_type != std::any::TypeId::of::<Ctx>() {
+            return;
+        }
+        self.procedures.push(ProcedureMeta {
+            key,
+            kind: "subscribe",
+            method: "GET",
+            input_rust,
+            output_rust,
+            error_rust: std::any::type_name::<crate::error::RpcErr>(),
+        });
+        let bound: Box<dyn crate::handler::SubscribeFn<Ctx>> = Box::new(
+            ErasedSubscribeCodecHandler::<Ctx>::new(adapter, self.codec.clone_box()),
+        );
+        self.subscribe_handlers.push((key, Arc::from(bound)));
     }
 }
 

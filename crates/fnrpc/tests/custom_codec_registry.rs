@@ -57,3 +57,22 @@ fn router_macro_accepts_custom_codec() {
     assert_eq!(router.protocol, "wrapped");
     assert!(router.procedures().iter().any(|p| p.key == "add"));
 }
+
+#[fnrpc::rpc]
+fn ticks(input: i32) -> impl futures::Stream<Item = i32> {
+    futures::stream::iter(0..input)
+}
+
+#[tokio::test]
+async fn inventory_registration_works_with_custom_codec_for_subscribe() {
+    let router = fnrpc::router!((), codec = WrappedCodec);
+    assert!(router.procedures().iter().any(|p| p.key == "ticks"));
+
+    let stream = router.dispatch_subscribe(&(), "ticks", b"3").unwrap();
+    let collected: Vec<_> = futures::StreamExt::collect::<Vec<_>>(stream).await;
+    assert_eq!(collected.len(), 3);
+    for item in collected {
+        let v: serde_json::Value = serde_json::from_slice(&item.unwrap()).unwrap();
+        assert!(v.get("wrapped").is_some(), "{v}");
+    }
+}

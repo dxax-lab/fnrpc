@@ -337,8 +337,8 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
         &format!("__fnrpc_registration_sub_{}", fn_name),
         fn_name.span(),
     );
-    let noop_ident = syn::Ident::new(
-        &format!("__fnrpc_register_erased_noop_{}", fn_name),
+    let reg_erased_ident = syn::Ident::new(
+        &format!("__fnrpc_register_erased_{}", fn_name),
         fn_name.span(),
     );
     let reg_fn_ident =
@@ -352,8 +352,18 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             builder.register_subscribe_in_place(#struct_name);
         }
 
-        #[allow(non_snake_case)]
-        fn #noop_ident(_sink: &mut dyn fnrpc::codec::RegistrationSink) {}
+        fn #reg_erased_ident(sink: &mut dyn fnrpc::codec::RegistrationSink) {
+            sink.register_subscribe_adapter(
+                stringify!(#fn_name),
+                ::std::stringify!(#input_ty),
+                ::std::stringify!(#output_ty),
+                ::std::any::TypeId::of::<#ctx_ty>(),
+                ::std::boxed::Box::new(fnrpc::codec::JsonSubscribeAdapter::<#ctx_ty, #struct_name>(
+                    #struct_name,
+                    ::std::marker::PhantomData,
+                )),
+            );
+        }
 
         #[allow(non_upper_case_globals)]
         const #reg_ident: fnrpc::registry::RpcRegistration =
@@ -365,7 +375,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                 ::std::stringify!(#output_ty),
                 ::std::any::TypeId::of::<#ctx_ty>,
                 #reg_fn_ident,
-                #noop_ident,
+                #reg_erased_ident,
                 None,
                 false,
             );
@@ -496,8 +506,18 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
             }
 
             #[cfg(feature = "fnrpc-server")]
-            #[allow(non_snake_case)]
-        fn #noop_ident(_sink: &mut dyn fnrpc::codec::RegistrationSink) {}
+            fn #reg_erased_ident(sink: &mut dyn fnrpc::codec::RegistrationSink) {
+            sink.register_subscribe_adapter(
+                stringify!(#fn_name),
+                ::std::stringify!(#input_ty),
+                ::std::stringify!(#output_ty),
+                ::std::any::TypeId::of::<#ctx_ty>(),
+                ::std::boxed::Box::new(fnrpc::codec::JsonSubscribeAdapter::<#ctx_ty, #struct_name>(
+                    #struct_name,
+                    ::std::marker::PhantomData,
+                )),
+            );
+        }
 
             #[cfg(feature = "fnrpc-server")]
             #[allow(non_upper_case_globals)]
@@ -510,7 +530,7 @@ pub(crate) fn rpc_subscribe_impl(attr: TokenStream, item: TokenStream) -> TokenS
                     ::std::stringify!(#output_ty),
                     ::std::any::TypeId::of::<crate::__FnrpcCtx>,
                     #reg_fn_ident,
-                    #noop_ident,
+                    #reg_erased_ident,
                     None,
                     false,
                 );

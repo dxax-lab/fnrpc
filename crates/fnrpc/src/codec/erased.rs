@@ -13,11 +13,12 @@
 
 use std::borrow::Cow;
 use std::pin::Pin;
+use futures::StreamExt;
 
 use serde_json::Value;
 
 use crate::error::RpcErr;
-use crate::handler::{HandlerFn, RpcFn};
+use crate::handler::{HandlerFn, RpcFn, RpcSubscribe, SubscribeFn};
 use crate::output::{HttpInfo, RpcOutput};
 
 /// Object-safe codec interface used by the inventory registration path.
@@ -72,6 +73,90 @@ pub trait RegistrationSink {
         ctx_type: std::any::TypeId,
         adapter: Box<dyn TypedAdapter>,
     );
+
+    fn register_subscribe_adapter(
+        &mut self,
+        key: &'static str,
+        input_rust: &'static str,
+        output_rust: &'static str,
+        ctx_type: std::any::TypeId,
+        adapter: Box<dyn TypedSubscribeAdapter>,
+    );
+}
+
+/// Object-safe subscription adapter produced by `#[rpc]` macro expansion.
+pub trait TypedSubscribeAdapter: Send + Sync + 'static {
+    fn key(&self) -> &'static str;
+
+    fn call(
+        &self,
+        ctx: &(dyn std::any::Any + Send + Sync),
+        input: &[u8],
+        codec: &dyn CodecObj,
+    ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>>;
+}
+
+/// Generic `TypedSubscribeAdapter` for any `S: RpcSubscribe<Ctx>`.
+pub struct JsonSubscribeAdapter<Ctx, S>(pub S, pub std::marker::PhantomData<Ctx>);
+
+impl<Ctx: Send + Sync + 'static, S: RpcSubscribe<Ctx> + 'static> TypedSubscribeAdapter
+    for JsonSubscribeAdapter<Ctx, S>
+{
+    fn key(&self) -> &'static str {
+        S::KEY
+    }
+
+    fn call(
+        &self,
+        ctx: &(dyn std::any::Any + Send + Sync),
+        input: &[u8],
+        codec: &dyn CodecObj,
+    ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>> {
+        let typed: S::Input = match codec.decode_value(input, false)
+            .and_then(|v| serde_json::from_value(v)
+                .map_err(|e| RpcErr::bad_request(format!("deserialize input: {e}"))))
+        {
+            Ok(v) => v,
+            Err(e) => return Box::pin(futures::stream::once(futures::future::ready(Err(e)))),
+        };
+        let Some(ctx) = ctx.downcast_ref::<Ctx>() else {
+            return Box::pin(futures::stream::once(futures::future::ready(Err(
+                RpcErr::internal("inventory registration Ctx mismatch"),
+            ))));
+        };
+        let stream = S::exec(ctx, typed);
+        let codec = codec.clone_box();
+        Box::pin(stream.map(move |item| {
+            let value = serde_json::to_value(item?)
+                .map_err(|e| RpcErr::internal(format!("serialize output: {e}")))?;
+            let bytes = codec.encode_value(&value)?;
+            Ok(Cow::Owned(bytes))
+        }))
+    }
+}
+
+/// A `SubscribeFn` that delegates to an erased subscribe adapter.
+pub(crate) struct ErasedSubscribeCodecHandler<Ctx: Send + Sync + 'static> {
+    adapter: Box<dyn TypedSubscribeAdapter>,
+    codec: Box<dyn CodecObj>,
+    _marker: std::marker::PhantomData<Ctx>,
+}
+
+impl<Ctx: Send + Sync + 'static> ErasedSubscribeCodecHandler<Ctx> {
+    pub fn new(adapter: Box<dyn TypedSubscribeAdapter>, codec: Box<dyn CodecObj>) -> Self {
+        Self { adapter, codec, _marker: std::marker::PhantomData }
+    }
+}
+
+impl<Ctx: Send + Sync + 'static> SubscribeFn<Ctx> for ErasedSubscribeCodecHandler<Ctx> {
+    fn call(
+        &self,
+        ctx: &Ctx,
+        input: &[u8],
+    ) -> Pin<Box<dyn futures::Stream<Item = Result<Cow<'static, [u8]>, RpcErr>> + Send + 'static>> {
+        let erased_ctx: &(dyn std::any::Any + Send + Sync) = ctx;
+        self.adapter.call(erased_ctx, input, self.codec.as_ref())
+    }
 }
 
 /// A `HandlerFn` that delegates to a typed adapter through a codec.
