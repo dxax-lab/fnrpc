@@ -171,7 +171,7 @@ let app = Router::new()
   maps framework errors to HTTP status (default 500).
 - Binary payloads: `WsPayload` wraps codec bytes — valid UTF-8 stays a plain JSON string (wire-compatible), binary bytes use `{"b64":...}`. No `from_utf8_lossy`; codec plugins stay transport-independent.
 
-## Built-in plugin crates (`packages/plugins/`)
+## Built-in plugin crates (`crates/`)
 
 Each plugin is its own crate so users depend only on what they need. Codec plugins pair **by name** with a TS client plugin (passed explicitly, never auto-detected).
 

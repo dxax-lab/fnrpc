@@ -24,6 +24,6 @@ fnrpc-server = []
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros"] }
 fnrpc-client = { path = "../fnrpc-client" }
-fnrpc-codec-json-schema = { path = "../../packages/plugins/codec-json-schema" }
+fnrpc-codec-json-schema = { path = "../codec-json-schema" }
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

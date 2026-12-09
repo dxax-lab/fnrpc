@@ -9,7 +9,7 @@ fnrpc-server = []
 
 [dependencies]
 fnrpc = { path = "../../crates/fnrpc" }
-fnrpc-codec-grpc = { path = "../../packages/plugins/codec-grpc" }
+fnrpc-codec-grpc = { path = "../../crates/codec-grpc" }
 tokio = { version = "1", features = ["full"] }
 prost = "0.14"
 serde = { version = "1", features = ["derive"] }

@@ -14,7 +14,7 @@
 - [x] **`fnrpc-axum`** — `FnrpcState` + `handle` 函数，挂载 fnrpc 到 Axum（2,496B/22blks vs axum 原生 2,373B/20blks）
 - [x] **`fnrpc-web` HTTP/2** — `App::run_http2()`（h2c prior-knowledge）；dispatch 对 body 类型泛型化
 - [x] **`fnrpc-ws` 框架适配** — `WsIo` trait + `TungsteniteIo` / `AxumWsIo`，可挂 axum `WebSocketUpgrade`
-- [x] **编解码插件独立 crate** — `packages/plugins/` 下 `codec-envelope`、`codec-json-schema`、`codec-grpc`
+- [x] **编解码插件独立 crate** — `crates/` 下 `codec-envelope`、`codec-json-schema`、`codec-grpc`
 - [x] **JSON Schema 编解码插件** — 裸 JSON wire + 标准 JSON Schema 契约（`__jsonSchemas`），TS 按 `format` 转换 BigInt；core 不再有 BigInt 语义
 - [x] **`ContractGenPlugin`** — 可注册多个契约生成后端（ts / rust / json-schema）
 - [ ] **`fnrpc-web` 静态文件优化** — 用 `http-file` crate 替换手写的 `tokio::fs::read`

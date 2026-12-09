@@ -65,7 +65,7 @@ calls (JSON Value + BigInt schema reflection); they are NOT codec plugins and
 dispatch never goes through them — it goes through the codec.
 `RpcRouter::protocol` exposes the active codec's name to generators.
 
-Built-in codec plugins live in `packages/plugins/` (one crate each):
+Built-in codec plugins live in `crates/` (one crate each):
 `fnrpc-codec-envelope` (`{ json, meta }`), `fnrpc-codec-json-schema` (plain JSON
 + JSON Schema contract), `fnrpc-codec-grpc` (protobuf + gRPC framing, dedicated
 `route_grpc` path with `prost::Message` bound). Core keeps only the default
@@ -496,7 +496,7 @@ bounds in RpcFn are the structural difference.
 
 ## gRPC plugin PoC (2026-12-05, branch grpc-plugin)
 
-Per the "gRPC is a plugin" decision: `packages/plugins/codec-grpc` adds
+Per the "gRPC is a plugin" decision: `crates/codec-grpc` adds
 `GrpcCodecPlugin` + `GrpcRouterExt::route_grpc()` with the extra
 `H::Input/Output: prost::Message` bound, without changing `RpcFn` or
 `CodecPlugin::bind`.

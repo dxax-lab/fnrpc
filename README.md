@@ -289,10 +289,10 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 | `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapters: `AxumWsIo`, `XitcaWsIo`) |
 | `fnrpc-ws` | WebSocket transport (multiplexed calls, incremental subscriptions) |
 | `fnrpc-client` | Rust client: same-name call glue + custom transport, typed `call::<H, T>()` |
-| `packages/plugins/codec-envelope` | `{ json, meta }` server codec (opt-in) |
-| `packages/plugins/codec-envelope-client` | client-side `{ json, meta }` decoder (TS-oriented; not needed for Rust↔Rust) |
-| `packages/plugins/codec-json-schema` | JSON Schema codec + contract generator |
-| `packages/plugins/codec-grpc` | gRPC/protobuf codec plugin |
+| `crates/codec-envelope` | `{ json, meta }` server codec (opt-in) |
+| `crates/codec-envelope-client` | client-side `{ json, meta }` decoder (TS-oriented; not needed for Rust↔Rust) |
+| `crates/codec-json-schema` | JSON Schema codec + contract generator |
+| `crates/codec-grpc` | gRPC/protobuf codec plugin |
 | `@fnrpc/client` | TS typed client, Proxy-based; fetch, Tauri, WS transports |
 | `@fnrpc/tanstack-query` | TanStack Query utilities |
 
