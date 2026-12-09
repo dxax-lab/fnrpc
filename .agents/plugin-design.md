@@ -72,9 +72,9 @@ Built-in codec plugins live in `packages/plugins/` (one crate each):
 bare-JSON codec (`codec/json.rs`) and the codec infrastructure
 (`codec/schema.rs` for BigInt reflection).
 
-## 2. Contract-gen plugin — generate clients/contracts in any language
+## 2. Contract generation — lives in `fnrpc-contract` (NOT core)
 
-`crates/fnrpc/src/contract_gen.rs`:
+`crates/fnrpc-contract/src/contract_gen.rs`:
 
 ```rust
 pub trait ContractGenPlugin: Send + Sync + 'static {
@@ -84,19 +84,20 @@ pub trait ContractGenPlugin: Send + Sync + 'static {
 }
 ```
 
-`ContractGenInput` carries procedure metadata + the shared specta registry.
-`ProcedureMeta` gained `input_rust` / `output_rust` fully-qualified type names
-so non-TS backends can emit typed signatures. Several plugins can be registered
-on one router: `RpcRouter::generate_client(name)` selects one, `generate_all()`
-returns every backend as `(name, source)` pairs.
+Core stores only neutral `ProcedureMeta` (key/kind/method/input_rust/output_rust,
+no specta types). The `#[rpc]` macro emits a `ContractReflection` inventory entry
+**only when the declaring crate enables feature `fnrpc-contract`**, carrying
+`register`/`refs` closures. `fnrpc-contract` walks `router.procedures()`, matches
+by key, and enriches them into `ContractProcedure` with specta-derived TS refs
+and JSON Schemas.
 
-Built in: `TsContractGenPlugin` (TS bindings), `RustContractGenPlugin`
-(transport-agnostic `Client<T>`), and — in `fnrpc-codec-json-schema` —
-`JsonSchemaContractGenPlugin`, which emits standard JSON Schema draft 2020-12
-(`__jsonSchemas`) from the specta registry. The TS client's
-`createJsonSchemaCodecPlugin(__jsonSchemas)` reads `format: uint64/int64` to
-convert BigInt to/from strings; no runtime `meta` envelope and no BigInt
-knowledge in core.
+Built in: `TsContractGenPlugin` (TS bindings), `RustContractGenPlugin` (transport-agnostic
+`Client<T>`), and — in `fnrpc-codec-json-schema` — `JsonSchemaContractGenPlugin`
+(JSON Schema draft 2020-12, `__jsonSchemas`). A `gen-fnrpc` binary calls
+`generate_ts_client()` / `write_ts_client()` and writes the generated files.
+
+Consumer crates that generate bindings must enable `fnrpc-contract` feature so
+the macro emits reflection; core itself has zero specta dependencies.
 
 ## 3. Build-time plugin — configuration transforms
 
@@ -108,16 +109,15 @@ merged into the builder's normal LIFO layer list, so it behaves exactly like
 ## API sketch
 
 ```rust
-let router = RpcRouterBuilder::<Ctx>::new()
-    .codec(ProtobufCodec)                  // wire protocol (generic)
-    .plugin(AuthPlugin)                    // build-time init
-    .contract_gen(TsContractGenPlugin)          // client languages
-    .contract_gen(RustContractGenPlugin)
-    .route_fn(get_user)
-    .build();
+// Preferred: inventory auto-registration + middleware layers.
+let router = fnrpc::router!(Ctx, layer: [AuthLayer, TracingLayer]);
 
-let ts = router.generate_client("ts").unwrap();
-let rs = router.generate_client("rust").unwrap();
+// Contract generation is a separate step in a gen-fnrpc binary:
+let procedures = fnrpc_contract::gen_ts_client::enrich(&router);
+let types = fnrpc_contract::reflect::collect_types();
+let ts = fnrpc_contract::TsContractGenPlugin.generate(
+    &fnb_contract::ContractGenInput { procedures: &procedures, types: &types, protocol: "json" }
+);
 ```
 
 ## Unified dispatch (`CallResult`) — 2026-12-04
@@ -203,13 +203,9 @@ abstraction as HTTP and no HTTP concepts leak in.
 - `RpcOutput.http: Option<HttpInfo>` and `dispatch(..., is_get: bool)` still
   carry HTTP concepts in core. The WS adapter avoids them entirely via
   `dispatch_call`; a future cleanup can remove them from core.
-- `RustContractGenPlugin` emits fully-qualified Rust type names from
-  `std::any::type_name`. The generated file must live where those paths
-  resolve (same crate or a crate that depends on the type definitions).
-- The generated Rust client expects `fnrpc_client` and `serde_json` in the
-  consuming crate's `Cargo.toml`.
-- Plugin ordering is only exposed for `RpcPlugin`; `ContractGenPlugin`s are
-  emitted in registration order.
+- Reflection entries are only emitted when the declaring crate enables
+  feature `fnrpc-contract`; a crate that enables `bigint-schema` on fnrpc must
+  declare the matching feature for multi-param generated input structs.
 
 ## Tests
 
@@ -317,14 +313,14 @@ Design rules confirmed with the user:
 Dioxus generates no struct token: its registry stores `fn() -> MethodRouter`
 function pointers, so the function itself is the only interface. fnrpc needs
 a concrete `RpcFn` implementor for its codec-bound router, so it keeps a
-hidden token — but **renamed to `__fnrpc_token_<name>`** and no longer exposed
+hidden implementor type — **renamed to `__fnrpc_<name>_struct`** and no longer exposed
 as the value `name`. Both macros now generate a same-named wrapper function:
 
 - default build: `greet(...)` runs the original body locally
 - `--features fnrpc-client`: `greet(...)` delegates to `__fnrpc_client_call(key, input)`
 
 Because the token moved out of the value namespace, explicit registrations
-changed from `route_fn(greet)` to `route_fn(__fnrpc_token_greet)`
+changed from `route_fn(greet)` to `route_fn(__fnrpc_greet_struct)`; prefer `router!()` which needs no explicit token
 (inventory-based `router!()` users are unaffected). The standalone
 `#[rpc_same_name]` attribute was removed; everything uses the main macros.
 `examples/same-name-poc` verifies both builds.
@@ -337,7 +333,7 @@ codec — its wire encoding is hardcoded in the generated client/server code.
 fnrpc has a runtime `CodecPlugin` object whose `bind::<H>()` needs
 `H: RpcFn<Ctx>` with `Input`/`Output` associated types to wire serde to the
 transport. A plain function pointer cannot carry those associated types, so
-a hidden implementor type (`__fnrpc_token_<name>`) is still required. It is
+a hidden implementor type (`__fnrpc_<name>_struct`) is still required. It is
 `#[doc(hidden)]`, never named in user code, and users only call the
 same-named function. Fully removing it would mean hardcoding JSON codec and
 dropping codec plugins — a separate design decision.

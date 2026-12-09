@@ -6,7 +6,7 @@ fnrpc is inspired by Next.js / TanStack Server Functions, not tRPC: each procedu
 
 ## Features
 
-- **One source of truth** — Rust functions + specta schema drive TypeScript types and JSON Schema contracts (contract generation is an opt-out feature; `default-features = false` removes specta entirely)
+- **One source of truth** — Rust functions + specta schema drive TypeScript types and JSON Schema contracts (contract generation lives in the opt-in `fnrpc-contract` crate; core has zero specta dependencies)
 - **Pluggable wire codecs** — bare JSON (default), `{ json, meta }` envelope, JSON Schema, gRPC/protobuf
 - **Pluggable contract generators** — TypeScript, Rust, JSON Schema; several can coexist
 - **Multiple transports** — Axum, xitca-web, standalone HTTP/1 + HTTP/2, Tauri IPC, WebSocket
@@ -66,7 +66,7 @@ With compile-time (inventory) registration, declare the context once and use the
 fnrpc::define_ctx!(Ctx);
 
 // Contract generation plugins can be attached directly in the macro:
-let router = fnrpc::router!(Ctx, contract_gen = fnrpc::TsContractGenPlugin);
+let router = fnrpc::router!(Ctx, contract_gen = fnrpc_contract::TsContractGenPlugin);
 ```
 
 Or build explicitly, which also lets you select a codec plugin:
@@ -76,12 +76,12 @@ use fnrpc::router::RpcRouterBuilder;
 
 let router = RpcRouterBuilder::<Ctx>::new()
     .codec(fnrpc::codec::JsonCodecPlugin)   // default; alternatives below
-    .route_fn(health_check)
-    .route_fn(get_user)
-    .route_fn(create_user)
-    .subscribe(watch_user)
+    .route_fn(__fnrpc_health_check_struct)
+    .route_fn(__fnrpc_get_user_struct)
+    .route_fn(__fnrpc_create_user_struct)
+    .subscribe(__fnrpc_watch_user_struct)
     .layer(HookLayer::new().before(|ctx, path, input| tracing::info!("{path} invoked")))
-    .contract_gen(fnrpc::TsContractGenPlugin)
+    .contract_gen(fnrpc_contract::TsContractGenPlugin)
     .build();
 ```
 
@@ -180,12 +180,14 @@ fn main() {
 With the JSON Schema codec plugin, also generate the schema contract:
 
 ```rust
-use fnrpc_codec_json_schema::JsonSchemaContractGenPlugin;
-let router = RpcRouterBuilder::<Ctx>::new()
-    /* ... */
-    .contract_gen(JsonSchemaContractGenPlugin)
-    .build();
-let schema_ts = router.generate_client("json-schema").unwrap(); // __jsonSchemas
+// Contract generation now lives in the `fnrpc-contract` crate.
+// A `gen-fnrpc` binary walks router.procedures(), enriches them via
+// reflection, and writes bindings.ts / json-schema.ts:
+use fnrpc_contract::{ContractGenInput, ContractGenPlugin};
+let procedures = fnrpc_contract::gen_ts_client::enrich(&router);
+let types = fnrpc_contract::reflect::collect_types();
+let schema_ts = fnrpc_codec_json_schema::JsonSchemaContractGenPlugin
+    .generate(&ContractGenInput { procedures: &procedures, types: &types, protocol: "json" });
 ```
 
 ### 6. Call from TypeScript
@@ -281,7 +283,9 @@ The JSON Schema codec emits standard draft 2020-12 contracts where big integers 
 
 | Package | Description |
 |---------|-------------|
-| `fnrpc` | Core: traits, router, middleware, contract generation, default JSON codec |
+| `fnrpc` | Core: traits, router, middleware, default JSON codec (no specta, no contract generation) |
+| `fnrpc-contract` | Opt-in: TS bindings, JSON Schema, `ContractGenPlugin` |
+| `fnrpc-mcp` / `fnrpc-cli` | Opt-in: expose `#[rpc]` procedures as MCP tools / CLI subcommands |
 | `fnrpc-macros` | `#[rpc_query]`, `#[rpc_mutate]`, `#[rpc_subscribe]`, `router!`, `define_ctx!` |
 | `fnrpc-web` | Standalone HTTP/1 + HTTP/2 server |
 | `fnrpc-axum` / `fnrpc-xitca` | Framework integrations (RPC + WS adapters: `AxumWsIo`, `XitcaWsIo`) |

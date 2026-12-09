@@ -28,7 +28,7 @@ bindings) but does not remove the others.
 | "no WebSocket server implementation anywhere in the repo" | fnrpc-ws exists: `WsIo` + TungsteniteIo/AxumWsIo/XitcaWsIo |
 | "no Rust typed client" | `fnrpc_ws::client::WsClient` exists (call/bidi/ping/retry/heartbeat) |
 | "transports only HTTP GET/POST + SSE + Tauri IPC" | WS transport added |
-| "type system relies on specta::Type" | specta is optional (`ts-bindings`/`contract-gen`); `default-features = false` gives a specta-free runtime core |
+| "type system relies on specta::Type" | specta lives in the opt-in `fnrpc-contract` crate; core `default = []` has zero specta deps (only `bigint-schema` opt-in pulls it in) |
 | "external ACP types can't derive, need Unknown wrapper or wire change" | If TS bindings are off, no specta derive is required; serde codecs remain |
 | "SSE reconnect lacks event id" | WS resume/cursor exists (app-level example) |
 | "fnrpc unfinished: SSE error protocol mismatch" | SSE path unchanged; needs re-verification |

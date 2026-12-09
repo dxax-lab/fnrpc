@@ -63,7 +63,7 @@ async fn thread_set_title(
 Then register once:
 ```rust
 let router = RpcRouterBuilder::<Ctx>::new()
-    .route_fn(__fnrpc_token_thread_set_title)
+    .route_fn(__fnrpc_thread_set_title_struct)
     // ... other procedures
     .build();
 ```

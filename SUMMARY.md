@@ -1,7 +1,7 @@
 # fnrpc Architecture Reference
 
 > This document describes the current architecture after the codec-plugin / contract-gen refactor.
-> Last updated: 2026-12-05
+> Last updated: 2026-12-09
 
 ## Core crate (`fnrpc`)
 
@@ -13,14 +13,13 @@
 | `middlewares/` | Built-in middleware: `hook::HookLayer`, `tracing::TracingLayer` (feature = "tracing") |
 | `router.rs` | `RpcRouter<Ctx>`, `RpcRouterBuilder<Ctx>`, `ErasedHandler<Ctx>`, `HandlerSlot<Ctx>` |
 | `handler/` | `RpcFn<Ctx>`, `RpcSubscribe<Ctx>`, `RawRpcFn<Ctx>`, `Handler<Ctx>`, `HandlerFn<Ctx>`, `SubscribeFn<Ctx>` |
-| `direct.rs` | `RpcFnDirect`, `RpcSubscribeDirect` — in-process direct-call helpers (NOT codec plugins) |
+| `direct.rs` | `RpcFnDirect`, `RpcSubscribeDirect` — in-process direct-call helpers (feature `bigint-schema`) |
 | `error.rs` | `RpcErr` |
 | `output.rs` | `RpcOutput { data, http: Option<HttpInfo> }` — transport-neutral RPC output |
 | `codec/mod.rs` | `RpcStatusCodec`, `CodecPlugin<Ctx>` traits + default `JsonCodecPlugin` / `JsonCodec` |
 | `codec/json.rs` | Default bare-JSON codec (`bytes ↔ T`) |
-| `codec/schema.rs` | BigInt schema reflection shared by cross-language codec plugins |
-| `contract_gen.rs` | `ContractGenPlugin` trait, `TsContractGenPlugin`, `RustContractGenPlugin` |
-| `gen_ts_client.rs` | TypeScript contract generation |
+| `codec/schema.rs` | BigInt schema reflection (feature `bigint-schema`) |
+| (moved out) | Contract generation now lives in opt-in `fnrpc-contract` crate |
 | `fnrpc-ws/src/protocol.rs` | `WsRequest`/`WsResponse` — transport-neutral WS messages |
 
 ### Middleware system
@@ -45,11 +44,15 @@ Layer ordering: **LIFO** — last `.layer()` added = outermost.
 ### RpcRouter
 
 ```rust
+// Preferred: inventory auto-registration + middleware layers.
+let router = fnrpc::router!(Ctx, layer: [HookLayer::new()...]);
+
+// Explicit form (escape hatch for multiple routers / test isolation):
 RpcRouterBuilder::<Ctx>::new()
-    .route_fn(my_query)          // typed handler (RpcFn)
-    .route_bytes(my_raw)         // raw bytes handler
-    .layer(HookLayer::new()...)  // middleware (applied to handlers registered AFTER this)
-    .build()                     // returns RpcRouter<Ctx>
+    .route_fn(__fnrpc_my_query_struct)   // hidden RpcFn implementor
+    .route_bytes(my_raw)                 // raw bytes handler
+    .layer(HookLayer::new()...)          // middleware (applied to handlers registered AFTER this)
+    .build()                             // returns RpcRouter<Ctx>
 ```
 
 - **Two-phase routing**: middleware is applied to each handler at `route_fn` time (not wrapped around the whole router). This matches xitca's approach.
@@ -60,17 +63,15 @@ RpcRouterBuilder::<Ctx>::new()
 - `router.dispatch(ctx, path, input, is_get)` — calls through middleware chain
 - `router.dispatch_subscribe(ctx, path, input)` — returns a stream for subscribe handlers
 - `router.procedures()` — metadata for contract generation
-- `router.generate_client(name)` / `router.generate_all()` — run registered `ContractGenPlugin`s
+- Contract generation is done in a `gen-fnrpc` binary via `fnrpc_contract` (see Opt-in surface crates below)
 
 Builder methods:
 - `builder.route_fn(handler)` — register typed RPC function
 - `builder.route_bytes(handler)` — register raw bytes handler
 - `builder.subscribe(handler)` — register subscribe handler
 - `builder.codec(plugin)` — select the wire codec plugin (default: `JsonCodecPlugin`)
-- `builder.contract_gen(plugin)` — register a `ContractGenPlugin` (several can coexist)
 - `builder.layer(layer)` — add middleware layer
 - `builder.layer_fn(func)` — add closure-based middleware
-- `builder.register_type::<T>()` — export a type to `bindings.ts` without a procedure
 
 ### Proc macros
 
@@ -151,7 +152,7 @@ let app = Router::new()
   Tools are `#[rpc_query(tool, description = "...")]` — one function is both an
   RPC and an MCP tool. `description` is generic RPC metadata (OpenAPI-ready);
   `tool` is a bool marker; `inputSchema` generated from the strong Input type
-  via `specta-jsonschema`, feature-gated behind `fnrpc/mcp` (zero cost when off).
+  via `specta-jsonschema`, inside the opt-in `fnrpc-mcp` crate (zero cost when unused).
   Protocol version 2025-11-25.
 - `fnrpc-runtime`: server wiring outside core (no separate assembly abstraction —
   core `BorrowState` + `#[derive(State)]` already covers typed state extraction)
@@ -173,6 +174,14 @@ Each plugin is its own crate so users depend only on what they need. Codec plugi
 | `fnrpc-codec-envelope-client` | codec (client) | decode `{ json, meta }` on the Rust client side |
 | `fnrpc-codec-json-schema` | codec + contract-gen (opt-in) | Plain JSON, BigInt as strings; emits JSON Schema contract (`__jsonSchemas`) via `JsonSchemaContractGenPlugin` |
 | `fnrpc-codec-grpc` | codec | Protobuf + 5-byte gRPC framing; `GrpcRouterExt::route_grpc` with `prost::Message` bound |
+
+## Opt-in surface crates
+
+| Crate | Purpose |
+|---|---|
+| `fnrpc-contract` | TS bindings, JSON Schema, `ContractGenPlugin` system — macro reflection entries only emitted when the declaring crate enables feature `fnrpc-contract` |
+| `fnrpc-mcp` | MCP server (JSON-RPC 2.0 over stdio/HTTP); `#[rpc(tool)]` procedures become MCP tools; server-initiated requests (sampling/elicitation/roots) via `McpConnHandle::request()` |
+| `fnrpc-cli` | Expose every `#[rpc]` procedure as a CLI subcommand; multi-param input fields become `--field` flags |
 
 JavaScript/TS side: `BareCodecPlugin` (plain JSON), `EnvelopeCodecPlugin`, `createJsonSchemaCodecPlugin(__jsonSchemas)`.
 

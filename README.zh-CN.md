@@ -65,7 +65,7 @@ fn watch_user(ctx: &Ctx, id: i64) -> impl futures::Stream<Item = Result<UserUpda
 fnrpc::define_ctx!(Ctx);
 
 // 可直接附加契约生成插件：
-let router = fnrpc::router!(Ctx, contract_gen = fnrpc::TsContractGenPlugin);
+let router = fnrpc::router!(Ctx, contract_gen = fnrpc_contract::TsContractGenPlugin);
 ```
 
 或者显式构建，这样还能选择编解码插件：
@@ -75,12 +75,12 @@ use fnrpc::router::RpcRouterBuilder;
 
 let router = RpcRouterBuilder::<Ctx>::new()
     .codec(fnrpc::codec::JsonCodecPlugin)   // 默认；替代方案见下文
-    .route_fn(health_check)
-    .route_fn(get_user)
-    .route_fn(create_user)
-    .subscribe(watch_user)
+    .route_fn(__fnrpc_health_check_struct)
+    .route_fn(__fnrpc_get_user_struct)
+    .route_fn(__fnrpc_create_user_struct)
+    .subscribe(__fnrpc_watch_user_struct)
     .layer(HookLayer::new().before(|ctx, path, input| tracing::info!("{path} invoked")))
-    .contract_gen(fnrpc::TsContractGenPlugin)
+    .contract_gen(fnrpc_contract::TsContractGenPlugin)
     .build();
 ```
 
@@ -176,12 +176,14 @@ fn main() {
 使用 JSON Schema 编解码插件时，还可以生成 schema 契约：
 
 ```rust
-use fnrpc_codec_json_schema::JsonSchemaContractGenPlugin;
-let router = RpcRouterBuilder::<Ctx>::new()
-    /* ... */
-    .contract_gen(JsonSchemaContractGenPlugin)
-    .build();
-let schema_ts = router.generate_client("json-schema").unwrap(); // __jsonSchemas
+// Contract generation now lives in the `fnrpc-contract` crate.
+// A `gen-fnrpc` binary walks router.procedures(), enriches them via
+// reflection, and writes bindings.ts / json-schema.ts:
+use fnrpc_contract::{ContractGenInput, ContractGenPlugin};
+let procedures = fnrpc_contract::gen_ts_client::enrich(&router);
+let types = fnrpc_contract::reflect::collect_types();
+let schema_ts = fnrpc_codec_json_schema::JsonSchemaContractGenPlugin
+    .generate(&ContractGenInput { procedures: &procedures, types: &types, protocol: "json" });
 ```
 
 ### 6. 前端调用

@@ -16,7 +16,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 
 - Contract generation lives in `fnrpc-contract` crate (NOT core); opt-in. Core has zero specta deps by default; `bigint-schema` is the only opt-in specta feature (runtime BigInt codec). `#[rpc(description = "...", tool)]` — description is generic RPC metadata, tool is bool marker. Enabling `fnrpc-contract` feature on the declaring crate makes the macro emit reflection entries for contract generation.
 - specta pinned to `=2.0.0-rc.26` (pulled from git via `[patch.crates-io]` in the workspace `Cargo.toml`, same rev tauri-specta uses — rc.26 is not yet on crates.io). `specta-serde` (`PhasesFormat`) drives contract generation so `#[serde(rename)]` (incl. enum variant renames) is applied to generated TS; `specta-util`'s `Remapper` rewrites BigInt-style ints to `bigint`. See `gen_ts_client.rs`.
-- Features: default = `ts-bindings` only. **Server support (`fnrpc-server`) and contract generation (契约生成) are both opt-in** — server crates forward `fnrpc-server = ["fnrpc/fnrpc-server"]`; contract generation via `features = ["contract-gen"]` (specta type reflection + TS client generation); off by default so the core dependency tree stays free of specta crates. Enable it explicitly in crates that generate bindings (`gen-fnrpc` bins). `default-features = false` gives a runtime-only core.
+- Features: `default = []` — core has no default features. **Server support (`fnrpc-server`), BigInt schema (`bigint-schema`) and tracing are all opt-in** — server crates forward `fnrpc-server = ["fnrpc/fnrpc-server"]`. Contract generation is NOT a core feature: it lives in the opt-in `fnrpc-contract` crate; enabling the `fnrpc-contract` feature on the crate declaring `#[rpc]` makes the macro emit reflection entries. Core's dependency tree stays free of specta.
 - Workspace members: `crates/*`, `benches`, selected `examples/*`, `e2e/fnrpc-axum/server`, `packages/plugins/*`
 - Tests:
   - `cargo test -p fnrpc` — core unit + integration tests (78 assertions)
@@ -33,7 +33,7 @@ adopt or implement them: look for evidence or discuss the rationale first.
 - Regenerate bindings: `cd examples/tauri-solid-tanstack/src-tauri && cargo run --bin gen-fnrpc`
 - Release process (Changesets-driven, Rust versions derived from the TS package — do NOT hand-publish): see [`.agents/release.md`](.agents/release.md)
 - Contract generation → `crates/fnrpc-contract` (TS bindings, JSON Schema, ContractGenPlugin). Core only stores neutral `ProcedureMeta` + inventory; macro emits reflection entries when `fnrpc-contract` feature is on.
-- `router!(Ctx, layer: [Layer1, Layer2])` — build a router from inventory with middleware layers applied in order; no `__fnrpc_token_*` needed
+- `router!(Ctx, layer: [Layer1, Layer2])` — build a router from inventory with middleware layers applied in order; no hidden token needed
 - Architecture, API, patterns → `SUMMARY.md`
 - Benchmark guide → `.agents/benchmark-guide.md`
 - Roadmap → `ROADMAP.md`
