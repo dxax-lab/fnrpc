@@ -23,7 +23,7 @@ legacy-bins = []
 
 [dependencies]
 # fnrpc variants (always available via path)
-fnrpc = { path = "../crates/fnrpc" }
+fnrpc = { path = "../crates/fnrpc", features = ["bigint-schema"] }
 fnrpc-web = { path = "../crates/fnrpc-web", features = ["file"] }
 fnrpc-xitca = { path = "../crates/fnrpc-xitca" }
 fnrpc-axum = { path = "../crates/fnrpc-axum" }
@@ -100,7 +100,6 @@ required-features = ["legacy-bins"]
 [[bin]]
 name = "dhat_compare"
 path = "src/bin/dhat_compare.rs"
-required-features = ["legacy-bins"]
 
 [[bin]]
 name = "latency"

@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use dhat::{HeapStats, Profiler};
-use fnrpc::ws_protocol::WsRequest;
+use fnrpc_ws::protocol::WsRequest;
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
 use tokio_tungstenite::MaybeTlsStream;
@@ -61,7 +61,7 @@ async fn drive_fnrpc(ws: &mut ClientWs, n: usize, name: &str) {
     let req = WsRequest {
         id: 1,
         path: "ws_echo".into(),
-        input: input.clone(),
+        input: input.clone().into(),
         cancel: false,
         ..Default::default()
     };
