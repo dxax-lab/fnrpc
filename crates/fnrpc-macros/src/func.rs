@@ -344,7 +344,7 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
     };
 
     // Generated input struct name for multi-parameter handlers.
-    let input_struct_name = syn::Ident::new(&format!("__fnrpc_input_{}", fn_name), fn_name.span());
+    let input_struct_name = syn::Ident::new(&format!("__fnrpc_{}_input", fn_name), fn_name.span());
 
     // --- Extract input type (tuple-ize multiple params) ---
     let input_ty: proc_macro2::TokenStream = if input_params.is_empty() {

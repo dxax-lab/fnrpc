@@ -30,27 +30,27 @@ export type User = {
 	email: string,
 };
 
-export type __fnrpc_input_add = {
+export type __fnrpc_add_input = {
 	a: number,
 	b: number,
 };
 
-export type __fnrpc_input_create_user = {
+export type __fnrpc_create_user_input = {
 	name: string,
 	email: string,
 };
 
-export type __fnrpc_input_divide = {
+export type __fnrpc_divide_input = {
 	a: number | null,
 	b: number | null,
 };
 
 export type Procedures = {
   greet: { kind: "rpc"; method: "POST"; input: string; output: string; error: RpcErr };
-  add: { kind: "rpc"; method: "POST"; input: __fnrpc_input_add; output: number; error: RpcErr };
+  add: { kind: "rpc"; method: "POST"; input: __fnrpc_add_input; output: number; error: RpcErr };
   get_user: { kind: "rpc"; method: "POST"; input: number; output: User; error: RpcErr };
-  divide: { kind: "rpc"; method: "POST"; input: __fnrpc_input_divide; output: number | null; error: RpcErr };
-  create_user: { kind: "rpc"; method: "POST"; input: __fnrpc_input_create_user; output: User; error: RpcErr };
+  divide: { kind: "rpc"; method: "POST"; input: __fnrpc_divide_input; output: number | null; error: RpcErr };
+  create_user: { kind: "rpc"; method: "POST"; input: __fnrpc_create_user_input; output: User; error: RpcErr };
   tick: { kind: "subscribe"; method: "GET"; input: bigint; output: bigint; error: RpcErr };
   echo_stream: { kind: "subscribe"; method: "GET"; input: string; output: string; error: RpcErr };
   post_echo_stream: { kind: "subscribe"; method: "POST"; input: string; output: string; error: RpcErr };

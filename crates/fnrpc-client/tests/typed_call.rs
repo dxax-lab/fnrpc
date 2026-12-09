@@ -63,7 +63,7 @@ async fn typed_call_uses_handler_key_method_and_serializes_input() {
 async fn typed_call_with_tuple_input() {
     RESPONSE.with(|r| *r.borrow_mut() = b"7".to_vec());
 
-    let result = call::<__fnrpc_token_add, MockTransport>(__fnrpc_input_add { a: 3, b: 4 })
+    let result = call::<__fnrpc_token_add, MockTransport>(__fnrpc_add_input { a: 3, b: 4 })
         .await
         .unwrap();
     assert_eq!(result, 7);
