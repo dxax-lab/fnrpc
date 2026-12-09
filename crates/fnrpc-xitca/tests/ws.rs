@@ -57,10 +57,10 @@ async fn rpc_call_over_xitca_ws() {
     let (mut socket, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/ws"))
         .await
         .unwrap();
-    let req = fnrpc::ws_protocol::WsRequest {
+    let req = fnrpc_ws::WsRequest {
         id: 1,
         path: "greet".into(),
-        input: fnrpc::ws_protocol::WsPayload::from(
+        input: fnrpc_ws::WsPayload::from(
             serde_json::to_string(&serde_json::json!("world")).unwrap(),
         ),
         cancel: false,
@@ -79,9 +79,9 @@ async fn rpc_call_over_xitca_ws() {
         tokio_tungstenite::tungstenite::Message::Text(t) => t.as_bytes().to_vec(),
         _ => panic!("unexpected"),
     };
-    let resp = fnrpc::ws_protocol::WsResponse::from_bytes(&bytes).unwrap();
+    let resp = fnrpc_ws::WsResponse::from_bytes(&bytes).unwrap();
     match resp.kind {
-        fnrpc::ws_protocol::WsResponseKind::Ok { data } => {
+        fnrpc_ws::WsResponseKind::Ok { data } => {
             assert_eq!(
                 serde_json::from_slice::<String>(data.as_bytes()).unwrap(),
                 "Hello, world!"

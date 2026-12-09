@@ -1,5 +1,5 @@
 //! Bidirectional stream: client pushes items, server echoes them back as chunks.
-use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
+use fnrpc_ws::{WsRequest, WsResponse, WsResponseKind};
 use fnrpc_ws::{BidiFn, BidiRegistry, WsResponse as WsResp, handle_connection_bidi};
 use futures::{SinkExt, StreamExt};
 use std::pin::Pin;
@@ -136,7 +136,7 @@ async fn eof_half_closes_bidi_input() {
             Message::Text(t) => t.as_bytes().to_vec(),
             _ => continue,
         };
-        let resp = fnrpc::ws_protocol::WsResponse::from_bytes(&bytes).unwrap();
+        let resp = fnrpc_ws::WsResponse::from_bytes(&bytes).unwrap();
         if let WsResponseKind::Chunk { data, .. } = resp.kind {
             break data;
         }
@@ -150,7 +150,7 @@ async fn eof_half_closes_bidi_input() {
             Message::Text(t) => t.as_bytes().to_vec(),
             _ => continue,
         };
-        let resp = fnrpc::ws_protocol::WsResponse::from_bytes(&bytes).unwrap();
+        let resp = fnrpc_ws::WsResponse::from_bytes(&bytes).unwrap();
         if matches!(resp.kind, WsResponseKind::End) {
             break;
         }

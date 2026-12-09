@@ -14,7 +14,6 @@ http.workspace = true
 serde.workspace = true
 xitca-router.workspace = true
 serde_json.workspace = true
-base64 = "0.22"
 tracing = { version = "0.1", optional = true }
 specta = { workspace = true, optional = true }
 specta-serde = { workspace = true, optional = true }

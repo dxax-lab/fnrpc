@@ -42,7 +42,7 @@ async fn ws_over_axum_handles_call() {
     let req = WsRequest {
         id: 1,
         path: "greet".into(),
-        input: fnrpc::ws_protocol::WsPayload::from(
+        input: fnrpc_ws::WsPayload::from(
             serde_json::to_string(&serde_json::json!("world")).unwrap(),
         ),
         cancel: false,

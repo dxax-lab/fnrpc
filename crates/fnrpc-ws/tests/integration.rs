@@ -158,7 +158,7 @@ async fn ws_subscription_can_be_cancelled() {
     let cancel = WsRequest {
         id: 11,
         path: String::new(),
-        input: fnrpc::ws_protocol::WsPayload::default(),
+        input: fnrpc_ws::WsPayload::default(),
         cancel: true,
         ..Default::default()
     };

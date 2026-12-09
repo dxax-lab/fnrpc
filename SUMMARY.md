@@ -21,7 +21,7 @@
 | `codec/schema.rs` | BigInt schema reflection shared by cross-language codec plugins |
 | `contract_gen.rs` | `ContractGenPlugin` trait, `TsContractGenPlugin`, `RustContractGenPlugin` |
 | `gen_ts_client.rs` | TypeScript contract generation |
-| `ws_protocol.rs` | `WsRequest`/`WsResponse` — transport-neutral WS messages |
+| `fnrpc-ws/src/protocol.rs` | `WsRequest`/`WsResponse` — transport-neutral WS messages |
 
 ### Middleware system
 

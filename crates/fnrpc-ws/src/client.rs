@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fnrpc::ws_protocol::{WsPayload, WsRequest, WsResponse, WsResponseKind};
+use crate::protocol::{WsPayload, WsRequest, WsResponse, WsResponseKind};
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot};

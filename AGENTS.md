@@ -72,6 +72,7 @@ fnrpc (core)
 ├── handler/rpc_output.rs — RpcOutputFn, RpcOutputHandlerFn (route_raw)
 └── output.rs           — RpcOutput, HttpInfo (framework-agnostic output)
 
+fnrpc-ws                — WebSocket transport; owns the WS frame protocol
 fnrpc-web               — standalone HTTP server on xitca-http
 ├── App::new()          — single router, zero Box::pin
 └── App::build()        — multi router (RPC + static files), one Box::pin

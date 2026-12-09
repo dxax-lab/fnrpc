@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use base64::Engine as _;
 
-use crate::error::RpcErr;
+use fnrpc::error::RpcErr;
 
 /// Codec-produced bytes carried in a WS envelope field.
 ///
@@ -248,7 +248,7 @@ impl WsRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WsError {
     pub name: String,
-    pub code: crate::error::RpcStatusCode,
+    pub code: fnrpc::error::RpcStatusCode,
     pub message: String,
     #[serde(default)]
     pub data: Value,

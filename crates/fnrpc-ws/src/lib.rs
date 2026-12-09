@@ -26,7 +26,8 @@ use std::sync::Arc;
 
 use fnrpc::handler::CallResult;
 use fnrpc::router::RpcRouter;
-pub use fnrpc::ws_protocol::{WsRequest, WsResponse, WsResponseKind};
+pub mod protocol;
+pub use protocol::{WsPayload, WsRequest, WsResponse, WsResponseKind};
 use futures::{SinkExt, StreamExt};
 use tokio::sync::{mpsc, oneshot};
 
@@ -118,7 +119,7 @@ async fn serve_request<Ctx>(
 ) where
     Ctx: Send + Sync + 'static,
 {
-    let input = fnrpc::ws_protocol::decode_input(&req.input);
+    let input = crate::protocol::decode_input(&req.input);
     let mut extensions = fnrpc::Extensions::new();
     extensions.insert(ConnHandle::new(session, tx.clone()));
     let result = match router.dispatch_call(&ctx, &req.path, &input, false, &mut extensions) {

@@ -12,7 +12,6 @@ pub mod plugin;
 pub mod registry;
 pub mod router;
 pub mod state;
-pub mod ws_protocol;
 
 /// Framework-agnostic handler output (payload + optional HTTP status/headers).
 ///

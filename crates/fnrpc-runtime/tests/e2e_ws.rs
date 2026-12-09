@@ -71,12 +71,12 @@ async fn server_serves_ws_with_typed_error() {
         .unwrap();
     let ok = client.call("find", r#"0"#).await.unwrap();
     assert!(
-        matches!(ok.kind, fnrpc::ws_protocol::WsResponseKind::Ok { .. }),
+        matches!(ok.kind, fnrpc_ws::WsResponseKind::Ok { .. }),
         "{ok:?}"
     );
     let err = client.call("find", r#"7"#).await.unwrap();
     match err.kind {
-        fnrpc::ws_protocol::WsResponseKind::Err { error } => {
+        fnrpc_ws::WsResponseKind::Err { error } => {
             assert_eq!(error.code.as_str(), "NOT_FOUND");
             assert_eq!(error.data["id"], 7);
         }
