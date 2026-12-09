@@ -5,6 +5,7 @@ members = [
     "packages/plugins/codec-envelope-client",
     "packages/plugins/codec-json-schema",
     "packages/plugins/codec-grpc",
+    "packages/fnrpc-runtime",
     "benches",
     "examples/tauri-solid-tanstack/src-tauri",
     "examples/with-axum",
@@ -47,7 +48,7 @@ fnrpc = { version = "0.4.6", path = "crates/fnrpc" }
 fnrpc-contract = { version = "0.4.6", path = "crates/fnrpc-contract" }
 fnrpc-cli = { version = "0.4.6", path = "crates/fnrpc-cli" }
 fnrpc-ws = { version = "0.4.6", path = "crates/fnrpc-ws" }
-fnrpc-runtime = { version = "0.4.6", path = "crates/fnrpc-runtime" }
+fnrpc-runtime = { version = "0.4.6", path = "packages/fnrpc-runtime" }
 futures = "0.3"
 fnrpc-codec-grpc = { version = "0.4.6", path = "packages/plugins/codec-grpc" }
 fnrpc-codec-envelope = { version = "0.4.6", path = "packages/plugins/codec-envelope" }
