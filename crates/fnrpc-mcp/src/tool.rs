@@ -26,6 +26,22 @@ pub struct RegisteredTool<Ctx: Send + Sync + 'static> {
 }
 
 impl<Ctx: Send + Sync + 'static> RegisteredTool<Ctx> {
+    /// Register a tool whose handler receives the per-request MCP context,
+    /// enabling server-initiated requests (`ctx.conn.request(...)`) such as
+    /// sampling, roots, and elicitation.
+    pub fn with_context(
+        descriptor: ToolDescriptor,
+        call: impl Fn(Arc<Ctx>, McpRequestContext, Value) -> BoxFuture<'static, CallToolResult>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        Self {
+            descriptor,
+            call: Box::new(call),
+        }
+    }
+
     /// Dispatch through an fnrpc RpcRouter by procedure key.
     pub fn from_router(
         name: &str,

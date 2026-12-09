@@ -20,6 +20,10 @@ path = "examples/mcp_http.rs"
 name = "mcp_stdio"
 path = "examples/mcp_stdio.rs"
 
+[[bin]]
+name = "mcp_sampling"
+path = "examples/mcp_sampling.rs"
+
 [dependencies]
 fnrpc = { workspace = true, default-features = false }
 fnrpc-contract.workspace = true

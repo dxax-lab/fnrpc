@@ -7,6 +7,7 @@
 
 pub mod context;
 pub mod dispatch;
+pub mod pending;
 pub mod protocol;
 pub mod session;
 pub mod tool;

@@ -43,6 +43,12 @@ impl<Ctx: Send + Sync + Clone + 'static> Server<Ctx> {
         self.engine
     }
 
+    /// Mutable access to the engine, for registering custom tools that need
+    /// the per-request MCP context (e.g. server-initiated sampling).
+    pub fn engine_mut(&mut self) -> &mut McpServer<Ctx> {
+        &mut self.engine
+    }
+
     /// Build an axum Router for Streamable HTTP (feature `http`).
     #[cfg(feature = "http")]
     pub fn into_router(self) -> axum::Router {

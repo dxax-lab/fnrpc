@@ -4,13 +4,15 @@ use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use crate::context::McpConnHandle;
+use crate::pending::PendingRequests;
 use crate::dispatch::McpServer;
-use crate::wire::{JsonRpcMessage, RpcErrorBody, RpcRequest, RpcResponse};
+use crate::wire::{JsonRpcMessage, RpcErrorBody, RpcResponse};
 
 /// Serve MCP on stdin/stdout until EOF.
 pub async fn serve_stdio<Ctx: Send + Sync + Clone + 'static>(
     server: Arc<McpServer<Ctx>>,
 ) -> Result<(), String> {
+    let pending = Arc::new(PendingRequests::default());
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<JsonRpcMessage>();
     // Writer task: pumps server-initiated notifications to stdout.
     let writer = tokio::spawn(async move {
@@ -24,13 +26,14 @@ pub async fn serve_stdio<Ctx: Send + Sync + Clone + 'static>(
         }
     });
 
-    let conn = McpConnHandle::new(1, tx.clone());
+    let conn = McpConnHandle::new(1, tx.clone(), pending.clone());
+    let mut handlers = Vec::new();
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
     while let Some(line) = lines.next_line().await.map_err(|e| e.to_string())? {
         if line.trim().is_empty() {
             continue;
         }
-        let request: RpcRequest = match serde_json::from_str(&line) {
+        let msg: JsonRpcMessage = match serde_json::from_str(&line) {
             Ok(m) => m,
             Err(e) => {
                 let resp = RpcResponse::err(
@@ -45,17 +48,35 @@ pub async fn serve_stdio<Ctx: Send + Sync + Clone + 'static>(
                 continue;
             }
         };
-        if let Some(resp) = server.handle_message(request, conn.clone(), None).await {
-            let bytes = serde_json::to_vec(&resp).map_err(|e| e.to_string())?;
-            let mut out = tokio::io::stdout();
-            out.write_all(&bytes).await.map_err(|e| e.to_string())?;
-            out.write_all(b"\n").await.map_err(|e| e.to_string())?;
-            out.flush().await.map_err(|e| e.to_string())?;
+        // A response from the client resolves a pending server-initiated request.
+        if let JsonRpcMessage::Response(resp) = msg {
+            if !pending.resolve(resp) {
+                // Unsolicited response — no matching outstanding request. Ignore.
+            }
+            continue;
         }
+        let request = match msg {
+            JsonRpcMessage::Request(r) => r,
+            JsonRpcMessage::Response(_) => unreachable!(),
+        };
+        // Spawn request handling so the read loop stays available to route
+        // client responses to server-initiated requests made by tool handlers.
+        let server = Arc::clone(&server);
+        let conn = conn.clone();
+        let resp_tx = tx.clone();
+        handlers.push(tokio::spawn(async move {
+            if let Some(resp) = server.handle_message(request, conn, None).await {
+                let _ = resp_tx.send(JsonRpcMessage::Response(resp));
+            }
+        }));
+    }
+    // Let in-flight handlers finish so their responses reach the writer.
+    for h in handlers {
+        let _ = h.await;
     }
     drop(conn);
     drop(tx);
-    writer.abort();
+    // Writer exits when all senders are dropped; no need to abort it.
     let _ = writer.await;
     Ok(())
 }

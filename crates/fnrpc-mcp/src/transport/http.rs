@@ -9,6 +9,7 @@ use axum::routing::post;
 use std::sync::Arc;
 
 use crate::context::McpConnHandle;
+use crate::pending::PendingRequests;
 use crate::dispatch::McpServer;
 use crate::wire::{Id, RpcErrorBody, RpcRequest, RpcResponse};
 
@@ -39,7 +40,8 @@ where
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
     let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
-    let conn = McpConnHandle::new(0, tx);
+    let pending = Arc::new(PendingRequests::default());
+    let conn = McpConnHandle::new(0, tx, pending);
     let id = req.id.clone();
     let is_notification = req.is_notification();
 

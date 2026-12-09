@@ -61,7 +61,7 @@ fn req(method: &str, params: serde_json::Value) -> RpcRequest {
 
 fn conn() -> fnrpc_mcp::context::McpConnHandle {
     let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
-    fnrpc_mcp::context::McpConnHandle::new(1, tx)
+    fnrpc_mcp::context::McpConnHandle::new(1, tx, std::sync::Arc::new(fnrpc_mcp::pending::PendingRequests::default()))
 }
 
 #[tokio::test]
