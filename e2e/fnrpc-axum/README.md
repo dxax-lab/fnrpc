@@ -1,4 +1,4 @@
-# e2e: fnrpc-axum + TS client (packages/fnrpc-client)
+# e2e: fnrpc-axum + TS client (packages/fnrpc-client-ts)
 
 A runnable end-to-end example proving the **client → server** BigInt path keeps
 full precision and does **not** rely on a client-sent `meta` envelope — using
@@ -19,7 +19,7 @@ including an SSE subscription.
     head message embedding the exact `start` value, then `count` tick messages.
   - `src/bin/gen_fnrpc.rs` regenerates the TS client bindings from the *same*
     router the server serves, so the types always match.
-- **Client** (`client/`): uses `packages/fnrpc-client`'s `createClient` +
+- **Client** (`client/`): uses `packages/fnrpc-client-ts`'s `createClient` +
   `fetchTransport`, built from the generated `bindings.ts` (`Procedures` +
   `__procedureMeta`). `run.ts` regenerates bindings, spawns the Rust server,
   runs the typed assertions, and shuts down.

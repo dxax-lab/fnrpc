@@ -8,7 +8,7 @@ import {
   createClient,
   fetchTransport,
   EnvelopeCodecPlugin,
-} from "../../../../packages/fnrpc-client/src";
+} from "../../../../packages/fnrpc-client-ts/src";
 import type { Procedures } from "./bindings";
 import { __procedureMeta } from "./bindings";
 
