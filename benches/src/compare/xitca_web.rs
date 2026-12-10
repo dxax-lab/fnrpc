@@ -169,7 +169,7 @@ pub async fn bench(n: usize) {
     let uri_raw: http::Uri = "/noop-raw".parse().unwrap();
     let uri_json: http::Uri = "/noop-json".parse().unwrap();
     let uri_echo_get: http::Uri = r#"/echo-get?input=%22hello%22"#.parse().unwrap();
-    let uri_echo: http::Uri = "/echo".parse().unwrap();
+    let uri_echo: http::Uri = "/echo_post".parse().unwrap();
     let body_data: Vec<u8> = br#""hello""#.to_vec();
 
     fn build_get(uri: &http::Uri) -> http::Request<RequestExt<RequestBody>> {
