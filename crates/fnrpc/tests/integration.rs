@@ -85,12 +85,12 @@ impl RpcFn<()> for Greet {
     fn call(
         _ctx: &(),
         input: Self::Input,
-    ) -> Pin<Box<dyn futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
-        Box::pin(async move {
+    ) -> impl futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_ {
+        async move {
             Ok(GreetOutput {
                 message: format!("hello {}", input.name),
             })
-        })
+        }
     }
 }
 
@@ -116,12 +116,12 @@ impl RpcFn<AppCtx> for CtxGreet {
     fn call(
         ctx: &AppCtx,
         input: Self::Input,
-    ) -> Pin<Box<dyn futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
-        Box::pin(async move {
+    ) -> impl futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_ {
+        async move {
             Ok(GreetOutput {
                 message: format!("{}{}", ctx.prefix, input.name),
             })
-        })
+        }
     }
 }
 
@@ -591,14 +591,14 @@ impl RpcFn<()> for BigId {
     fn call(
         _ctx: &(),
         input: Self::Input,
-    ) -> Pin<Box<dyn futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_>> {
-        Box::pin(async move {
+    ) -> impl futures::Future<Output = Result<Self::Output, RpcErr>> + Send + '_ {
+        async move {
             Ok(BigIdOutput {
                 id: input.id,
                 signed: input.signed,
                 list: input.list,
             })
-        })
+        }
     }
 }
 

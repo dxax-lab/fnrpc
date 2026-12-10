@@ -29,10 +29,10 @@ figures (see table below).
 
 | Benchmark | fnrpc-web | fnrpc-xitca-web | fnrpc-axum | xitca-web | axum |
 |---|---|---|---|---|---|
-| echo_get | **926B, 9blks** | 1,378B, 12blks | 2,481B, 25blks | 1,048B, 8blks | 2,373B, 20blks |
-| echo_post | 916B, 8blks | — | — | 263B, 6blks | — |
-| echo_get + mw | 926B, 9blks | — | — | 1,048B, 8blks | — |
-| echo_get (multi + static) | 1,126B, 11blks | — | — | 1,048B, 8blks | — |
+| echo_get | **910B, 8blks** | 1,378B, 12blks | 2,481B, 25blks | 1,048B, 8blks | 2,373B, 20blks |
+| echo_post | 900B, 7blks | — | — | 263B, 6blks | — |
+| echo_get + mw | 910B, 8blks | — | — | 1,048B, 8blks | — |
+| echo_get (multi + static) | 1,110B, 10blks | — | — | 1,048B, 8blks | — |
 | noop_raw | **96B, 2blks** | 496B, 4blks | — | 176B, 2blks | — |
 | subscribe | **28B, 2blks** | — | — | — | — |
 | sse (1 event) | **852B, 7blks** | — | — | — | — |

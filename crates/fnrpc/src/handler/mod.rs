@@ -66,7 +66,7 @@ pub trait RpcFn<Ctx>: Send + Sync {
     fn call(
         ctx: &Ctx,
         input: Self::Input,
-    ) -> Pin<Box<dyn Future<Output = Result<Self::Output, RpcErr>> + Send + '_>>;
+    ) -> impl Future<Output = Result<Self::Output, RpcErr>> + Send + '_;
 }
 
 // ── RawRpcFn (zero-serialization byte handlers) ───────────

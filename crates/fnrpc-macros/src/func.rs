@@ -598,8 +598,8 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 fn call(
                     ctx: &#ctx_ty,
                     input: Self::Input,
-                ) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_>> {
-                    Box::pin(async move { #exec_body })
+                ) -> impl ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_ {
+                    async move { #exec_body }
                 }
             }
 
@@ -631,8 +631,8 @@ pub(crate) fn rpc_fn_impl(attr: TokenStream, item: TokenStream) -> TokenStream {
                 fn call(
                     ctx: &T,
                     input: Self::Input,
-                ) -> ::std::pin::Pin<Box<dyn ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_>> {
-                    Box::pin(async move { #exec_body })
+                ) -> impl ::std::future::Future<Output = Result<Self::Output, fnrpc::error::RpcErr>> + Send + '_ {
+                    async move { #exec_body }
                 }
             }
 
